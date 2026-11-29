@@ -8,6 +8,19 @@ const { AppError } = require("../../shared/utils/errors");
 const { DEFAULT_ACCOUNT_ROLE } = require("../../shared/types");
 const logger = require("../../config/logger");
 
+/** Check whether a password candidate is the user's own phone number. */
+const isPhoneNumberPassword = (phone, candidate) => {
+  const cleanPhone = String(phone || "").replace(/[^0-9]/g, "");
+  const trimmed = String(candidate || "").trim();
+  const cleanPass = trimmed.replace(/[^0-9]/g, "");
+  return (
+    /^[0-9+\-\s()]+$/.test(trimmed) &&
+    cleanPhone.length >= 10 &&
+    cleanPass.length >= 10 &&
+    cleanPhone.slice(-10) === cleanPass.slice(-10)
+  );
+};
+
 class AuthService {
   generateAccessToken(payload) {
     return jwt.sign(payload, config.jwt.accessSecret, {
