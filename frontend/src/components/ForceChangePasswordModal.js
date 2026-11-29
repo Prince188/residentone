@@ -38,7 +38,13 @@ export default function ForceChangePasswordModal() {
 
     const cleanPhone = (user.phone || "").replace(/[^0-9]/g, "");
     const cleanPass = pass.replace(/[^0-9]/g, "");
-    if (cleanPhone.length >= 10 && cleanPhone.endsWith(cleanPass.slice(-10))) {
+    const isPhoneFormat = /^[0-9+\-\s()]+$/.test(pass);
+    if (
+      isPhoneFormat &&
+      cleanPhone.length >= 10 &&
+      cleanPass.length >= 10 &&
+      cleanPhone.slice(-10) === cleanPass.slice(-10)
+    ) {
       setError("New password cannot be your phone number. Please choose a different, secure password.");
       return;
     }
