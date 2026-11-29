@@ -152,6 +152,18 @@ app.use(
 app.use(sanitizeMongoInput);
 app.use(preventParameterPollution());
 
+// Root & Health routes for Uptime monitoring, Render health checks & keep-alive
+app.use("/health", healthRoutes);
+app.use("/healthz", healthRoutes);
+app.use("/api/health", healthRoutes);
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    status: "ok",
+    message: "ResidentOne Backend API is running",
+    timestamp: new Date().toISOString(),
+  });
+});
+
 // Global rate limiter on all API endpoints (blocks scraping & DDoS)
 app.use("/api/v1", globalApiLimiter);
 

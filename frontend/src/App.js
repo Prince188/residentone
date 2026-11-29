@@ -90,6 +90,7 @@ import ReferralsPage from "./features/referrals/ReferralsPage";
 import CreateSocietyModal from "./features/society/CreateSocietyModal";
 import NotificationToastContainer from "./components/notifications/NotificationToastContainer";
 import ForceChangePasswordModal from "./components/ForceChangePasswordModal";
+import ServerKeepAlive from "./components/ServerKeepAlive";
 
 function App() {
   return (
@@ -236,6 +237,7 @@ function App() {
           <CreateSocietyModal />
           <NotificationToastContainer />
           <ForceChangePasswordModal />
+          <ServerKeepAlive />
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>

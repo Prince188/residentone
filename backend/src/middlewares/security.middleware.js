@@ -102,7 +102,20 @@ const globalApiLimiter = rateLimit({
   handler: createRateLimitHandler(
     "Too many requests from this IP address. Please slow down and try again later."
   ),
-  skip: (req) => req.path === "/api/v1/health" || req.method === "OPTIONS",
+  skip: (req) => {
+    const path = req.path || "";
+    const orig = req.originalUrl || "";
+    return (
+      path === "/health" ||
+      path === "/healthz" ||
+      path === "/ping" ||
+      orig === "/health" ||
+      orig === "/healthz" ||
+      orig.startsWith("/api/v1/health") ||
+      orig.startsWith("/api/health") ||
+      req.method === "OPTIONS"
+    );
+  },
 });
 
 /**
