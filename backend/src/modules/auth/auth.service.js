@@ -129,18 +129,6 @@ class AuthService {
       await user.save();
     }
 
-const isPhoneNumberPassword = (phone, candidate) => {
-  const cleanPhone = String(phone || "").replace(/[^0-9]/g, "");
-  const trimmed = String(candidate || "").trim();
-  const cleanPass = trimmed.replace(/[^0-9]/g, "");
-  return (
-    /^[0-9+\-\s()]+$/.test(trimmed) &&
-    cleanPhone.length >= 10 &&
-    cleanPass.length >= 10 &&
-    cleanPhone.slice(-10) === cleanPass.slice(-10)
-  );
-};
-
     // Check if user is using their default credentials (phone number or default staff password)
     const isPhonePassword = isPhoneNumberPassword(user.phone, password);
     const isDefaultGuardPassword = String(password || "").trim() === "Guard@123";
@@ -431,15 +419,7 @@ const isPhoneNumberPassword = (phone, candidate) => {
     if (!user) throw new AppError("User account not found", 404);
     if (!user.isActive) throw new AppError("Account is inactive or disabled", 403);
 
-    const trimmedNewPass = String(newPassword).trim();
-    const cleanPhone = String(user.phone || "").replace(/[^0-9]/g, "");
-    const cleanNewPass = trimmedNewPass.replace(/[^0-9]/g, "");
-    const isPhonePassword =
-      /^[0-9+\-\s()]+$/.test(trimmedNewPass) &&
-      cleanPhone.length >= 10 &&
-      cleanNewPass.length >= 10 &&
-      cleanPhone.slice(-10) === cleanNewPass.slice(-10);
-    if (isPhonePassword) {
+    if (isPhoneNumberPassword(user.phone, newPassword)) {
       throw new AppError("New password cannot be your phone number. Please choose a different, secure password.", 400);
     }
     if (String(newPassword).trim() === "Guard@123") {
