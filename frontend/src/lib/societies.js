@@ -55,11 +55,13 @@ export const SUBSCRIPTION_PLAN_LABELS = {
 };
 
 export const SUBSCRIPTION_PLAN_RATES = {
-  standard: 2,
+  standard: 6,
   starter: 6,
   professional: 10,
   enterprise: 15,
 };
+
+export const SUBSCRIPTION_PER_UNIT_MONTHLY_RATE = 6;
 
 export const BILLING_DURATIONS = [
   {
@@ -67,18 +69,18 @@ export const BILLING_DURATIONS = [
     name: "6 Months",
     subTitle: "Semi-Annual access",
     months: 6,
-    basePrice: 2100,
-    perMonthRate: 350,
+    ratePerUnitMonth: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
+    ratePerUnitPeriod: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE * 6,
     badge: null,
   },
   {
     id: "yearly",
-    name: "12 Months",
+    name: "12 Months (Annual)",
     subTitle: "Annual uninterrupted",
     months: 12,
-    basePrice: 4000,
-    perMonthRate: 333,
-    badge: "SAVE ₹200",
+    ratePerUnitMonth: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
+    ratePerUnitPeriod: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE * 12,
+    badge: "BEST VALUE",
     popular: true,
   },
 ];
@@ -87,24 +89,18 @@ export function calculateSocietySubscriptionAmount(unitsCount = 1, billingCycle 
   const units = Math.max(1, Number(unitsCount) || 1);
   const isSemiAnnual = ["semi_annual", "half_yearly", "6months"].includes(billingCycle);
   const months = isSemiAnnual ? 6 : 12;
-  const basePrice = isSemiAnnual ? 2100 : 4000;
-  const baseUnitsIncluded = 200;
-  const extraUnits = Math.max(0, units - baseUnitsIncluded);
-  const overageRatePerUnitMonth = 2;
-  const overageAmount = extraUnits * overageRatePerUnitMonth * months;
-  const totalBase = basePrice + overageAmount;
+  const ratePerUnitMonth = SUBSCRIPTION_PER_UNIT_MONTHLY_RATE;
+  const ratePerUnitPeriod = ratePerUnitMonth * months;
+  const totalBase = units * ratePerUnitPeriod;
 
   return {
     isSemiAnnual,
     months,
-    basePrice,
-    baseUnitsIncluded,
     units,
-    extraUnits,
-    overageRatePerUnitMonth,
-    overageAmount,
+    ratePerUnitMonth,
+    ratePerUnitPeriod,
     totalBase,
-    monthlyRateEffective: Math.round(totalBase / months),
+    monthlyRateEffective: units * ratePerUnitMonth,
   };
 }
 

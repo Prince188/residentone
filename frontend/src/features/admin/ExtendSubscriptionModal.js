@@ -20,8 +20,8 @@ export default function ExtendSubscriptionModal({ society, onClose, onSuccess })
     { id: "7_days", label: "+7 Days Grace", days: 7, months: 0, badge: "Quick Grace" },
     { id: "15_days", label: "+15 Days Trial", days: 15, months: 0, badge: "Trial Extension" },
     { id: "30_days", label: "+30 Days (1 Month)", days: 30, months: 0 },
-    { id: "6_months", label: "+6 Months (Semi-Annual)", days: 0, months: 6, badge: "₹2,100 Plan" },
-    { id: "12_months", label: "+12 Months (Annual)", days: 0, months: 12, badge: "₹4,000 Plan" },
+    { id: "6_months", label: "+6 Months (Semi-Annual)", days: 0, months: 6, badge: "₹36/unit (₹6/mo)" },
+    { id: "12_months", label: "+12 Months (Annual)", days: 0, months: 12, badge: "₹72/unit (₹6/mo)" },
   ];
 
   const handleSubmit = async (e) => {
@@ -175,8 +175,8 @@ export default function ExtendSubscriptionModal({ society, onClose, onSuccess })
                 onChange={(e) => setBillingCycle(e.target.value)}
                 className="w-full rounded-lg border border-outline-variant bg-white px-3 py-1.5 text-body-sm font-bold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
               >
-                <option value="yearly">12 Months (₹4,000 base)</option>
-                <option value="semi_annual">6 Months (₹2,100 base)</option>
+                <option value="yearly">12 Months (₹72/unit • Annual)</option>
+                <option value="semi_annual">6 Months (₹36/unit • Semi-Annual)</option>
               </select>
             </div>
             <div>

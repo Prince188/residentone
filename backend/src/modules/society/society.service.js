@@ -5,8 +5,29 @@ const { SubscriptionPayment } = require("./subscription-payment.model");
 const { User } = require("../user/user.model");
 const { Membership } = require("../membership/membership.model");
 const { AppError } = require("../../shared/utils/errors");
-const { PLAN_RATES, SUBSCRIPTION_PLANS } = require("../../shared/types");
+const {
+  PLAN_RATES,
+  SUBSCRIPTION_PLANS,
+  SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
+} = require("../../shared/types");
 const unitService = require("../unit/unit.service");
+
+function calculateStandardSubscriptionAmount(unitsCount = 1, billingCycle = "yearly") {
+  const units = Math.max(1, Number(unitsCount) || 1);
+  const isSemiAnnual = ["semi_annual", "half_yearly", "6months"].includes(billingCycle);
+  const months = isSemiAnnual ? 6 : 12;
+  const ratePerUnitMonth = SUBSCRIPTION_PER_UNIT_MONTHLY_RATE;
+  const amount = units * ratePerUnitMonth * months;
+  return {
+    units,
+    isSemiAnnual,
+    months,
+    ratePerUnitMonth,
+    ratePerUnitPeriod: ratePerUnitMonth * months,
+    amount,
+    monthlyFee: units * ratePerUnitMonth,
+  };
+}
 
 class SocietyService {
   async findById(id) {
@@ -372,8 +393,8 @@ class SocietyService {
       standard: {
         plan: "standard",
         label: "Society All-In-One",
-        rate: "₹2,100 / 6m · ₹4,000 / 12m",
-        description: "Complete society management, automated billing, gates, notices & accounts (up to 200 units, ₹2/unit/mo overage)",
+        rate: "₹6/unit/mo · ₹72/unit/yr",
+        description: "Complete society management, automated billing, gates, notices & accounts (₹6/unit/month • ₹36/unit for 6 mos • ₹72/unit for 12 mos)",
         societiesCount: 0,
         activeSocietiesCount: 0,
         totalUnits: 0,
@@ -383,8 +404,8 @@ class SocietyService {
       standard_semi_annual: {
         plan: "standard_semi_annual",
         label: "6 Months Plan",
-        rate: "₹2,100 / 6 mos",
-        description: "Semi-annual billing cycle (₹350/mo up to 200 units + ₹2/unit/mo overage)",
+        rate: "₹36/unit / 6 mos",
+        description: "Semi-annual billing cycle (₹6/unit/mo × 6 months)",
         societiesCount: 0,
         activeSocietiesCount: 0,
         totalUnits: 0,
@@ -394,8 +415,8 @@ class SocietyService {
       standard_yearly: {
         plan: "standard_yearly",
         label: "12 Months (Annual)",
-        rate: "₹4,000 / 12 mos",
-        description: "Annual billing cycle (₹333/mo up to 200 units + ₹2/unit/mo overage)",
+        rate: "₹72/unit / 12 mos",
+        description: "Annual billing cycle (₹6/unit/mo × 12 months)",
         societiesCount: 0,
         activeSocietiesCount: 0,
         totalUnits: 0,
@@ -456,11 +477,8 @@ class SocietyService {
 
       let monthlyFee = 0;
       if (planKey === "standard") {
-        const months = isSemiAnnual ? 6 : 12;
-        const basePrice = isSemiAnnual ? 2100 : 4000;
-        const extraUnits = Math.max(0, units - 200);
-        const overage = extraUnits * 2 * months;
-        monthlyFee = Math.round((basePrice + overage) / months);
+        const calc = calculateStandardSubscriptionAmount(units, soc.subscriptionBilling);
+        monthlyFee = calc.monthlyFee;
 
         // Also track into specific duration breakdown
         const durationKey = isSemiAnnual ? "standard_semi_annual" : "standard_yearly";
@@ -1324,15 +1342,12 @@ class SocietyService {
 
     const requestedPlan = data.plan || society.subscriptionPlan || "standard";
     const requestedBillingCycle = data.billingCycle || society.subscriptionBilling || "yearly";
-    const units = Number(data.units || society.totalUnits || 1);
-
-    // Flat Tier: ₹2,100 (6 months) / ₹4,000 (12 months) up to 200 units; ₹2/unit/month over 200 units
-    const isSemiAnnual = ["semi_annual", "half_yearly", "6months"].includes(requestedBillingCycle);
-    const months = isSemiAnnual ? 6 : 12;
-    const basePrice = isSemiAnnual ? 2100 : 4000;
-    const extraUnits = Math.max(0, units - 200);
-    const overageAmount = extraUnits * 2 * months;
-    let amount = basePrice + overageAmount;
+    const calc = calculateStandardSubscriptionAmount(
+      data.units || society.totalUnits || 1,
+      requestedBillingCycle
+    );
+    const units = calc.units;
+    let amount = calc.amount;
 
     let appliedCouponInfo = null;
     let couponDiscountAmount = 0;
@@ -1470,14 +1485,11 @@ class SocietyService {
       plan = requestedPlan;
       billingCycle = requestedBillingCycle;
 
-      // Flat Tier: ₹2,100 (6 months) / ₹4,000 (12 months) up to 200 units; ₹2/unit/month over 200 units
-      const isSemiAnnual = ["semi_annual", "half_yearly", "6months"].includes(billingCycle);
-      const months = isSemiAnnual ? 6 : 12;
-      const basePrice = isSemiAnnual ? 2100 : 4000;
-      const extraUnits = Math.max(0, units - 200);
-      const overageAmount = extraUnits * 2 * months;
-      amount = basePrice + overageAmount;
-      ratePerUnit = Math.round(amount / (units * months));
+      // Per-unit pricing: ₹6/unit/month (₹36/unit for 6 months, ₹72/unit for 12 months)
+      const calc = calculateStandardSubscriptionAmount(units, billingCycle);
+      const months = calc.months;
+      amount = calc.amount;
+      ratePerUnit = calc.ratePerUnitMonth;
 
       if (hasActiveSubscription) {
         baseDate = existingExpiry;

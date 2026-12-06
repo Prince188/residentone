@@ -454,8 +454,8 @@ export default function AdminSocietyDetailPage() {
                 disabled={planMutation.isPending}
                 className="w-full rounded-lg border border-outline-variant bg-white px-3 py-1.5 text-body-sm font-bold text-on-surface focus:border-primary focus:outline-none cursor-pointer disabled:opacity-60"
               >
-                <option value="yearly">12 Months (₹4,000 base • Annual)</option>
-                <option value="semi_annual">6 Months (₹2,100 base • Semi-Annual)</option>
+                <option value="yearly">12 Months (₹72/unit • Annual)</option>
+                <option value="semi_annual">6 Months (₹36/unit • Semi-Annual)</option>
                 <option value="monthly">Monthly Recurring (Legacy)</option>
               </select>
             </div>
@@ -472,7 +472,7 @@ export default function AdminSocietyDetailPage() {
                     <span className="text-label-sm font-normal text-on-surface-variant"> / {calc.months} mos</span>
                   </p>
                   <p className="text-[11px] text-on-surface-variant mt-0.5">
-                    Effective: ₹{calc.monthlyRateEffective.toLocaleString("en-IN")}/mo {calc.extraUnits > 0 ? `(${calc.extraUnits} units > 200 @ ₹2/mo)` : "(Up to 200 units included)"}
+                    Effective: ₹{calc.monthlyRateEffective.toLocaleString("en-IN")}/mo ({calc.units} units × ₹{calc.ratePerUnitMonth}/unit/mo)
                   </p>
                 </div>
               );
@@ -512,7 +512,7 @@ export default function AdminSocietyDetailPage() {
                     <span className="text-label-sm font-black text-emerald-700">₹{calc6m.totalBase.toLocaleString("en-IN")}</span>
                   </div>
                   <p className="text-[11px] text-on-surface-variant mt-1">
-                    Base ₹2,100 (up to 200 units) {calc6m.extraUnits > 0 ? `+ ₹${calc6m.overageAmount.toLocaleString("en-IN")} (${calc6m.extraUnits} extra units × ₹2 × 6)` : ""}
+                    {calc6m.units} units × ₹36/unit (6 mos @ ₹6/unit/mo)
                   </p>
                 </div>
                 <div className="rounded-lg border border-outline-variant/60 bg-white p-3">
@@ -521,7 +521,7 @@ export default function AdminSocietyDetailPage() {
                     <span className="text-label-sm font-black text-primary">₹{calc12m.totalBase.toLocaleString("en-IN")}</span>
                   </div>
                   <p className="text-[11px] text-on-surface-variant mt-1">
-                    Base ₹4,000 (up to 200 units) {calc12m.extraUnits > 0 ? `+ ₹${calc12m.overageAmount.toLocaleString("en-IN")} (${calc12m.extraUnits} extra units × ₹2 × 12)` : ""}
+                    {calc12m.units} units × ₹72/unit (12 mos @ ₹6/unit/mo)
                   </p>
                 </div>
               </div>

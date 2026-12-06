@@ -41,16 +41,25 @@ const SUBSCRIPTION_PLANS = ["standard", "starter", "professional", "enterprise"]
 
 const SUBSCRIPTION_BILLING = ["semi_annual", "yearly", "monthly", "half_yearly", "6months"];
 
-const SUBSCRIPTION_BASE_UNITS = 200;
-const SUBSCRIPTION_OVERAGE_RATE = 2; // ₹2/unit/month
+const SUBSCRIPTION_PER_UNIT_MONTHLY_RATE = 6; // ₹6/unit/month (₹36/unit for 6 months, ₹72/unit for 12 months)
 
 const SUBSCRIPTION_PRICING = {
-  semi_annual: { months: 6, basePrice: 2100, label: "6 Months" },
-  yearly: { months: 12, basePrice: 4000, label: "12 Months" },
+  semi_annual: {
+    months: 6,
+    ratePerUnitMonth: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
+    ratePerUnitPeriod: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE * 6,
+    label: "6 Months",
+  },
+  yearly: {
+    months: 12,
+    ratePerUnitMonth: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
+    ratePerUnitPeriod: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE * 12,
+    label: "12 Months",
+  },
 };
 
 const PLAN_RATES = {
-  standard: 0,
+  standard: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
   starter: 6,
   professional: 10,
   enterprise: 15,
@@ -83,8 +92,7 @@ module.exports = {
   SOCIETY_TYPES,
   SUBSCRIPTION_PLANS,
   SUBSCRIPTION_BILLING,
-  SUBSCRIPTION_BASE_UNITS,
-  SUBSCRIPTION_OVERAGE_RATE,
+  SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
   SUBSCRIPTION_PRICING,
   PLAN_RATES,
 };

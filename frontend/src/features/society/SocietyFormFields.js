@@ -15,7 +15,7 @@ export const PLAN_OPTIONS = [
   {
     id: "standard",
     name: "ResidentOne All-in-One",
-    rate: 2,
+    rate: 6,
     popular: true,
     badge: "All Features Included",
     features: [
@@ -45,7 +45,13 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
     setValidatingPromo(true);
     setPromoFeedback(null);
     try {
-      const orderAmount = (Number(values.totalUnits) || 50) * 6;
+      const billingCycle = ["semi_annual", "half_yearly", "6months"].includes(values.subscriptionBilling)
+        ? "semi_annual"
+        : "yearly";
+      const orderAmount = calculateSocietySubscriptionAmount(
+        Number(values.totalUnits) || 1,
+        billingCycle
+      ).totalBase;
       // 1. Check coupon first
       try {
         const res = await validateCouponCode({ code, orderAmount });
@@ -306,7 +312,7 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
               Choose Subscription Duration
             </p>
             <p className="text-body-xs text-on-surface-variant">
-              ResidentOne All-in-One: Up to 200 units included · ₹2/unit/mo overage above 200 units
+              ResidentOne All-in-One: ₹6/unit/month · No minimum units required (₹36/unit for 6 mos · ₹72/unit for 12 mos)
             </p>
           </div>
           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
@@ -349,13 +355,10 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
                     </span>
                     <span className="text-[11px] text-on-surface-variant">/ 6 mos</span>
                   </div>
-                  <p className="text-[11px] text-on-surface-variant mt-1">₹350/mo effective base rate</p>
+                  <p className="text-[11px] text-on-surface-variant mt-1">
+                    {rawUnits > 0 ? `${rawUnits} units × ₹36/unit` : "₹36/unit"} (₹6/unit/mo)
+                  </p>
                 </div>
-                {rawUnits > 200 && (
-                  <div className="mt-2 pt-2 border-t border-outline-variant/30 text-[11px] text-amber-800 font-medium">
-                    +{calc.extraUnits} extra units @ ₹2/unit/mo (+₹{calc.overageAmount.toLocaleString("en-IN")})
-                  </div>
-                )}
               </div>
             );
           })()}
@@ -374,7 +377,7 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
                 }`}
               >
                 <span className="absolute -top-2.5 right-3 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
-                  SAVE ₹200 · BEST VALUE
+                  ₹72/UNIT · BEST VALUE
                 </span>
                 <div>
                   <div className="flex items-center justify-between">
@@ -395,13 +398,10 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
                     </span>
                     <span className="text-[11px] text-on-surface-variant">/ 12 mos</span>
                   </div>
-                  <p className="text-[11px] text-on-surface-variant mt-1">₹333/mo effective base rate</p>
+                  <p className="text-[11px] text-on-surface-variant mt-1">
+                    {rawUnits > 0 ? `${rawUnits} units × ₹72/unit` : "₹72/unit"} (₹6/unit/mo)
+                  </p>
                 </div>
-                {rawUnits > 200 && (
-                  <div className="mt-2 pt-2 border-t border-outline-variant/30 text-[11px] text-amber-800 font-medium">
-                    +{calc.extraUnits} extra units @ ₹2/unit/mo (+₹{calc.overageAmount.toLocaleString("en-IN")})
-                  </div>
-                )}
               </div>
             );
           })()}
@@ -415,11 +415,7 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
                 calculate
               </span>
               <span className="text-body-xs text-on-surface">
-                {rawUnits <= 200 ? (
-                  <>Base plan includes up to 200 units (Your society: <strong>{rawUnits} units</strong>)</>
-                ) : (
-                  <><strong>{rawUnits} units</strong>: 200 base + {rawUnits - 200} extra units @ ₹2/unit/month</>
-                )}
+                <strong>{rawUnits} units</strong> × ₹{selectedBilling === "semi_annual" ? 36 : 72}/unit (₹6/unit/month)
               </span>
             </div>
             <div className="text-right">

@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
+import {
+  calculateSocietySubscriptionAmount,
+  SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
+} from "../../lib/societies";
 
 export const INCLUDED_FEATURES = [
   "Full Society Management & Admin Portal",
@@ -13,50 +17,29 @@ export const INCLUDED_FEATURES = [
   "Emergency SOS & Guard Patrol Logging",
 ];
 
-function calculatePricing(units, billing) {
-  const isSemiAnnual = billing === "semi_annual";
-  const months = isSemiAnnual ? 6 : 12;
-  const basePrice = isSemiAnnual ? 2100 : 4000;
-  const baseUnits = 200;
-  const extraUnits = Math.max(0, units - baseUnits);
-  const overage = extraUnits * 2 * months;
-  const total = basePrice + overage;
-  const monthlyEffective = Math.round(total / months);
-
-  return {
-    isSemiAnnual,
-    months,
-    basePrice,
-    extraUnits,
-    overage,
-    total,
-    monthlyEffective,
-  };
-}
-
 const pricingSchema = {
   "@context": "https://schema.org",
   "@type": "Product",
   "name": "ResidentOne Society Management Plans",
-  "description": "Transparent society management pricing: 6 Months (₹2,100) and 12 Months (₹4,000) covering up to 200 units.",
+  "description": "Transparent society management pricing: ₹6/unit/month (₹36/unit for 6 months or ₹72/unit per year) with all platform features included.",
   "offers": [
     {
       "@type": "Offer",
       "name": "6 Months Plan",
-      "price": "2100",
+      "price": "36",
       "priceCurrency": "INR",
       "priceValidUntil": "2027-12-31",
       "availability": "https://schema.org/InStock",
-      "description": "Semi-annual society management access covering up to 200 units, then ₹2/unit/mo."
+      "description": "Semi-annual society management access at ₹6/unit/month (₹36/unit per 6 months)."
     },
     {
       "@type": "Offer",
       "name": "12 Months (Annual) Plan",
-      "price": "4000",
+      "price": "72",
       "priceCurrency": "INR",
       "priceValidUntil": "2027-12-31",
       "availability": "https://schema.org/InStock",
-      "description": "Annual uninterrupted society management access covering up to 200 units, then ₹2/unit/mo."
+      "description": "Annual uninterrupted society management access at ₹6/unit/month (₹72/unit per year)."
     }
   ]
 };
@@ -65,18 +48,18 @@ export default function PricingPage() {
   const [billing, setBilling] = useState("yearly"); // "semi_annual" | "yearly"
   const [units, setUnits] = useState(150);
 
-  const semiAnnual = calculatePricing(units, "semi_annual");
-  const annual = calculatePricing(units, "yearly");
+  const semiAnnual = calculateSocietySubscriptionAmount(units, "semi_annual");
+  const annual = calculateSocietySubscriptionAmount(units, "yearly");
   const formatPrice = (n) => n.toLocaleString("en-IN");
 
   const plans = [
     {
       id: "semi_annual",
       name: "6 Months Access",
-      desc: "Semi-annual full access for societies looking for flexible commitments.",
-      price: semiAnnual.total,
+      desc: "Semi-annual full access at ₹6/unit/month (₹36/unit for 6 months).",
+      price: semiAnnual.totalBase,
       period: "per 6 months",
-      effective: `₹${semiAnnual.monthlyEffective}/mo effective`,
+      effective: `₹${formatPrice(semiAnnual.monthlyRateEffective)}/mo effective (₹${semiAnnual.ratePerUnitMonth}/unit/mo)`,
       popular: false,
       calc: semiAnnual,
       save: null,
@@ -85,13 +68,13 @@ export default function PricingPage() {
     {
       id: "yearly",
       name: "12 Months (Annual)",
-      desc: "Full year uninterrupted coverage with maximum annual savings for the society.",
-      price: annual.total,
+      desc: "Full year uninterrupted coverage at ₹6/unit/month (₹72/unit per year).",
+      price: annual.totalBase,
       period: "per year",
-      effective: `₹${annual.monthlyEffective}/mo effective`,
+      effective: `₹${formatPrice(annual.monthlyRateEffective)}/mo effective (₹${annual.ratePerUnitMonth}/unit/mo)`,
       popular: true,
       calc: annual,
-      save: "Save ₹200 vs semi-annual",
+      save: "₹72/unit/year · Uninterrupted annual coverage",
       btn: "Start Annual Plan",
     },
   ];
@@ -100,7 +83,7 @@ export default function PricingPage() {
     <main className="flex-grow bg-surface">
       <SEO
         title="Affordable Society Management Pricing & Plans"
-        description="Simple and transparent pricing plans for residential societies and apartments: ₹2,100 for 6 months and ₹4,000 for 12 months with up to 200 units included."
+        description="Simple and transparent per-unit pricing for residential societies and apartments: ₹6/unit/month (₹36/unit for 6 months or ₹72/unit for 12 months)."
         keywords={[
           "society software pricing",
           "apartment app plans",
@@ -120,8 +103,10 @@ export default function PricingPage() {
           Simple, Transparent Pricing for Every Society
         </h1>
         <p className="text-body-md md:text-body-lg text-on-surface-variant max-w-2xl mx-auto mb-10 leading-relaxed">
-          Base flat rate includes up to <strong>200 units</strong> and unlocks <strong>all platform features</strong>. 
-          Societies with more than 200 units pay only ₹2 / extra unit / month. No setup fees or hidden surprises.
+          Pay only for the units you manage at <strong>₹{SUBSCRIPTION_PER_UNIT_MONTHLY_RATE}/unit/month</strong>{" "}
+          (<strong>₹72/unit/year</strong> or <strong>₹36/unit for 6 months</strong>) with{" "}
+          <strong>no minimum houses required</strong> (e.g., 10 houses = ₹60/month). Unlocks{" "}
+          <strong>all platform features</strong> with no setup fees or hidden charges.
         </p>
 
         {/* Unit Selector Slider */}
@@ -134,8 +119,8 @@ export default function PricingPage() {
           <div className="flex items-center justify-center gap-4 mb-3">
             <button
               className="w-10 h-10 rounded-full border border-black/[0.1] bg-surface-container text-xl font-semibold cursor-pointer flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-              onClick={() => setUnits((u) => Math.max(10, u - 10))}
-              disabled={units <= 10}
+              onClick={() => setUnits((u) => Math.max(1, u > 10 ? u - 10 : u - 1))}
+              disabled={units <= 1}
             >
               −
             </button>
@@ -144,7 +129,7 @@ export default function PricingPage() {
             </div>
             <button
               className="w-10 h-10 rounded-full border border-black/[0.1] bg-surface-container text-xl font-semibold cursor-pointer flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-              onClick={() => setUnits((u) => Math.min(2000, u + 10))}
+              onClick={() => setUnits((u) => Math.min(2000, u < 10 ? u + 1 : u + 10))}
               disabled={units >= 2000}
             >
               +
@@ -155,33 +140,28 @@ export default function PricingPage() {
           <div className="px-2">
             <input
               type="range"
-              min="10"
+              min="1"
               max="1000"
-              step="5"
+              step="1"
               value={units}
               onChange={(e) => setUnits(Number(e.target.value))}
               className="w-full h-2 bg-surface-container rounded-lg appearance-none cursor-pointer accent-primary"
             />
             <div className="flex justify-between text-xs text-on-surface-muted mt-2">
-              <span>Min: 10 units</span>
-              <span>200 Base Allowance</span>
+              <span>No min (1+ units)</span>
+              <span>₹6/unit/mo (₹72/yr)</span>
               <span>1,000+ units</span>
             </div>
           </div>
 
           {/* Units Allowance Message */}
           <div className="mt-4 pt-3 border-t border-black/[0.06] text-xs">
-            {units <= 200 ? (
-              <span className="text-emerald-700 font-semibold flex items-center justify-center gap-1">
-                <span className="material-symbols-outlined text-[16px]">check_circle</span>
-                All {units} units covered under base allowance (up to 200 units included)
-              </span>
-            ) : (
-              <span className="text-amber-800 font-semibold flex items-center justify-center gap-1">
-                <span className="material-symbols-outlined text-[16px]">info</span>
-                200 units base included + {units - 200} extra units @ ₹2/unit/month
-              </span>
-            )}
+            <span className="text-emerald-700 font-semibold flex items-center justify-center gap-1">
+              <span className="material-symbols-outlined text-[16px]">check_circle</span>
+              {units} units × ₹{SUBSCRIPTION_PER_UNIT_MONTHLY_RATE}/unit/mo = ₹
+              {formatPrice(units * SUBSCRIPTION_PER_UNIT_MONTHLY_RATE)}/mo (₹
+              {formatPrice(units * SUBSCRIPTION_PER_UNIT_MONTHLY_RATE * 12)}/year)
+            </span>
           </div>
         </div>
 
@@ -206,7 +186,7 @@ export default function PricingPage() {
             onClick={() => setBilling("yearly")}
           >
             <span>12 Months (Annual)</span>
-            <span className="text-[10px] bg-primary-light text-primary px-2 py-0.5 rounded-full font-bold">Save ₹200</span>
+            <span className="text-[10px] bg-primary-light text-primary px-2 py-0.5 rounded-full font-bold">₹72/unit/yr</span>
           </button>
         </div>
       </section>
@@ -254,11 +234,9 @@ export default function PricingPage() {
                         <span>{plan.save}</span>
                       </div>
                     )}
-                    {plan.calc.extraUnits > 0 && (
-                      <div className="text-[11px] text-amber-800 font-medium mt-2 bg-amber-50 p-2 rounded-lg border border-amber-200">
-                        Base ₹{plan.calc.basePrice.toLocaleString("en-IN")} + {plan.calc.extraUnits} extra units @ ₹2/unit/mo (₹{plan.calc.overage.toLocaleString("en-IN")})
-                      </div>
-                    )}
+                    <div className="text-[11px] text-on-surface-variant font-medium mt-2 bg-surface-container-low p-2 rounded-lg border border-black/[0.05]">
+                      {units} units × ₹{plan.calc.ratePerUnitPeriod}/unit ({plan.calc.months} mos @ ₹{plan.calc.ratePerUnitMonth}/unit/mo) = ₹{formatPrice(plan.price)}
+                    </div>
                   </div>
                   <p className="text-xs font-bold uppercase tracking-wider text-primary mb-3">
                     All Platform Features Included:

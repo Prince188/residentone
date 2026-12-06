@@ -1389,7 +1389,7 @@ function SuperAdminDashboardView({ user }) {
                 <h3 className="text-body-md font-bold text-on-surface">Subscription Plans & Society Footprint</h3>
               </div>
               <p className="text-label-sm text-on-surface-variant mt-0.5">
-                Active paid societies across billing cycles (Base includes up to 200 units · ₹2/unit/mo overage)
+                Active paid societies across billing cycles (₹6/unit/month · ₹36/unit for 6 mos · ₹72/unit for 12 mos)
               </p>
             </div>
             <span className="text-[12px] font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-full">
@@ -1400,7 +1400,7 @@ function SuperAdminDashboardView({ user }) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* 1. 6 Months Duration */}
             {(() => {
-              const p = plansBreakdown.standard_semi_annual || { label: "6 Months Plan", rate: "₹2,100 / 6 mos", societiesCount: 0, totalUnits: 0, estimatedMRR: 0, societies: [] };
+              const p = plansBreakdown.standard_semi_annual || { label: "6 Months Plan", rate: "₹36/unit / 6 mos", societiesCount: 0, totalUnits: 0, estimatedMRR: 0, societies: [] };
               return (
                 <div
                   onClick={() => setActivePlanModal("standard_semi_annual")}
@@ -1412,10 +1412,10 @@ function SuperAdminDashboardView({ user }) {
                       <span className="text-body-sm font-bold text-on-surface">6 Months (Semi-Annual)</span>
                     </div>
                     <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                      ₹2,100 / 6 mos
+                      ₹36/unit / 6 mos
                     </span>
                   </div>
-                  <p className="mt-1 text-[12px] text-on-surface-variant">₹350/mo base (up to 200 units) + ₹2/unit/mo extra</p>
+                  <p className="mt-1 text-[12px] text-on-surface-variant">₹6/unit/mo billed semi-annually</p>
                   
                   <div className="mt-4 flex items-baseline justify-between border-t border-outline-variant/60 pt-3">
                     <div>
@@ -1435,7 +1435,7 @@ function SuperAdminDashboardView({ user }) {
 
             {/* 2. 12 Months Duration */}
             {(() => {
-              const p = plansBreakdown.standard_yearly || { label: "12 Months Plan", rate: "₹4,000 / 12 mos", societiesCount: 0, totalUnits: 0, estimatedMRR: 0, societies: [] };
+              const p = plansBreakdown.standard_yearly || { label: "12 Months Plan", rate: "₹72/unit / 12 mos", societiesCount: 0, totalUnits: 0, estimatedMRR: 0, societies: [] };
               return (
                 <div
                   onClick={() => setActivePlanModal("standard_yearly")}
@@ -1447,10 +1447,10 @@ function SuperAdminDashboardView({ user }) {
                       <span className="text-body-sm font-bold text-primary">12 Months (Annual)</span>
                     </div>
                     <span className="text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
-                      ₹4,000 / 12 mos
+                      ₹72/unit / 12 mos
                     </span>
                   </div>
-                  <p className="mt-1 text-[12px] text-on-surface-variant">₹333/mo base (SAVE ₹200) + ₹2/unit/mo extra</p>
+                  <p className="mt-1 text-[12px] text-on-surface-variant">₹6/unit/mo billed annually</p>
                   
                   <div className="mt-4 flex items-baseline justify-between border-t border-primary/20 pt-3">
                     <div>
@@ -1470,7 +1470,7 @@ function SuperAdminDashboardView({ user }) {
 
             {/* 3. Combined Total All-In-One Footprint */}
             {(() => {
-              const p = plansBreakdown.standard || { label: "ResidentOne All-In-One", rate: "Flat 200 + ₹2/mo", societiesCount: 0, totalUnits: 0, estimatedMRR: 0, societies: [] };
+              const p = plansBreakdown.standard || { label: "ResidentOne All-In-One", rate: "₹6/unit/mo · ₹72/unit/yr", societiesCount: 0, totalUnits: 0, estimatedMRR: 0, societies: [] };
               return (
                 <div
                   onClick={() => setActivePlanModal("standard")}

@@ -6,30 +6,13 @@ import {
   paySocietySubscription,
   createSubscriptionOrder,
   extractApiError,
+  BILLING_DURATIONS,
+  calculateSocietySubscriptionAmount,
 } from "../../lib/societies";
 import { openCashfreeCheckout } from "../../lib/cashfree";
 
-export const BILLING_DURATIONS = [
-  {
-    id: "semi_annual",
-    name: "6 Months",
-    subTitle: "Semi-Annual access",
-    months: 6,
-    basePrice: 2100,
-    perMonthRate: 350,
-    badge: null,
-  },
-  {
-    id: "yearly",
-    name: "12 Months (Annual)",
-    subTitle: "Full year uninterrupted",
-    months: 12,
-    basePrice: 4000,
-    perMonthRate: 333,
-    badge: "SAVE ₹200",
-    popular: true,
-  },
-];
+export { BILLING_DURATIONS };
+export const calculateSubscriptionAmount = calculateSocietySubscriptionAmount;
 
 export const INCLUDED_FEATURES = [
   "Full Society Management & Admin Portal",
@@ -48,35 +31,10 @@ export const AVAILABLE_PLANS = [
     tier: 1,
     name: "All-in-One",
     fullName: "ResidentOne All-in-One Suite",
-    rate: 2,
+    rate: 6,
     features: INCLUDED_FEATURES,
   },
 ];
-
-export function calculateSubscriptionAmount(unitsCount = 1, billingCycle = "yearly") {
-  const units = Math.max(1, Number(unitsCount) || 1);
-  const isSemiAnnual = ["semi_annual", "half_yearly", "6months"].includes(billingCycle);
-  const months = isSemiAnnual ? 6 : 12;
-  const basePrice = isSemiAnnual ? 2100 : 4000;
-  const baseUnitsIncluded = 200;
-  const extraUnits = Math.max(0, units - baseUnitsIncluded);
-  const overageRatePerUnitMonth = 2;
-  const overageAmount = extraUnits * overageRatePerUnitMonth * months;
-  const totalBase = basePrice + overageAmount;
-
-  return {
-    isSemiAnnual,
-    months,
-    basePrice,
-    baseUnitsIncluded,
-    units,
-    extraUnits,
-    overageRatePerUnitMonth,
-    overageAmount,
-    totalBase,
-    monthlyRateEffective: Math.round(totalBase / months),
-  };
-}
 
 export function getSubscriptionRenewalMeta(society) {
   if (!society) {
@@ -388,7 +346,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
               <div className="mt-2.5 flex flex-wrap items-center gap-3 text-label-sm font-semibold text-on-surface-variant">
                 <span className="text-on-surface font-bold">ResidentOne All-in-One</span>
                 <span>·</span>
-                <span>{units} Units ({units <= 200 ? "within 200 base" : `${units - 200} extra @ ₹2/mo`})</span>
+                <span>{units} Units × ₹{calc.ratePerUnitPeriod}/unit (₹{calc.ratePerUnitMonth}/unit/mo)</span>
                 <span>·</span>
                 <span className="text-primary font-bold">₹{totalAmount.toLocaleString("en-IN")} / {calc.months} mos</span>
               </div>
@@ -525,7 +483,9 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
                           </span>
                           <span className="text-[11px] text-on-surface-variant">/ {d.months} mos</span>
                         </div>
-                        <p className="text-[11px] text-on-surface-variant mt-1">₹{d.perMonthRate}/mo base up to 200 units</p>
+                        <p className="text-[11px] text-on-surface-variant mt-1">
+                          ₹{d.ratePerUnitPeriod}/unit (₹{d.ratePerUnitMonth}/unit/mo)
+                        </p>
                       </div>
                     </div>
                   );
@@ -542,11 +502,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
                 </span>
               </div>
               <p className="text-[12px] text-on-surface-variant">
-                {calc.extraUnits > 0 ? (
-                  <><strong>{units} Units:</strong> 200 units included base + {calc.extraUnits} extra units @ ₹2/unit/mo (+₹{calc.overageAmount.toLocaleString("en-IN")})</>
-                ) : (
-                  <><strong>{units} Units:</strong> Fully covered under standard flat allowance (up to 200 units included).</>
-                )}
+                <strong>{units} Units:</strong> {units} × ₹{calc.ratePerUnitMonth}/unit/month × {calc.months} months = ₹{calc.totalBase.toLocaleString("en-IN")}
               </p>
               <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-primary/10">
                 {INCLUDED_FEATURES.slice(0, 6).map((f, i) => (
@@ -607,15 +563,11 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
             {/* 4. Order Summary & Payment CTAs */}
             <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4 space-y-3">
               <div className="flex justify-between text-body-sm">
-                <span className="text-on-surface-variant">Base Plan ({calc.months} mos · up to 200 units)</span>
-                <span className="font-bold text-on-surface">₹{calc.basePrice.toLocaleString("en-IN")}</span>
+                <span className="text-on-surface-variant">
+                  Subscription ({units} units × ₹{calc.ratePerUnitPeriod}/unit · {calc.months} mos @ ₹{calc.ratePerUnitMonth}/mo)
+                </span>
+                <span className="font-bold text-on-surface">₹{calc.totalBase.toLocaleString("en-IN")}</span>
               </div>
-              {calc.extraUnits > 0 && (
-                <div className="flex justify-between text-body-sm">
-                  <span className="text-on-surface-variant">Extra Units ({calc.extraUnits} units × ₹2 × {calc.months}m)</span>
-                  <span className="font-bold text-on-surface">+₹{calc.overageAmount.toLocaleString("en-IN")}</span>
-                </div>
-              )}
               {appliedCoupon && couponDiscount > 0 && (
                 <div className="flex justify-between text-body-sm text-emerald-700 font-semibold">
                   <span>Coupon Discount</span>
