@@ -6,6 +6,7 @@ import useSocietyStore, {
   selectActiveMembership,
 } from "../../stores/society.store";
 import { SUBSCRIPTION_PLAN_LABELS } from "../../lib/societies";
+import { getMembershipRoles } from "../../lib/permissions";
 import SocietySelector from "./SocietySelector";
 import UserMenu from "./UserMenu";
 import NotificationBell from "../notifications/NotificationBell";
@@ -21,7 +22,11 @@ export default function Header({ onMenuClick }) {
   const exitSuperAdminSocietyMode = useSocietyStore((state) => state.exitSuperAdminSocietyMode);
   const openUpgradeModal = useSocietyStore((state) => state.openUpgradeModal);
 
-  const isAdmin = activeMembership?.role === "society_admin" || isPlatformAdmin;
+  const activeRoles = getMembershipRoles(activeMembership);
+  const isAdmin =
+    activeRoles.includes("society_admin") ||
+    activeRoles.includes("super_admin") ||
+    isPlatformAdmin;
   const currentPlanId = activeSociety?.subscriptionPlan || "starter";
   const planName = SUBSCRIPTION_PLAN_LABELS[currentPlanId] || "Basic";
 
@@ -130,7 +135,7 @@ export default function Header({ onMenuClick }) {
         ) : (
           <div className="flex items-center gap-2">
             <SocietySelector />
-            {activeSociety && activeSociety.isSubscriptionPaid && (
+            {isAdmin && activeSociety && activeSociety.isSubscriptionPaid && (
               <div className="flex items-center gap-1.5 shrink-0">
                 <span
                   title={`Active Plan: ${planName}`}
@@ -139,17 +144,15 @@ export default function Header({ onMenuClick }) {
                   <span className="material-symbols-outlined text-[13px] text-emerald-600">verified</span>
                   <span>{planName}</span>
                 </span>
-                {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={openUpgradeModal}
-                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 px-2.5 py-0.5 text-[11px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
-                    title="Upgrade subscription plan"
-                  >
-                    <span className="material-symbols-outlined text-[13px]">upgrade</span>
-                    <span className="hidden sm:inline">Upgrade</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={openUpgradeModal}
+                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 px-2.5 py-0.5 text-[11px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                  title="Upgrade subscription plan"
+                >
+                  <span className="material-symbols-outlined text-[13px]">upgrade</span>
+                  <span className="hidden sm:inline">Upgrade</span>
+                </button>
               </div>
             )}
           </div>

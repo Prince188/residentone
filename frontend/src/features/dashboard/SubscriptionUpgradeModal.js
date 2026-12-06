@@ -1,8 +1,11 @@
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import useAuthStore from "../../stores/auth.store";
 import useSocietyStore, {
   selectActiveSociety,
+  selectActiveMembership,
 } from "../../stores/society.store";
+import { getMembershipRoles } from "../../lib/permissions";
 import {
   paySocietySubscription,
   createSubscriptionOrder,
@@ -15,7 +18,15 @@ import toast from "../../lib/toast";
 
 export default function SubscriptionUpgradeModal() {
   const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
   const activeSociety = useSocietyStore(selectActiveSociety);
+  const activeMembership = useSocietyStore(selectActiveMembership);
+  const isPlatformAdmin = user?.role?.includes("super_admin");
+  const activeRoles = getMembershipRoles(activeMembership);
+  const isAdmin =
+    isPlatformAdmin ||
+    activeRoles.includes("society_admin") ||
+    activeRoles.includes("super_admin");
   const isUpgradeModalOpen = useSocietyStore((state) => state.isUpgradeModalOpen);
   const closeUpgradeModal = useSocietyStore((state) => state.closeUpgradeModal);
   const updateActiveSocietySubscription = useSocietyStore(
@@ -46,7 +57,7 @@ export default function SubscriptionUpgradeModal() {
     }
   }, [isUpgradeModalOpen, activeSociety?.id, registeredPlanMeta.tier]);
 
-  if (!isUpgradeModalOpen || !activeSociety || !activeSociety.isSubscriptionPaid) {
+  if (!isAdmin || !isUpgradeModalOpen || !activeSociety || !activeSociety.isSubscriptionPaid) {
     return null;
   }
 

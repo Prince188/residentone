@@ -76,14 +76,13 @@ async function resolveSocietyContext(req, _res, next) {
           // Exclude society metadata and payment endpoints
           const isExempt = req.baseUrl?.includes("/societies") || req.path?.includes("/pay-subscription");
           if (!isExempt && req.method !== "GET") {
-            return next(
-              new AppError(
-                isExpired
-                  ? "Society subscription has expired. Please renew the subscription on the dashboard to unlock platform features."
-                  : "Subscription payment required. Please complete subscription payment on the dashboard to unlock platform features.",
-                402
-              )
-            );
+            const isSocietyAdmin = allRoles.includes("society_admin") || allRoles.includes("super_admin");
+            const msg = isSocietyAdmin
+              ? isExpired
+                ? "Society subscription has expired. Please renew the subscription on the dashboard to unlock platform features."
+                : "Subscription payment required. Please complete subscription payment on the dashboard to unlock platform features."
+              : "Society portal is temporarily unavailable. Please contact your society administrator.";
+            return next(new AppError(msg, 402));
           }
         }
       }

@@ -133,14 +133,16 @@ function SectionTitle({ children, subtitle }) {
   );
 }
 
-function SquareCard({ icon, label, to, tint, badge, isLocked, isSubscriptionUnpaid }) {
+function SquareCard({ icon, label, to, tint, badge, isLocked, isSubscriptionUnpaid, isAdmin }) {
   const showBadge = !isLocked && badge != null && Number(badge) > 0;
   const display = showBadge ? (Number(badge) > 99 ? "99+" : String(badge)) : null;
 
   if (isLocked) {
-    const tooltip = isSubscriptionUnpaid
+    const tooltip = isAdmin && isSubscriptionUnpaid
       ? "Locked: Subscription payment required to unlock this feature."
-      : "Locked: Society is frozen. Please contact the admin.";
+      : isAdmin
+      ? "Locked: Society is frozen or subscription expired."
+      : "Temporarily unavailable. Please contact your society administrator.";
     return (
       <div
         title={tooltip}
@@ -185,7 +187,7 @@ function SquareCard({ icon, label, to, tint, badge, isLocked, isSubscriptionUnpa
   );
 }
 
-function CardSection({ title, cards, variant = "general", badges, isLocked = false, isSubscriptionUnpaid = false }) {
+function CardSection({ title, cards, variant = "general", badges, isLocked = false, isSubscriptionUnpaid = false, isAdmin = false }) {
   const cols =
     cards.length <= 4
       ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"
@@ -200,6 +202,7 @@ function CardSection({ title, cards, variant = "general", badges, isLocked = fal
             {...card}
             isLocked={isLocked}
             isSubscriptionUnpaid={isSubscriptionUnpaid}
+            isAdmin={isAdmin}
             badge={card.badgeKey ? badges?.[card.badgeKey] : 0}
             tint={
               variant === "admin"
@@ -2300,6 +2303,7 @@ export default function DashboardPage() {
     <div className="mx-auto max-w-6xl space-y-6 sm:space-y-7">
       {/* 🔒 Subscription Payment Required / Expired Warning Banner */}
       {(isSubscriptionUnpaid || isSubscriptionExpired) && !isSuperAdmin && (
+        isAdmin ? (
         <div className="rounded-2xl border-2 border-amber-500/40 bg-gradient-to-r from-amber-500/10 via-amber-50 to-surface-container-lowest p-5 sm:p-6 shadow-sm">
           <div className="flex items-start gap-4">
             <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ${
@@ -2337,6 +2341,23 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+        ) : (
+        <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-5 sm:p-6 shadow-sm">
+          <div className="flex items-start gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-700 text-white shadow-sm">
+              <span className="material-symbols-outlined text-[26px]">info</span>
+            </div>
+            <div className="space-y-1 flex-1">
+              <h3 className="text-body-lg font-bold text-on-surface">
+                Society Portal Temporarily Unavailable
+              </h3>
+              <p className="text-body-sm text-on-surface-variant leading-relaxed">
+                Services for <strong className="text-on-surface">{activeSociety?.name}</strong> are temporarily unavailable. Please contact your society administrator for assistance.
+              </p>
+            </div>
+          </div>
+        </div>
+        )
       )}
 
       {/* Frozen / Suspended Society Warning Banner */}
@@ -2414,7 +2435,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Society Subscription Expiry Badge */}
-              {activeSociety.isSubscriptionPaid && renewalMeta.formattedDate && (
+              {isAdmin && activeSociety.isSubscriptionPaid && renewalMeta.formattedDate && (
                 <div className={`shrink-0 rounded-xl px-3 py-1.5 backdrop-blur-md border text-right ${
                   renewalMeta.isExpired
                     ? "bg-red-500/25 border-red-400/40 text-white"
@@ -2549,22 +2570,22 @@ export default function DashboardPage() {
       )}
 
       {isWingOnly && filteredAdminCards.length > 0 && (
-        <CardSection title="Wing Admin" cards={filteredAdminCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} />
+        <CardSection title="Wing Admin" cards={filteredAdminCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} isAdmin={isAdmin} />
       )}
 
       {isCommitteeRole && roleTitle && filteredAdminCards.length > 0 && (
-        <CardSection title={roleTitle} cards={filteredAdminCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} />
+        <CardSection title={roleTitle} cards={filteredAdminCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} isAdmin={isAdmin} />
       )}
 
       {isAdmin && !isCommitteeRole && filteredAdminCards.length > 0 && (
-        <CardSection title="Society Admin" cards={filteredAdminCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} />
+        <CardSection title="Society Admin" cards={filteredAdminCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} isAdmin={isAdmin} />
       )}
 
       {isAdminWithWing && filteredWingCards.length > 0 && (
-        <CardSection title="Wing Admin" cards={filteredWingCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} />
+        <CardSection title="Wing Admin" cards={filteredWingCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} isAdmin={isAdmin} />
       )}
 
-      <CardSection title="General" cards={generalCards} badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} />
+      <CardSection title="General" cards={generalCards} badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} isAdmin={isAdmin} />
 
       <section>
         <div className="flex items-center justify-between">

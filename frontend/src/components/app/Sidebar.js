@@ -1,17 +1,21 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import useAuthStore from "../../stores/auth.store";
-import useSocietyStore, { selectActiveSociety } from "../../stores/society.store";
+import useSocietyStore, {
+  selectActiveSociety,
+  selectActiveMembership,
+} from "../../stores/society.store";
+import { getMembershipRoles } from "../../lib/permissions";
 import {
   RESIDENT_NAV_SECTIONS,
   ADMIN_NAV_SECTIONS,
 } from "../../config/navigation";
 import { getSubscriptionRenewalMeta } from "../../features/dashboard/SubscriptionStatusCard";
 
-function NavItem({ item, isCollapsed, onNavigate, isLocked }) {
+function NavItem({ item, isCollapsed, onNavigate, isLocked, lockTitle }) {
   if (isLocked && item.to !== "/dashboard") {
     return (
       <div
-        title="Locked: Subscription payment required to unlock this feature."
+        title={lockTitle}
         className={`flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-slate-400 opacity-50 cursor-not-allowed select-none ${
           isCollapsed ? "md:justify-center md:px-0" : ""
         }`}
@@ -50,7 +54,14 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
   const isPlatformAdmin = user?.role?.includes("super_admin");
   const isSuperAdminManaging = useSocietyStore((state) => state.isSuperAdminManaging);
   const activeSociety = useSocietyStore(selectActiveSociety);
+  const activeMembership = useSocietyStore(selectActiveMembership);
   const exitSuperAdminSocietyMode = useSocietyStore((state) => state.exitSuperAdminSocietyMode);
+
+  const activeRoles = getMembershipRoles(activeMembership);
+  const isSocietyAdmin =
+    isPlatformAdmin ||
+    activeRoles.includes("society_admin") ||
+    activeRoles.includes("super_admin");
 
   const renewalMeta = getSubscriptionRenewalMeta(activeSociety);
   const isSubscriptionExpired = Boolean(activeSociety?.isSubscriptionPaid) && renewalMeta.isExpired;
@@ -60,6 +71,9 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
     !isPlatformAdmin;
 
   const isNavLocked = (isSubscriptionUnpaid || isSubscriptionExpired) && !isPlatformAdmin;
+  const navLockTitle = isSocietyAdmin
+    ? "Locked: Subscription payment required to unlock this feature."
+    : "Temporarily unavailable. Please contact your society administrator.";
 
   // If Super Admin has entered a specific society, include resident nav + platform section
   const isManagingSpecificSociety = isPlatformAdmin && isSuperAdminManaging && Boolean(activeSociety);
@@ -148,35 +162,49 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
           )}
 
           {isNavLocked && (
-            <Link
-              to="/dashboard"
-              onClick={onDrawerClose}
-              className={`rounded-2xl border p-3 space-y-1 block no-underline transition-all ${
-                isSubscriptionExpired
-                  ? "border-red-500/20 bg-red-500/10 hover:bg-red-500/15"
-                  : "border-amber-500/20 bg-amber-500/10 hover:bg-amber-500/15"
-              }`}
-            >
-              <div className={`flex items-center gap-2 ${isCollapsed ? "md:justify-center" : ""}`}>
-                <span className={`material-symbols-outlined text-[18px] ${
-                  isSubscriptionExpired ? "text-red-600" : "text-amber-600"
-                }`}>
-                  {isSubscriptionExpired ? "error" : "lock"}
-                </span>
-                <span className={`text-[11px] font-bold uppercase tracking-wider ${
-                  isSubscriptionExpired ? "text-red-900" : "text-amber-900"
+            isSocietyAdmin ? (
+              <Link
+                to="/dashboard"
+                onClick={onDrawerClose}
+                className={`rounded-2xl border p-3 space-y-1 block no-underline transition-all ${
+                  isSubscriptionExpired
+                    ? "border-red-500/20 bg-red-500/10 hover:bg-red-500/15"
+                    : "border-amber-500/20 bg-amber-500/10 hover:bg-amber-500/15"
+                }`}
+              >
+                <div className={`flex items-center gap-2 ${isCollapsed ? "md:justify-center" : ""}`}>
+                  <span className={`material-symbols-outlined text-[18px] ${
+                    isSubscriptionExpired ? "text-red-600" : "text-amber-600"
+                  }`}>
+                    {isSubscriptionExpired ? "error" : "lock"}
+                  </span>
+                  <span className={`text-[11px] font-bold uppercase tracking-wider ${
+                    isSubscriptionExpired ? "text-red-900" : "text-amber-900"
+                  } ${isCollapsed ? "md:hidden" : ""}`}>
+                    {isSubscriptionExpired ? "Subscription Expired" : "Action Required"}
+                  </span>
+                </div>
+                <p className={`text-[11px] font-medium leading-snug ${
+                  isSubscriptionExpired ? "text-red-950" : "text-amber-950"
                 } ${isCollapsed ? "md:hidden" : ""}`}>
-                  {isSubscriptionExpired ? "Subscription Expired" : "Action Required"}
-                </span>
+                  {isSubscriptionExpired
+                    ? `Expired ${renewalMeta.formattedDate || ""}. Renew now`
+                    : "Pay subscription to unlock features"}
+                </p>
+              </Link>
+            ) : (
+              <div className="rounded-2xl border border-slate-300/60 bg-slate-100/80 p-3 space-y-1">
+                <div className={`flex items-center gap-2 ${isCollapsed ? "md:justify-center" : ""}`}>
+                  <span className="material-symbols-outlined text-[18px] text-slate-600">info</span>
+                  <span className={`text-[11px] font-bold uppercase tracking-wider text-slate-800 ${isCollapsed ? "md:hidden" : ""}`}>
+                    Portal Unavailable
+                  </span>
+                </div>
+                <p className={`text-[11px] font-medium leading-snug text-slate-700 ${isCollapsed ? "md:hidden" : ""}`}>
+                  Contact your society admin for access
+                </p>
               </div>
-              <p className={`text-[11px] font-medium leading-snug ${
-                isSubscriptionExpired ? "text-red-950" : "text-amber-950"
-              } ${isCollapsed ? "md:hidden" : ""}`}>
-                {isSubscriptionExpired
-                  ? `Expired ${renewalMeta.formattedDate || ""}. Renew now`
-                  : "Pay subscription to unlock features"}
-              </p>
-            </Link>
+            )
           )}
 
           <Link
@@ -207,6 +235,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
                     item={item}
                     isCollapsed={isCollapsed}
                     isLocked={isNavLocked}
+                    lockTitle={navLockTitle}
                     onNavigate={onDrawerClose}
                   />
                 ))}
