@@ -269,6 +269,13 @@ export default function LoginPage() {
                         >
                           Password
                         </label>
+                        <Link
+                          to="/forgot-password"
+                          state={{ phone: email }}
+                          className="text-xs font-semibold text-primary hover:underline underline-offset-4"
+                        >
+                          Forgot password?
+                        </Link>
 
                       </div>
                       <div className="relative group">

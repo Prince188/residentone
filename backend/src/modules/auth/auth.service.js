@@ -6,7 +6,17 @@ const userService = require("../user/user.service");
 const { Otp } = require("./otp.model");
 const { AppError } = require("../../shared/utils/errors");
 const { DEFAULT_ACCOUNT_ROLE } = require("../../shared/types");
+const { isPlaceholderEmail } = require("../../shared/utils/email");
+const emailService = require("../../shared/services/email.service");
 const logger = require("../../config/logger");
+
+function maskEmailAddress(email) {
+  const clean = String(email || "").trim().toLowerCase();
+  const [local, domain] = clean.split("@");
+  if (!local || !domain) return clean;
+  const prefix = local.slice(0, Math.min(2, local.length));
+  return `${prefix}***@${domain}`;
+}
 
 /** Check whether a password candidate is the user's own phone number. */
 const isPhoneNumberPassword = (phone, candidate) => {
@@ -452,6 +462,176 @@ class AuthService {
       user: userWithoutPassword,
       requiresPasswordChange: false,
       ...tokens,
+    };
+  }
+
+  /**
+   * 6. Send Password Reset Link via Resend using user's mobile number
+   */
+  async sendForgotPasswordLink(rawPhone) {
+    const cleanDigits = String(rawPhone || "").replace(/\D/g, "");
+    if (cleanDigits.length < 10) {
+      throw new AppError("Please enter a valid 10-digit mobile number.", 400);
+    }
+    const digits = cleanDigits.slice(-10);
+
+    const { User } = require("../user/user.model");
+    let user = await userService.findByPhone(digits);
+    if (!user) {
+      user = await User.findOne({ phone: new RegExp(`${digits}$`) });
+    }
+    if (!user) {
+      throw new AppError("No registered account found with this mobile number.", 404);
+    }
+    if (!user.isActive) {
+      throw new AppError("This account is inactive or disabled. Please contact admin.", 403);
+    }
+
+    const linkedEmail = String(user.email || "").trim().toLowerCase();
+    if (!linkedEmail || isPlaceholderEmail(linkedEmail)) {
+      throw new AppError(
+        "No email address is linked to this mobile number. Please sign in to update your email or contact your society administrator.",
+        400
+      );
+    }
+
+    const userWithReset = await User.findById(user._id)
+      .select("+passwordResetTokenHash +passwordResetExpiresAt")
+      .lean();
+    const existingExpiry = userWithReset?.passwordResetExpiresAt
+      ? new Date(userWithReset.passwordResetExpiresAt).getTime()
+      : 0;
+    // Enforce 45s cooldown based on 15-minute expiry window
+    const cooldownCutoff = Date.now() + (15 * 60 - 45) * 1000;
+    if (existingExpiry > cooldownCutoff) {
+      throw new AppError("Please wait 45 seconds before requesting another reset link.", 429);
+    }
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await User.updateOne(
+      { _id: user._id },
+      {
+        $set: {
+          passwordResetTokenHash: tokenHash,
+          passwordResetExpiresAt: expiresAt,
+        },
+      }
+    );
+
+    const resetUrl = `${config.appUrl}/reset-password?token=${rawToken}`;
+    try {
+      await emailService.sendPasswordResetEmail({
+        toEmail: linkedEmail,
+        name: user.name,
+        resetUrl,
+        expiresMinutes: 15,
+      });
+    } catch (err) {
+      // Clear token on delivery failure so user is not blocked from retrying
+      await User.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            passwordResetTokenHash: null,
+            passwordResetExpiresAt: null,
+          },
+        }
+      ).catch(() => {});
+      throw err;
+    }
+
+    const maskedEmail = maskEmailAddress(linkedEmail);
+    return {
+      message: `Password reset link sent to ${maskedEmail}`,
+      maskedEmail,
+      expiresInMinutes: 15,
+    };
+  }
+
+  /**
+   * 7. Verify Password Reset Link token before displaying password form
+   */
+  async verifyForgotPasswordLink(rawToken) {
+    const cleanToken = String(rawToken || "").trim();
+    if (!cleanToken) {
+      throw new AppError("Reset token is missing or invalid.", 400);
+    }
+
+    const tokenHash = crypto.createHash("sha256").update(cleanToken).digest("hex");
+    const { User } = require("../user/user.model");
+    const user = await User.findOne({
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: new Date() },
+    })
+      .select("name email isActive")
+      .lean();
+
+    if (!user) {
+      throw new AppError("This password reset link is invalid or has expired.", 400);
+    }
+    if (!user.isActive) {
+      throw new AppError("This account is inactive or disabled.", 403);
+    }
+
+    return {
+      valid: true,
+      name: user.name,
+      maskedEmail: maskEmailAddress(user.email),
+    };
+  }
+
+  /**
+   * 8. Complete Password Reset using single-use email link token
+   */
+  async resetPasswordWithEmailLink({ token, newPassword }) {
+    const cleanToken = String(token || "").trim();
+    const cleanPassword = String(newPassword || "");
+    if (!cleanToken) {
+      throw new AppError("Reset token is missing or invalid.", 400);
+    }
+    if (!cleanPassword || cleanPassword.length < 8) {
+      throw new AppError("Password must be at least 8 characters long.", 400);
+    }
+
+    const tokenHash = crypto.createHash("sha256").update(cleanToken).digest("hex");
+    const { User } = require("../user/user.model");
+    const user = await User.findOne({
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: new Date() },
+    }).select("+passwordResetTokenHash +passwordResetExpiresAt");
+
+    if (!user) {
+      throw new AppError("This password reset link is invalid or has expired.", 400);
+    }
+    if (!user.isActive) {
+      throw new AppError("This account is inactive or disabled.", 403);
+    }
+    if (isPhoneNumberPassword(user.phone, cleanPassword)) {
+      throw new AppError("New password cannot be your mobile number. Please choose a different password.", 400);
+    }
+    if (cleanPassword.trim() === "Guard@123") {
+      throw new AppError("New password cannot be the default staff password.", 400);
+    }
+
+    user.passwordHash = cleanPassword;
+    user.passwordResetTokenHash = null;
+    user.passwordResetExpiresAt = null;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    user.requiresPasswordChange = false;
+    user.failedLoginAttempts = 0;
+    user.lockUntil = null;
+    await user.save();
+
+    const { invalidateUserSecurityCache } = require("../../middlewares/auth.middleware");
+    invalidateUserSecurityCache(user._id);
+
+    logger.info(`Password reset via email link completed for user ${user._id}`);
+
+    return {
+      message: "Password updated successfully. Please sign in with your new password.",
     };
   }
 }

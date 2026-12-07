@@ -14,6 +14,8 @@ import PrivacyPolicyPage from "./features/legal/PrivacyPolicyPage";
 import TermsOfServicePage from "./features/legal/TermsOfServicePage";
 import LoginPage from "./features/auth/LoginPage";
 import RegisterPage from "./features/auth/RegisterPage";
+import ForgotPasswordPage from "./features/auth/ForgotPasswordPage";
+import ResetPasswordPage from "./features/auth/ResetPasswordPage";
 import CreateSocietyPage from "./features/society/CreateSocietyPage";
 import SuperAdminRoute from "./components/SuperAdminRoute";
 import AdminSocietiesPage from "./features/admin/AdminSocietiesPage";
@@ -107,6 +109,8 @@ function App() {
             <Route path="/terms" element={<PublicLayout><TermsOfServicePage /></PublicLayout>} />
             <Route path="/login" element={<PublicLayout><LoginPage /></PublicLayout>} />
             <Route path="/register" element={<PublicLayout><RegisterPage /></PublicLayout>} />
+            <Route path="/forgot-password" element={<PublicLayout><ForgotPasswordPage /></PublicLayout>} />
+            <Route path="/reset-password" element={<PublicLayout><ResetPasswordPage /></PublicLayout>} />
             <Route
               path="/create-society"
               element={

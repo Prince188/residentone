@@ -41,6 +41,14 @@ const config = {
     origin: process.env.FRONTEND_URL || "http://localhost:3000",
   },
 
+  appUrl: (process.env.APP_WEB_URL || process.env.FRONTEND_URL || "https://residentone.vercel.app").replace(/\/+$/, ""),
+
+  resend: {
+    apiKey: process.env.RESEND_API_KEY || null,
+    fromEmail: process.env.RESEND_FROM_EMAIL || "ResidentOne <inoversetechnologies@gmail.com>",
+    replyTo: process.env.RESEND_REPLY_TO || "inoversetechnologies@gmail.com",
+  },
+
   razorpay: {
     keyId: process.env.RAZORPAY_KEY_ID || null,
     keySecret: process.env.RAZORPAY_KEY_SECRET || null,

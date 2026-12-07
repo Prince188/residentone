@@ -65,6 +65,36 @@ class AuthController {
     }
   }
 
+  async sendForgotPasswordLink(req, res, next) {
+    try {
+      const { phone, identifier } = req.body;
+      const result = await authService.sendForgotPasswordLink(phone || identifier);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async verifyForgotPasswordLink(req, res, next) {
+    try {
+      const token = req.query?.token || req.body?.token;
+      const result = await authService.verifyForgotPasswordLink(token);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async resetPasswordWithEmailLink(req, res, next) {
+    try {
+      const { token, newPassword } = req.body;
+      const result = await authService.resetPasswordWithEmailLink({ token, newPassword });
+      res.json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async forgotPassword(req, res, next) {
     try {
       const { identifier, newPassword } = req.body;
