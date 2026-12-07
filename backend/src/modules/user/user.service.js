@@ -2,11 +2,15 @@ const { User } = require("./user.model");
 
 class UserService {
   async findByEmail(email) {
-    return User.findOne({ email });
+    const normalized = typeof email === "string" ? email.trim().toLowerCase() : "";
+    if (!normalized) return null;
+    return User.findOne({ email: normalized });
   }
 
   async findByEmailWithPassword(email) {
-    return User.findOne({ email }).select("+passwordHash");
+    const normalized = typeof email === "string" ? email.trim().toLowerCase() : "";
+    if (!normalized) return null;
+    return User.findOne({ email: normalized }).select("+passwordHash");
   }
 
   async findByPhoneWithPassword(phone) {
@@ -52,7 +56,28 @@ class UserService {
   }
 
   async update(id, data) {
-    return User.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+    const { AppError } = require("../../shared/utils/errors");
+    const updateData = { ...data };
+    if (updateData.email !== undefined) {
+      const cleanEmail = String(updateData.email || "").trim().toLowerCase();
+      if (!cleanEmail) {
+        throw new AppError("Valid email address is required", 400);
+      }
+      const existing = await User.findOne({ email: cleanEmail, _id: { $ne: id } }).select("_id").lean();
+      if (existing) {
+        throw new AppError("This email address is already registered to another account", 409);
+      }
+      updateData.email = cleanEmail;
+    }
+
+    const updated = await User.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
+    if (updated && updateData.email) {
+      try {
+        const { FamilyMember } = require("../family-member/family-member.model");
+        await FamilyMember.updateMany({ userId: id }, { $set: { email: updateData.email } });
+      } catch (_) {}
+    }
+    return updated;
   }
 
   async changePassword(userId, currentPassword, newPassword) {
@@ -245,7 +270,18 @@ class UserService {
     if (!user) throw new AppError("User not found", 404);
 
     if (data.name !== undefined) user.name = String(data.name).trim();
-    if (data.email !== undefined) user.email = String(data.email).trim().toLowerCase();
+    if (data.email !== undefined) {
+      const cleanEmail = String(data.email || "").trim().toLowerCase();
+      if (!cleanEmail) {
+        user.email = undefined;
+      } else {
+        const existing = await User.findOne({ email: cleanEmail, _id: { $ne: targetUserId } }).select("_id").lean();
+        if (existing) {
+          throw new AppError("This email address is already registered to another account", 409);
+        }
+        user.email = cleanEmail;
+      }
+    }
     if (data.phone !== undefined) user.phone = String(data.phone).trim();
     if (data.occupation !== undefined) user.occupation = String(data.occupation).trim();
     if (data.isActive !== undefined) user.isActive = Boolean(data.isActive);

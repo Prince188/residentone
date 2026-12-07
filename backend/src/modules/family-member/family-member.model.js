@@ -46,6 +46,12 @@ const familyMemberSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "",
+    },
     occupation: {
       type: String,
       trim: true,

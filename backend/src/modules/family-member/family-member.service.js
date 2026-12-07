@@ -123,11 +123,19 @@ class FamilyMemberService {
       } catch (_) {}
     }
 
+    const cleanEmail = data.email ? String(data.email).trim().toLowerCase() : "";
+
     let linkedUser = null;
     if (data.phone) {
       try {
-        linkedUser = await this.createOrFindUserForFamilyMember(data.name, data.phone, data.occupation);
+        linkedUser = await this.createOrFindUserForFamilyMember(
+          data.name,
+          data.phone,
+          data.occupation,
+          cleanEmail
+        );
       } catch (err) {
+        if (err instanceof AppError) throw err;
         console.warn("[family-member] failed to auto-provision user account:", err.message);
       }
     }
@@ -139,6 +147,7 @@ class FamilyMemberService {
       addedBy: userId,
       name: data.name.trim(),
       relation: data.relation || "other",
+      email: cleanEmail,
       phone: data.phone ? data.phone.trim() : "",
       occupation: (data.occupation || "").trim(),
     });
@@ -181,30 +190,45 @@ class FamilyMemberService {
     return member;
   }
 
-  async createOrFindUserForFamilyMember(name, phone, occupation = "") {
+  async createOrFindUserForFamilyMember(name, phone, occupation = "", email = "") {
     if (!phone) return null;
     const cleanPhone = String(phone).replace(/\D/g, "");
     if (cleanPhone.length < 10) return null;
 
     const digits = cleanPhone.slice(-10);
+    const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
     const { User } = require("../user/user.model");
     let user = await User.findOne({ phone: new RegExp(`${digits}$`) });
-    if (user) return user;
+    if (user) {
+      if (cleanEmail && (!user.email || user.email.endsWith("@residentone.local"))) {
+        const conflict = await User.findOne({ email: cleanEmail, _id: { $ne: user._id } });
+        if (conflict) {
+          throw new AppError("This email address is already registered to another account", 409);
+        }
+        user.email = cleanEmail;
+        await user.save();
+      }
+      return user;
+    }
 
-    const email = `${digits}@residentone.local`;
-    const existingEmail = await User.findOne({ email });
-    const finalEmail = existingEmail ? `${digits}_${Date.now()}@residentone.local` : email;
-
-    user = await User.create({
+    const userPayload = {
       name: (name || "Resident").trim(),
-      email: finalEmail,
       phone: digits,
       occupation: occupation || "",
       role: ["resident"],
       passwordHash: digits, // Default password is phone number
       requiresPasswordChange: true,
-    });
+    };
 
+    if (cleanEmail) {
+      const existingEmail = await User.findOne({ email: cleanEmail });
+      if (existingEmail) {
+        throw new AppError("This email address is already registered to another account", 409);
+      }
+      userPayload.email = cleanEmail;
+    }
+
+    user = await User.create(userPayload);
     return user;
   }
 
@@ -220,12 +244,18 @@ class FamilyMemberService {
     if (data.name !== undefined) doc.name = data.name.trim();
     if (data.relation !== undefined) doc.relation = data.relation;
     if (data.occupation !== undefined) doc.occupation = data.occupation.trim();
-    if (data.phone !== undefined) {
-      const cleanPhone = data.phone.trim();
+    if (data.email !== undefined) doc.email = data.email ? String(data.email).trim().toLowerCase() : "";
+    if (data.phone !== undefined || (data.email !== undefined && doc.phone)) {
+      const cleanPhone = (data.phone !== undefined ? data.phone : doc.phone).trim();
       doc.phone = cleanPhone;
       if (cleanPhone) {
         try {
-          const linkedUser = await this.createOrFindUserForFamilyMember(doc.name, cleanPhone, doc.occupation);
+          const linkedUser = await this.createOrFindUserForFamilyMember(
+            doc.name,
+            cleanPhone,
+            doc.occupation,
+            doc.email
+          );
           if (linkedUser) {
             doc.userId = linkedUser._id;
             const socId = societyId || doc.societyId;
@@ -252,7 +282,9 @@ class FamilyMemberService {
               }
             }
           }
-        } catch (_) {}
+        } catch (err) {
+          if (err instanceof AppError) throw err;
+        }
       }
     }
     await doc.save();
@@ -306,6 +338,7 @@ class FamilyMemberService {
       userId: doc.userId?._id || doc.userId || null,
       name: doc.name,
       relation: doc.relation,
+      email: doc.email || "",
       phone: doc.phone,
       occupation: doc.occupation || "",
       addedBy: doc.addedBy?._id || doc.addedBy || null,

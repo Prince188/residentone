@@ -24,7 +24,7 @@ class StaffService {
       id: user._id,
       name: user.name,
       phone: user.phone,
-      email: user.email,
+      email: user.email && !user.email.endsWith("@residentone.local") ? user.email : "",
       avatar: user.avatar,
     };
   }
@@ -66,24 +66,46 @@ class StaffService {
       throw new AppError("Valid phone number is required", 400);
     }
 
+    const cleanEmail = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new AppError("Invalid email address", 400);
+    }
+
     // 1. Find or create user account
     let user = await User.findOne({ phone: new RegExp(`${phone}$`) });
     if (!user) {
-      const autoEmail = data.email?.trim()?.toLowerCase() || `staff_${phone}@residentone.local`;
-      // In User model, passwordHash is hashed by pre-save hook
-      user = await User.create({
+      const userPayload = {
         name,
-        email: autoEmail,
         phone: rawPhone,
         passwordHash: "Guard@123",
         role: ["resident"],
         isActive: true,
         requiresPasswordChange: true,
-      });
+      };
+      if (cleanEmail) {
+        const existingEmail = await User.findOne({ email: cleanEmail });
+        if (existingEmail) {
+          throw new AppError("This email address is already registered to another account", 409);
+        }
+        userPayload.email = cleanEmail;
+      }
+      // In User model, passwordHash is hashed by pre-save hook
+      user = await User.create(userPayload);
     } else {
-      // Update name if changed
+      let changed = false;
       if (name && user.name !== name) {
         user.name = name;
+        changed = true;
+      }
+      if (cleanEmail && (!user.email || user.email.endsWith("@residentone.local"))) {
+        const existingEmail = await User.findOne({ email: cleanEmail, _id: { $ne: user._id } });
+        if (existingEmail) {
+          throw new AppError("This email address is already registered to another account", 409);
+        }
+        user.email = cleanEmail;
+        changed = true;
+      }
+      if (changed) {
         await user.save();
       }
     }

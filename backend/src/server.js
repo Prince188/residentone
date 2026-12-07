@@ -85,8 +85,37 @@ async function cleanupOrphanedUnitReferences() {
   }
 }
 
+async function ensureSparseEmailIndex() {
+  try {
+    const { User } = require("./modules/user/user.model");
+
+    // Clean any empty/null email fields so sparse unique index never collides
+    const unsetResult = await User.updateMany(
+      { $or: [{ email: null }, { email: "" }] },
+      { $unset: { email: 1 } }
+    );
+    if (unsetResult.modifiedCount > 0) {
+      logger.info(`[Auto-heal] Unset empty email on ${unsetResult.modifiedCount} user(s)`);
+    }
+
+    const indexes = await User.collection.indexes();
+    const emailIndex = indexes.find((idx) => idx.name === "email_1" || (idx.key && idx.key.email === 1));
+    if (emailIndex && !emailIndex.sparse) {
+      await User.collection.dropIndex(emailIndex.name);
+      await User.collection.createIndex({ email: 1 }, { unique: true, sparse: true });
+      logger.info("[Auto-heal] Recreated users.email_1 index as sparse unique");
+    } else if (!emailIndex) {
+      await User.collection.createIndex({ email: 1 }, { unique: true, sparse: true });
+      logger.info("[Auto-heal] Created sparse unique users.email_1 index");
+    }
+  } catch (err) {
+    logger.error("Failed to ensure sparse email index:", err);
+  }
+}
+
 async function startServer() {
   await connectDatabase();
+  await ensureSparseEmailIndex();
   await cleanupOrphanedUnitReferences();
 
   const server = http.createServer(app);
