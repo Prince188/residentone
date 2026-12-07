@@ -3,6 +3,7 @@ const { Staff, STAFF_TYPES } = require("./staff.model");
 const { User } = require("../user/user.model");
 const { Membership } = require("../membership/membership.model");
 const { AppError } = require("../../shared/utils/errors");
+const { isPlaceholderEmail, sanitizeDisplayEmail } = require("../../shared/utils/email");
 const { emitToSociety } = require("../../socket");
 
 function normalizePhone(val) {
@@ -24,7 +25,7 @@ class StaffService {
       id: user._id,
       name: user.name,
       phone: user.phone,
-      email: user.email && !user.email.endsWith("@residentone.local") ? user.email : "",
+      email: sanitizeDisplayEmail(user.email),
       avatar: user.avatar,
     };
   }
@@ -97,7 +98,7 @@ class StaffService {
         user.name = name;
         changed = true;
       }
-      if (cleanEmail && (!user.email || user.email.endsWith("@residentone.local"))) {
+      if (cleanEmail && (!user.email || isPlaceholderEmail(user.email))) {
         const existingEmail = await User.findOne({ email: cleanEmail, _id: { $ne: user._id } });
         if (existingEmail) {
           throw new AppError("This email address is already registered to another account", 409);

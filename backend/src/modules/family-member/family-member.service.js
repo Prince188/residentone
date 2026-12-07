@@ -1,6 +1,7 @@
 const { FamilyMember } = require("./family-member.model");
 const { Unit } = require("../unit/unit.model");
 const { AppError } = require("../../shared/utils/errors");
+const { isPlaceholderEmail } = require("../../shared/utils/email");
 
 class FamilyMemberService {
   async list(societyId, userId, membership, query = {}) {
@@ -200,7 +201,7 @@ class FamilyMemberService {
     const { User } = require("../user/user.model");
     let user = await User.findOne({ phone: new RegExp(`${digits}$`) });
     if (user) {
-      if (cleanEmail && (!user.email || user.email.endsWith("@residentone.local"))) {
+      if (cleanEmail && (!user.email || isPlaceholderEmail(user.email))) {
         const conflict = await User.findOne({ email: cleanEmail, _id: { $ne: user._id } });
         if (conflict) {
           throw new AppError("This email address is already registered to another account", 409);

@@ -5,6 +5,7 @@ const { User } = require("../user/user.model");
 const { Membership } = require("../membership/membership.model");
 const { Society } = require("../society/society.model");
 const { AppError } = require("../../shared/utils/errors");
+const { isPlaceholderEmail, sanitizeDisplayEmail } = require("../../shared/utils/email");
 const { ROLE_HIERARCHY, DEFAULT_ACCOUNT_ROLE } = require("../../shared/types");
 const ExcelJS = require("exceljs");
 
@@ -423,8 +424,8 @@ class UnitService {
     const cleanEmail = String(payload.email || "").trim().toLowerCase();
     const user = await findUserByPhone(payload.phone);
     if (user) {
-      // If existing user had a legacy @residentone.local placeholder email, upgrade it to their real email
-      if (cleanEmail && (!user.email || user.email.endsWith("@residentone.local"))) {
+      // If existing user had a missing or legacy placeholder email, upgrade it to their real email
+      if (cleanEmail && (!user.email || isPlaceholderEmail(user.email))) {
         const existingEmail = await User.findOne({ email: cleanEmail, _id: { $ne: user._id } });
         if (existingEmail) {
           throw new AppError(
@@ -502,7 +503,7 @@ class UnitService {
         return {
           id: u._id,
           name: u.name,
-          email: u.email && !u.email.endsWith("@residentone.local") ? u.email : "",
+          email: sanitizeDisplayEmail(u.email),
           phone: u.phone,
           occupation: u.occupation || "",
           vehicles: Array.isArray(u.vehicles) ? u.vehicles : [],
@@ -542,7 +543,7 @@ class UnitService {
       user: {
         id: user._id,
         name: user.name,
-        email: user.email && !user.email.endsWith("@residentone.local") ? user.email : "",
+        email: sanitizeDisplayEmail(user.email),
         phone: user.phone,
         occupation: user.occupation || "",
         vehicles: Array.isArray(user.vehicles) ? user.vehicles : [],
