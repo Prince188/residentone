@@ -65,7 +65,8 @@ function OwnerForm({ house }) {
   const matches = exactMatch ? [exactMatch] : [];
   const showDropdown =
     !pickedUser && isSearching && matches.length > 0 && !searchQuery.isFetching;
-  const canSubmit = name.trim().length > 0 && digitsTyped.length >= 10;
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const canSubmit = name.trim().length > 0 && digitsTyped.length >= 10 && emailValid;
 
   const assignMutation = useMutation({
     mutationFn: (payload) => assignOwnerToHouse(house.id, payload),
@@ -99,7 +100,7 @@ function OwnerForm({ house }) {
   const handleAssign = (e) => {
     e.preventDefault();
     if (!canSubmit) {
-      setFormError("Enter the owner's full name and a valid phone number.");
+      setFormError("Enter the owner's full name, a valid phone number, and a valid email address.");
       return;
     }
     assignMutation.mutate({
@@ -208,14 +209,15 @@ function OwnerForm({ house }) {
             />
           </FormField>
 
-          <FormField label="Email Address">
+          <FormField label="Email Address" required>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. rahul@example.com (optional)"
+              placeholder="e.g. rahul@example.com"
               className={inputClass}
               disabled={assignMutation.isPending}
+              required
             />
           </FormField>
 

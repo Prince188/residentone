@@ -95,6 +95,14 @@ export default function HouseInvitePage() {
         setError("Enter a valid phone number.");
         return;
       }
+      if (!email.trim()) {
+        setError("Email address is required.");
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        setError("Enter a valid email address.");
+        return;
+      }
     }
     if (step === 2) {
       const filled = vehicles.filter((v) => v.trim());
@@ -269,8 +277,9 @@ export default function HouseInvitePage() {
               </FormField>
               <FormField
                 id="invite-email"
-                label="Email (optional)"
-                hint="If left blank, a placeholder email is generated."
+                label="Email Address"
+                required
+                hint="Required for password recovery and notifications."
               >
                 <input
                   id="invite-email"
@@ -279,6 +288,7 @@ export default function HouseInvitePage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="rahul@example.com"
                   className={inputClass}
+                  required
                 />
               </FormField>
             </>

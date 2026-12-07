@@ -420,16 +420,32 @@ class UnitService {
   }
 
   async createOrFindOwner(payload) {
+    const cleanEmail = String(payload.email || "").trim().toLowerCase();
     const user = await findUserByPhone(payload.phone);
-    if (user) return { user, credentialsCreated: false };
+    if (user) {
+      // If existing user had a legacy @residentone.local placeholder email, upgrade it to their real email
+      if (cleanEmail && (!user.email || user.email.endsWith("@residentone.local"))) {
+        const existingEmail = await User.findOne({ email: cleanEmail, _id: { $ne: user._id } });
+        if (existingEmail) {
+          throw new AppError(
+            "A user with this email already exists. Use a different email.",
+            409
+          );
+        }
+        user.email = cleanEmail;
+        await user.save();
+      }
+      return { user, credentialsCreated: false };
+    }
 
     if (!payload.name) {
       throw new AppError("Name is required to create a new owner account", 400);
     }
+    if (!cleanEmail) {
+      throw new AppError("Email address is required to create a resident account", 400);
+    }
 
-    const email =
-      payload.email || `${normalizePhone(payload.phone)}@residentone.local`;
-    const existingEmail = await User.findOne({ email: email.toLowerCase() });
+    const existingEmail = await User.findOne({ email: cleanEmail });
     if (existingEmail) {
       throw new AppError(
         "A user with this email already exists. Use a different email.",
@@ -440,7 +456,7 @@ class UnitService {
     // Username and password are both the owner's phone number.
     const created = await User.create({
       name: payload.name.trim(),
-      email: email.toLowerCase(),
+      email: cleanEmail,
       phone: payload.phone.trim(),
       role: [DEFAULT_ACCOUNT_ROLE],
       passwordHash: normalizePhone(payload.phone),

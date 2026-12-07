@@ -31,9 +31,10 @@ const assignOwnerSchema = z.object({
     .transform((v) => (v === "" ? undefined : v)),
   phone: phoneSchema,
   email: z
-    .union([z.literal(""), z.string().email("Invalid email address")])
-    .optional()
-    .transform((v) => (v === "" ? undefined : v)),
+    .string()
+    .trim()
+    .min(1, "Email address is required")
+    .email("Invalid email address"),
   residentType: z.enum(["owner", "renter"]).default("owner"),
   vehicles: z.array(vehicleSchema).max(10, "Cannot add more than 10 vehicles").optional(),
   occupation: z

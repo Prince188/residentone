@@ -257,7 +257,8 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
   const showDropdown =
     !pickedUser && isSearching && matches.length > 0 && !searchQuery.isFetching;
   const digitsTyped = phone.replace(/\D/g, "");
-  const canSubmitStep1 = name.trim().length > 0 && digitsTyped.length >= 10;
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const canSubmitStep1 = name.trim().length > 0 && digitsTyped.length >= 10 && emailValid;
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["house-cards"] });
@@ -320,8 +321,16 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
 
   const validateStep = (target) => {
     if (target > 1) return true;
-    if (!canSubmitStep1) {
+    if (!name.trim() || digitsTyped.length < 10) {
       setFormError("Enter the full name and a valid phone number.");
+      return false;
+    }
+    if (!email.trim()) {
+      setFormError("Email address is required.");
+      return false;
+    }
+    if (!emailValid) {
+      setFormError("Enter a valid email address.");
       return false;
     }
     return true;
@@ -792,8 +801,9 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
 
                 <FormField
                   id="modal-email"
-                  label="Email (optional)"
-                  hint="If left blank, a placeholder email is generated."
+                  label="Email Address"
+                  required
+                  hint="Required for password recovery and notifications."
                 >
                   <input
                     id="modal-email"
@@ -802,6 +812,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="rahul@example.com"
                     className={inputClass}
+                    required
                   />
                 </FormField>
               </div>
