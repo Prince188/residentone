@@ -15,6 +15,7 @@ import api from "../../lib/api";
 import { hasPermissionForMembership, getMembershipRoles } from "../../lib/permissions";
 import { getBadges } from "../../lib/dashboard";
 import SubscriptionStatusCard, { getSubscriptionRenewalMeta } from "./SubscriptionStatusCard";
+import HomeAdSlot from "./HomeAdSlot";
 
 const adminCards = [
   { icon: "apartment", label: "Manage Houses", to: "/houses" },
@@ -2586,6 +2587,9 @@ export default function DashboardPage() {
       )}
 
       <CardSection title="General" cards={generalCards} badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} isAdmin={isAdmin} />
+
+      {/* Reserved 9:16 home screen ad slot — hidden until active ads are provided */}
+      <HomeAdSlot ads={[]} />
 
       <section>
         <div className="flex items-center justify-between">
