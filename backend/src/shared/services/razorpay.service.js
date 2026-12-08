@@ -30,8 +30,8 @@ function calculateFee(amount) {
   return fee;
 }
 
-async function createOrder({ amount, receipt, currency = "INR" }) {
-  const fee = calculateFee(amount);
+async function createOrder({ amount, receipt, currency = "INR", includeFee = true }) {
+  const fee = includeFee ? calculateFee(amount) : 0;
   const total = amount + fee;
 
   const instance = getRazorpayInstance();

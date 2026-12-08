@@ -469,6 +469,10 @@ export default function SubscriptionUpgradeModal() {
                   <span>Less Unused {registeredPlanMeta.name} Credit</span>
                   <span>-₹{unusedCredit.toLocaleString("en-IN")}</span>
                 </div>
+                <div className="flex justify-between">
+                  <span className="text-on-surface-variant">Gateway Fee</span>
+                  <span className="font-bold text-emerald-700">₹0 (No Fee)</span>
+                </div>
                 <div className="border-t border-outline-variant/40 pt-2 flex justify-between font-bold text-title-sm text-primary">
                   <span>Net Payable Today</span>
                   <span>₹{proratedPayable.toLocaleString("en-IN")}</span>

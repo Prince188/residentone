@@ -574,6 +574,10 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
                   <span>-₹{couponDiscount.toLocaleString("en-IN")}</span>
                 </div>
               )}
+              <div className="flex justify-between text-body-sm">
+                <span className="text-on-surface-variant">Gateway Fee</span>
+                <span className="font-bold text-emerald-700">₹0 (No Fee)</span>
+              </div>
               <div className="border-t border-outline-variant/60 pt-2.5 flex justify-between items-baseline">
                 <span className="text-body-md font-bold text-on-surface">Total Payable</span>
                 <span className="text-title-lg font-black text-primary">₹{totalAmount.toLocaleString("en-IN")}</span>

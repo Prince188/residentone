@@ -1400,6 +1400,7 @@ class SocietyService {
       customer,
       splitVendorId: null, // Subscriptions go 100% to ResidentOne master account
       orderNote: `ResidentOne Subscription (${requestedPlan} - ${requestedBillingCycle})`,
+      includeFee: false, // Do not charge gateway fees on society subscriptions
     });
 
     return {

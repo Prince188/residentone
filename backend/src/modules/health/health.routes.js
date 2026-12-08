@@ -7,7 +7,7 @@ const router = express.Router();
 router.use((_req, res, next) => {
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-  res.set("Access-Control-Allow-Headers", "Content-Type, Authorization, x-requested-with");
+  res.set("Access-Control-Allow-Headers", "Content-Type, Authorization, x-requested-with, x-keep-alive");
   res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   next();
 });

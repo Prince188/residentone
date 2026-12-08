@@ -142,8 +142,9 @@ async function createOrder({
   splitAmount = null,
   orderNote = "ResidentOne Payment",
   returnUrl = null,
+  includeFee = true,
 }) {
-  const fee = calculateFee(amount);
+  const fee = includeFee ? calculateFee(amount) : 0;
   const total = amount + fee;
   // Always use a unique orderId per checkout attempt to prevent Cashfree 409 conflict
   const baseReceipt = receipt || "cf";

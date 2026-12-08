@@ -109,6 +109,8 @@ const allowedOrigins = [
   "http://localhost:19006",
   "http://localhost:8082",
   "https://residentone.vercel.app",
+  "https://residentone.in",
+  "https://www.residentone.in",
 ].filter(Boolean);
 
 const corsOptions = {
