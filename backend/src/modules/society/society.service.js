@@ -1527,21 +1527,23 @@ class SocietyService {
       notes += ` [Discount applied via ${codeText}: -₹${society.discountAppliedAmount}. Original: ₹${originalAmount}]`;
     }
 
+    let cfVerifiedPaymentId = null;
     // If real online payment, verify with Cashfree
     if (!data.isDemoSimulation && data.orderId) {
       const cashfreeService = require("../../shared/services/cashfree.service");
       if (cashfreeService.isCashfreeConfigured()) {
-        const cfOrder = await cashfreeService.getOrder(data.orderId);
-        if (!cfOrder || cfOrder.order_status !== "PAID") {
+        const verification = await cashfreeService.verifyOrderPaid(data.orderId);
+        if (!verification.paid) {
           throw new AppError("Payment not confirmed by Cashfree yet", 400);
         }
+        cfVerifiedPaymentId = verification.paymentId;
       }
     }
 
     const payment = await SubscriptionPayment.create({
       orderId: data.orderId || null,
       cfOrderId: data.cfOrderId || null,
-      cashfreePaymentId: data.paymentId || data.cfPaymentId || null,
+      cashfreePaymentId: data.paymentId || data.cfPaymentId || cfVerifiedPaymentId || null,
       societyId: society._id,
       plan,
       billingCycle,

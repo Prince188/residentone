@@ -1040,7 +1040,7 @@ class MaintenanceService {
 
   async verifyRazorpayPayment(societyId, cycle, unitId, userId, data) {
     const orderId = data.razorpayOrderId || data.orderId || data.cfOrderId;
-    const paymentId = data.razorpayPaymentId || data.paymentId || data.cfPaymentId;
+    let paymentId = data.razorpayPaymentId || data.paymentId || data.cfPaymentId;
     const signature = data.razorpaySignature || data.signature;
     const months = data.months;
 
@@ -1053,9 +1053,12 @@ class MaintenanceService {
 
     if (isCashfree && !isMock) {
       const cashfreeService = require("../../shared/services/cashfree.service");
-      const cfOrder = await cashfreeService.getOrder(orderId);
-      if (!cfOrder || cfOrder.order_status !== "PAID") {
+      const verification = await cashfreeService.verifyOrderPaid(orderId);
+      if (!verification.paid) {
         throw new AppError("Payment not confirmed by Cashfree yet", 400);
+      }
+      if (!paymentId && verification.paymentId) {
+        paymentId = verification.paymentId;
       }
     } else if (!isCashfree && !isMock) {
       if (!signature) throw new AppError("Missing payment signature", 400);

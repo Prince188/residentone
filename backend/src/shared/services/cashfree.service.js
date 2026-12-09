@@ -256,12 +256,96 @@ async function getOrder(orderId) {
       method: "GET",
       headers: getHeaders(),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      logger.warn(`Cashfree getOrder(${orderId}) HTTP ${res.status}: ${errText}`);
+      return null;
+    }
     return await res.json();
   } catch (err) {
     logger.error(`Error fetching Cashfree order ${orderId}:`, err);
     return null;
   }
+}
+
+/**
+ * Fetch all payment attempts for a Cashfree Order
+ */
+async function getOrderPayments(orderId) {
+  if (!isCashfreeConfigured()) return [];
+
+  try {
+    const res = await fetch(`${config.cashfree.baseUrl}/orders/${orderId}/payments`, {
+      method: "GET",
+      headers: getHeaders(),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      logger.warn(`Cashfree getOrderPayments(${orderId}) HTTP ${res.status}: ${errText}`);
+      return [];
+    }
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch (err) {
+    logger.error(`Error fetching Cashfree payments for ${orderId}:`, err);
+    return [];
+  }
+}
+
+/**
+ * Verify with Cashfree that an order is genuinely PAID (polls briefly to absorb
+ * post-checkout propagation delay, and checks both order_status and /payments).
+ */
+async function verifyOrderPaid(orderId, { maxAttempts = 5, delayMs = 1200 } = {}) {
+  if (!isCashfreeConfigured()) return { paid: true, order: null, payment: null, paymentId: null };
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const [cfOrder, payments] = await Promise.all([
+      getOrder(orderId),
+      getOrderPayments(orderId),
+    ]);
+
+    const successPayment = payments.find((p) => p.payment_status === "SUCCESS");
+    const orderStatus = cfOrder?.order_status;
+
+    if (
+      orderStatus === "PAID" ||
+      (successPayment && orderStatus !== "EXPIRED" && orderStatus !== "TERMINATED")
+    ) {
+      const anyPayment = successPayment || payments[0] || null;
+      return {
+        paid: true,
+        order: cfOrder,
+        payment: anyPayment,
+        paymentId: anyPayment?.cf_payment_id ? String(anyPayment.cf_payment_id) : null,
+      };
+    }
+
+    if (orderStatus === "EXPIRED" || orderStatus === "TERMINATED") {
+      logger.warn(`Cashfree order ${orderId} terminal status: ${orderStatus}`);
+      return { paid: false, order: cfOrder, payment: null, paymentId: null };
+    }
+
+    // If payments already exist and all are terminal failures (no pending), don't delay rejection
+    const hasPending = payments.some((p) => p.payment_status === "PENDING" || p.payment_status === "NOT_ATTEMPTED");
+    const hasFailure = payments.some((p) =>
+      ["FAILED", "CANCELLED", "USER_DROPPED", "VOID"].includes(p.payment_status)
+    );
+    if (payments.length > 0 && hasFailure && !hasPending && attempt >= 2) {
+      logger.warn(`Cashfree order ${orderId} has failed payment(s) and status=${orderStatus}`);
+      return { paid: false, order: cfOrder, payment: null, paymentId: null };
+    }
+
+    logger.info(
+      `Cashfree verify attempt ${attempt}/${maxAttempts} for ${orderId}: order_status=${orderStatus}, payments=${payments.map((p) => p.payment_status).join(",") || "none"}`
+    );
+
+    if (attempt < maxAttempts) {
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+
+  return { paid: false, order: null, payment: null, paymentId: null };
 }
 
 /**
@@ -304,6 +388,8 @@ module.exports = {
   createOrUpdateVendor,
   createOrder,
   getOrder,
+  getOrderPayments,
+  verifyOrderPaid,
   verifyWebhookSignature,
   isCashfreeConfigured,
 };
