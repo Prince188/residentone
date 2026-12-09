@@ -1532,7 +1532,7 @@ class SocietyService {
       const cashfreeService = require("../../shared/services/cashfree.service");
       if (cashfreeService.isCashfreeConfigured()) {
         const cfOrder = await cashfreeService.getOrder(data.orderId);
-        if (cfOrder && cfOrder.order_status !== "PAID" && cfOrder.order_status !== "ACTIVE") {
+        if (!cfOrder || cfOrder.order_status !== "PAID") {
           throw new AppError("Payment not confirmed by Cashfree yet", 400);
         }
       }

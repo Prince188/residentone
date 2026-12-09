@@ -659,7 +659,7 @@ class CollectionService {
     if (isCashfree && !isMock) {
       const cashfreeService = require("../../shared/services/cashfree.service");
       const cfOrder = await cashfreeService.getOrder(orderId);
-      if (cfOrder && cfOrder.order_status !== "PAID" && cfOrder.order_status !== "ACTIVE") {
+      if (!cfOrder || cfOrder.order_status !== "PAID") {
         throw new AppError("Payment not confirmed by Cashfree yet", 400);
       }
     } else if (!isCashfree && !isMock) {
