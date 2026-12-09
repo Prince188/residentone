@@ -348,7 +348,7 @@ class UnitService {
       orConditions.push({ addedBy: { $in: residentIds } });
     }
 
-    const [card, society, familyMembers] = await Promise.all([
+    const [card, society, familyMembers, memberships] = await Promise.all([
       Promise.resolve(this.mapUnitCard(populated)),
       Society.findById(societyId).select("name").lean(),
       FamilyMember.find({
@@ -359,7 +359,25 @@ class UnitService {
         .populate("addedBy", "name")
         .sort({ createdAt: -1 })
         .lean(),
+      residentIds.length > 0
+        ? Membership.find({ societyId, userId: { $in: residentIds } })
+            .select("userId vehicles familyMembers")
+            .lean()
+        : Promise.resolve([]),
     ]);
+
+    const membershipMap = new Map(memberships.map((m) => [String(m.userId), m]));
+    for (const key of ["owner", "tenant"]) {
+      if (card[key]) {
+        const mem = membershipMap.get(String(card[key].id));
+        if (mem) {
+          if (Array.isArray(mem.vehicles)) card[key].vehicles = mem.vehicles;
+          if (mem.familyMembers !== undefined && mem.familyMembers !== null) {
+            card[key].familyMembers = mem.familyMembers;
+          }
+        }
+      }
+    }
 
     const formattedFamily = familyMembers.map((m) => ({
       id: m._id,
@@ -401,23 +419,36 @@ class UnitService {
   }
 
   async applyResidentProfile(userId, payload, societyId = null) {
-    const update = {};
+    const userUpdate = {};
+    const membershipUpdate = {};
     if (Array.isArray(payload.vehicles)) {
       const cleanVehicles = payload.vehicles.map((v) => String(v).trim().toUpperCase()).filter(Boolean);
       if (societyId && cleanVehicles.length > 0) {
         const userService = require("../user/user.service");
         await userService.validateUniqueVehiclesInSociety(userId, societyId, cleanVehicles);
       }
-      update.vehicles = cleanVehicles;
+      if (societyId) {
+        membershipUpdate.vehicles = cleanVehicles;
+      } else {
+        userUpdate.vehicles = cleanVehicles;
+      }
     }
     if (payload.occupation !== undefined && payload.occupation !== null) {
-      update.occupation = String(payload.occupation).trim();
+      userUpdate.occupation = String(payload.occupation).trim();
     }
     if (payload.familyMembers !== undefined && payload.familyMembers !== null && payload.familyMembers !== "") {
-      update.familyMembers = Number(payload.familyMembers);
+      if (societyId) {
+        membershipUpdate.familyMembers = Number(payload.familyMembers);
+      } else {
+        userUpdate.familyMembers = Number(payload.familyMembers);
+      }
     }
-    if (Object.keys(update).length === 0) return;
-    await User.findByIdAndUpdate(userId, { $set: update });
+    if (Object.keys(userUpdate).length > 0) {
+      await User.findByIdAndUpdate(userId, { $set: userUpdate });
+    }
+    if (societyId && Object.keys(membershipUpdate).length > 0) {
+      await Membership.findOneAndUpdate({ userId, societyId }, { $set: membershipUpdate });
+    }
   }
 
   async createOrFindOwner(payload) {

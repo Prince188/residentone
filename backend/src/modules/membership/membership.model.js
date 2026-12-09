@@ -57,6 +57,14 @@ const membershipSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    vehicles: {
+      type: [String],
+      default: undefined,
+    },
+    familyMembers: {
+      type: Number,
+      default: undefined,
+    },
   },
   { timestamps: true }
 );
