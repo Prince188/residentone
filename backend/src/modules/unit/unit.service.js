@@ -254,6 +254,8 @@ class UnitService {
         Unit.countDocuments(filter),
       ]);
 
+      await this.attachMembershipToUnits(societyId, units);
+
       return {
         units,
         pagination: buildPaginationMeta(totalFiltered, page, limit),
@@ -268,10 +270,38 @@ class UnitService {
       .populate("tenantId", "name email phone vehicles occupation familyMembers isActive createdAt")
       .lean();
 
+    await this.attachMembershipToUnits(societyId, units);
+
     return {
       units,
       counts,
     };
+  }
+
+  async attachMembershipToUnits(societyId, units) {
+    if (!units || units.length === 0) return;
+    const residentIds = [];
+    for (const u of units) {
+      if (u.ownerId?._id) residentIds.push(u.ownerId._id);
+      if (u.tenantId?._id) residentIds.push(u.tenantId._id);
+    }
+    if (residentIds.length === 0) return;
+    const memberships = await Membership.find({ societyId, userId: { $in: residentIds } })
+      .select("userId vehicles familyMembers")
+      .lean();
+    const memMap = new Map(memberships.map((m) => [String(m.userId), m]));
+    for (const u of units) {
+      for (const key of ["ownerId", "tenantId"]) {
+        if (u[key]?._id) {
+          const mem = memMap.get(String(u[key]._id));
+          if (mem) {
+            u[key].vehicles = Array.isArray(mem.vehicles) ? mem.vehicles : [];
+            u[key].familyMembers =
+              mem.familyMembers !== undefined && mem.familyMembers !== null ? mem.familyMembers : null;
+          }
+        }
+      }
+    }
   }
 
   mapUnitCard(unit) {
