@@ -48,6 +48,8 @@ class PushNotificationService {
           messages.push({
             to: token,
             sound: 'default',
+            priority: 'high',
+            channelId: 'default',
             title,
             body,
             data: { ...data, title, body },

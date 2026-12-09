@@ -386,15 +386,6 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
                   <span className="text-label-sm text-on-surface-variant font-medium">
                     {activeSociety.name} · {units} Units Total
                   </span>
-                  {!editingUnits && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingUnits(true)}
-                      className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
-                    >
-                      (Edit Units)
-                    </button>
-                  )}
                 </div>
               </div>
               <button
@@ -406,37 +397,6 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
                 <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
-
-            {editingUnits && (
-              <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/60 space-y-2">
-                <span className="text-[11px] font-bold text-on-surface">Change Total Units (Pre-Payment):</span>
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    min="1"
-                    value={tempUnits}
-                    onChange={(e) => setTempUnits(e.target.value)}
-                    className="w-28 rounded-lg border border-outline-variant bg-white px-3 py-1.5 text-body-sm font-bold text-on-surface focus:border-primary focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveUnits}
-                    disabled={unitSaveLoading}
-                    className="rounded-lg bg-primary px-3 py-1.5 text-label-sm font-bold text-white hover:bg-inverse-surface cursor-pointer disabled:opacity-50"
-                  >
-                    {unitSaveLoading ? "..." : "Save"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingUnits(false)}
-                    className="rounded-lg bg-surface-container-high px-3 py-1.5 text-label-sm font-semibold text-on-surface cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-                {unitSaveError && <p className="text-[11px] font-semibold text-red-600">{unitSaveError}</p>}
-              </div>
-            )}
 
             {error && (
               <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-body-sm font-semibold text-red-800">
