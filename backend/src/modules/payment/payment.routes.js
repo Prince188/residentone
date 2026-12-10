@@ -16,6 +16,11 @@ router.get("/cashfree-checkout", (req, res, next) =>
   paymentController.renderCashfreeCheckout(req, res, next)
 );
 
+// Return URL after Cashfree checkout completes (redirects back to mobile app scheme)
+router.get("/cashfree-return", (req, res, next) =>
+  paymentController.renderCashfreeReturn(req, res, next)
+);
+
 // Check order status
 router.get("/orders/:orderId/status", authenticate, (req, res, next) =>
   paymentController.checkOrderStatus(req, res, next)

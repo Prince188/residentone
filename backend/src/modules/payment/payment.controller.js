@@ -130,6 +130,68 @@ class PaymentController {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     return res.send(html);
   }
+
+  /**
+   * Redirect back to ResidentOne mobile app after Cashfree checkout finishes
+   */
+  renderCashfreeReturn(req, res) {
+    const orderId = String(req.query.order_id || req.query.orderId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+    const appDeepLink = `residentone://payment-return${orderId ? `?order_id=${encodeURIComponent(orderId)}` : ""}`;
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Returning to ResidentOne...</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #edf5f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card {
+      text-align: center;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 28px 24px;
+      max-width: 340px;
+      box-shadow: 0 8px 24px rgba(15, 36, 29, 0.08);
+    }
+    .title { color: #0f241d; font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+    .desc { color: #475569; font-size: 13px; line-height: 1.5; margin-bottom: 18px; }
+    .btn {
+      display: inline-block;
+      background: #006948;
+      color: #ffffff;
+      text-decoration: none;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="title">Payment Processed</div>
+    <div class="desc">Returning you to ResidentOne to confirm your receipt...</div>
+    <a class="btn" href="${appDeepLink}">Return to ResidentOne</a>
+  </div>
+  <script>
+    window.location.replace(${JSON.stringify(appDeepLink)});
+  </script>
+</body>
+</html>`;
+
+    res.removeHeader("Content-Security-Policy");
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.send(html);
+  }
 }
 
 module.exports = new PaymentController();

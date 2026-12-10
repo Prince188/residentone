@@ -174,6 +174,12 @@ async function createOrder({
   if (phone.length < 10) phone = "9999999999";
   if (phone.length > 10) phone = phone.slice(-10);
 
+  const backendPublicUrl = (
+    process.env.BACKEND_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    "https://residentone.onrender.com"
+  ).replace(/\/+$/, "");
+
   const payload = {
     order_id: orderId,
     order_amount: total,
@@ -185,7 +191,7 @@ async function createOrder({
       customer_phone: phone,
     },
     order_meta: {
-      return_url: returnUrl || null,
+      return_url: returnUrl || `${backendPublicUrl}/api/v1/payments/cashfree-return?order_id={order_id}`,
     },
     order_note: (orderNote || "ResidentOne Payment").slice(0, 200),
   };

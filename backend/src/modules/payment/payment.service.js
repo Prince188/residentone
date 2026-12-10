@@ -51,7 +51,7 @@ class PaymentService {
       maintPayment.gatewayStatus = "paid";
       maintPayment.paymentGateway = "cashfree";
       maintPayment.cashfreePaymentId = cfPaymentId;
-      maintPayment.method = "Cashfree (Online)";
+      maintPayment.method = "Cashfree";
       maintPayment.paidOn = payment?.payment_time ? new Date(payment.payment_time) : new Date();
       maintPayment.receiptNo = maintPayment.receiptNo || receiptNo;
       maintPayment.isActive = true;
@@ -88,7 +88,7 @@ class PaymentService {
       colPayment.gatewayStatus = "paid";
       colPayment.paymentGateway = "cashfree";
       colPayment.cashfreePaymentId = cfPaymentId;
-      colPayment.method = "Cashfree (Online)";
+      colPayment.method = "Cashfree";
       colPayment.paidOn = payment?.payment_time ? new Date(payment.payment_time) : new Date();
       colPayment.receiptNo = colPayment.receiptNo || `COL-${String(colPayment.unitId).slice(-4).toUpperCase()}-${Date.now().toString().slice(-4)}`;
       await colPayment.save();
