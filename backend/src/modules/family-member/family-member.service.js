@@ -183,9 +183,22 @@ class FamilyMemberService {
     }
 
     try {
-      const { User } = require("../user/user.model");
-      const count = await FamilyMember.countDocuments({ addedBy: userId, isActive: true });
-      await User.findByIdAndUpdate(userId, { familyMembers: count });
+      if (activeSocId) {
+        const { Membership } = require("../membership/membership.model");
+        const count = await FamilyMember.countDocuments({
+          societyId: activeSocId,
+          addedBy: userId,
+          isActive: true,
+        });
+        await Membership.findOneAndUpdate(
+          { userId, societyId: activeSocId },
+          { $set: { familyMembers: count } }
+        );
+      } else {
+        const { User } = require("../user/user.model");
+        const count = await FamilyMember.countDocuments({ addedBy: userId, isActive: true });
+        await User.findByIdAndUpdate(userId, { familyMembers: count });
+      }
     } catch (_) {}
 
     return member;
@@ -323,9 +336,23 @@ class FamilyMemberService {
     }
 
     try {
-      const { User } = require("../user/user.model");
-      const count = await FamilyMember.countDocuments({ addedBy: userId, isActive: true });
-      await User.findByIdAndUpdate(userId, { familyMembers: count });
+      if (socId) {
+        const { Membership } = require("../membership/membership.model");
+        const ownerId = doc.addedBy || userId;
+        const count = await FamilyMember.countDocuments({
+          societyId: socId,
+          addedBy: ownerId,
+          isActive: true,
+        });
+        await Membership.findOneAndUpdate(
+          { userId: ownerId, societyId: socId },
+          { $set: { familyMembers: count } }
+        );
+      } else {
+        const { User } = require("../user/user.model");
+        const count = await FamilyMember.countDocuments({ addedBy: userId, isActive: true });
+        await User.findByIdAndUpdate(userId, { familyMembers: count });
+      }
     } catch (_) {}
 
     return doc;

@@ -144,18 +144,19 @@ class UserService {
 
     if (!targetSocietyId) return;
 
-    // 2. Query all active units in the given society
+    // 2. Query all active units & memberships in the given society
     const { Unit } = require("../unit/unit.model");
     const [units, memberships] = await Promise.all([
       Unit.find({ societyId: targetSocietyId, isActive: true })
         .select("ownerId tenantId label")
         .lean(),
       Membership.find({ societyId: targetSocietyId, isActive: true })
-        .select("userId")
+        .select("userId vehicles")
         .lean(),
     ]);
 
     // 3. Gather all other resident user IDs in this society
+    const memVehicleMap = new Map();
     const otherUserIds = new Set();
     units.forEach((u) => {
       if (u.ownerId && String(u.ownerId) !== String(userId)) {
@@ -168,20 +169,25 @@ class UserService {
     memberships.forEach((m) => {
       if (m.userId && String(m.userId) !== String(userId)) {
         otherUserIds.add(String(m.userId));
+        if (Array.isArray(m.vehicles)) {
+          memVehicleMap.set(String(m.userId), m.vehicles);
+        }
       }
     });
 
     if (otherUserIds.size === 0) return;
 
-    // 4. Find other users who have registered vehicles
+    // 4. Find other users (fallback to User.vehicles only when Membership.vehicles is not yet set)
     const otherUsers = await User.find({
       _id: { $in: Array.from(otherUserIds) },
-      vehicles: { $exists: true, $ne: [] },
     }).select("name vehicles").lean();
 
     // 5. Compare normalized plates
     for (const other of otherUsers) {
-      for (const existingPlate of (other.vehicles || [])) {
+      const plates = memVehicleMap.has(String(other._id))
+        ? memVehicleMap.get(String(other._id))
+        : (other.vehicles || []);
+      for (const existingPlate of plates) {
         const normExisting = normalizePlate(existingPlate);
         const matchingNew = newVehicles.find((v) => normalizePlate(v) === normExisting);
         if (matchingNew) {

@@ -434,6 +434,8 @@ class UnitService {
         societyId: unit.societyId,
         role: desiredRole,
         units: [unit._id],
+        vehicles: [],
+        familyMembers: 0,
       });
     }
     if (!membership.units) membership.units = [];
@@ -542,61 +544,23 @@ class UnitService {
         { phone: new RegExp(`${last10}$`) },
       ],
     })
-      .select("name email phone occupation vehicles familyMembers createdAt")
+      .select("name email phone occupation createdAt")
       .limit(1)
       .lean();
 
-    const { FamilyMember } = require("../family-member/family-member.model");
-    const mapped = await Promise.all(
-      users.map(async (u) => {
-        let familyCount = u.familyMembers;
-        let familyList = [];
-        try {
-          familyList = await FamilyMember.find({ addedBy: u._id, isActive: true })
-            .select("name relation phone occupation")
-            .lean();
-          if (familyList.length > 0 || familyCount === undefined || familyCount === null) {
-            familyCount = familyList.length;
-          }
-        } catch (_) {}
-
-        return {
-          id: u._id,
-          name: u.name,
-          email: sanitizeDisplayEmail(u.email),
-          phone: u.phone,
-          occupation: u.occupation || "",
-          vehicles: Array.isArray(u.vehicles) ? u.vehicles : [],
-          familyMembers: familyCount ?? 0,
-          familyList: familyList.map((f) => ({
-            id: f._id,
-            name: f.name,
-            relation: f.relation,
-            phone: f.phone,
-            occupation: f.occupation || "",
-          })),
-        };
-      })
-    );
-    return mapped;
+    return users.map((u) => ({
+      id: u._id,
+      name: u.name,
+      email: sanitizeDisplayEmail(u.email),
+      phone: u.phone,
+      occupation: u.occupation || "",
+    }));
   }
 
   async checkOwner(societyId, unitId, phone) {
     await this.findUnitInSociety(societyId, unitId);
     const user = await findUserByPhone(phone);
     if (!user) return { exists: false, user: null };
-
-    const { FamilyMember } = require("../family-member/family-member.model");
-    let familyCount = user.familyMembers;
-    let familyList = [];
-    try {
-      familyList = await FamilyMember.find({ addedBy: user._id, isActive: true })
-        .select("name relation phone occupation")
-        .lean();
-      if (familyList.length > 0 || familyCount === undefined || familyCount === null) {
-        familyCount = familyList.length;
-      }
-    } catch (_) {}
 
     return {
       exists: true,
@@ -606,15 +570,6 @@ class UnitService {
         email: sanitizeDisplayEmail(user.email),
         phone: user.phone,
         occupation: user.occupation || "",
-        vehicles: Array.isArray(user.vehicles) ? user.vehicles : [],
-        familyMembers: familyCount ?? 0,
-        familyList: familyList.map((f) => ({
-          id: f._id,
-          name: f.name,
-          relation: f.relation,
-          phone: f.phone,
-          occupation: f.occupation || "",
-        })),
       },
     };
   }
@@ -633,7 +588,6 @@ class UnitService {
     }
 
     const { user, credentialsCreated } = await this.createOrFindOwner(payload);
-    await this.applyResidentProfile(user._id, payload, societyId);
 
     if (isRenter) {
       await this.linkOwnerToUnit(user, unit, "tenant");
@@ -642,11 +596,13 @@ class UnitService {
       await this.linkOwnerToUnit(user, unit, "owner");
       unit.ownerId = user._id;
     }
+    await this.applyResidentProfile(user._id, payload, societyId);
     unit.inviteToken = null;
     unit.inviteExpiresAt = null;
     await unit.save();
-    await unit.populate("ownerId", "name email phone vehicles");
-    await unit.populate("tenantId", "name email phone vehicles");
+    await unit.populate("ownerId", "name email phone vehicles familyMembers occupation isActive createdAt");
+    await unit.populate("tenantId", "name email phone vehicles familyMembers occupation isActive createdAt");
+    await this.attachMembershipToUnits(societyId, [unit]);
 
     try {
       const { FamilyMember } = require("../family-member/family-member.model");
@@ -760,10 +716,10 @@ class UnitService {
     }
 
     const { user, credentialsCreated } = await this.createOrFindOwner(payload);
-    await this.applyResidentProfile(user._id, payload, unit.societyId);
 
     const isRenter = (unit.inviteResidentType || "owner") === "renter";
     await this.linkOwnerToUnit(user, unit, isRenter ? "tenant" : "owner");
+    await this.applyResidentProfile(user._id, payload, unit.societyId);
     if (isRenter) {
       unit.tenantId = user._id;
     } else {
@@ -837,6 +793,7 @@ class UnitService {
       .populate("ownerId", "name email phone vehicles")
       .populate("tenantId", "name email phone vehicles")
       .lean();
+    await this.attachMembershipToUnits(societyId, units);
 
     const residentMap = new Map();
 

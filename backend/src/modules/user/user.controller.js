@@ -11,10 +11,26 @@ class UserController {
         });
       }
       const userObj = user.toObject ? user.toObject() : { ...user };
+      const societyId = req.societyId || req.headers["x-society-id"] || req.query.societyId;
       try {
         const { FamilyMember } = require("../family-member/family-member.model");
-        const familyCount = await FamilyMember.countDocuments({ addedBy: user._id, isActive: true });
-        userObj.familyMembers = familyCount;
+        if (societyId) {
+          const { Membership } = require("../membership/membership.model");
+          const [mem, familyCount] = await Promise.all([
+            Membership.findOne({ userId: user._id, societyId }).select("vehicles familyMembers").lean(),
+            FamilyMember.countDocuments({ societyId, addedBy: user._id, isActive: true }),
+          ]);
+          if (mem) {
+            userObj.vehicles = Array.isArray(mem.vehicles) ? mem.vehicles : [];
+            userObj.familyMembers = familyCount > 0 ? familyCount : (mem.familyMembers ?? 0);
+          } else {
+            userObj.vehicles = [];
+            userObj.familyMembers = familyCount;
+          }
+        } else {
+          const familyCount = await FamilyMember.countDocuments({ addedBy: user._id, isActive: true });
+          userObj.familyMembers = familyCount;
+        }
       } catch (_) {}
       userObj.requiresPasswordChange = Boolean(user.requiresPasswordChange);
 
@@ -27,25 +43,45 @@ class UserController {
   async updateProfile(req, res, next) {
     try {
       const { name, email, phone, occupation, avatarUrl, familyMembers, vehicles } = req.body;
+      const societyId = req.societyId || req.headers["x-society-id"] || req.query.societyId;
       const updateData = {};
+      const membershipUpdate = {};
       if (name !== undefined) updateData.name = name;
       if (email !== undefined) updateData.email = email;
       if (phone !== undefined) updateData.phone = phone;
       if (occupation !== undefined) updateData.occupation = occupation;
       if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl;
-      if (familyMembers !== undefined) updateData.familyMembers = familyMembers;
+      if (familyMembers !== undefined) {
+        if (societyId) membershipUpdate.familyMembers = familyMembers;
+        else updateData.familyMembers = familyMembers;
+      }
       if (req.body.privacySettings !== undefined) updateData.privacySettings = req.body.privacySettings;
       if (vehicles !== undefined) {
         const cleanVehicles = Array.isArray(vehicles)
           ? vehicles.map((v) => String(v).trim().toUpperCase()).filter(Boolean)
           : [];
-        const societyId = req.societyId || req.headers["x-society-id"] || req.query.societyId;
         await userService.validateUniqueVehiclesInSociety(req.userId, societyId, cleanVehicles);
-        updateData.vehicles = cleanVehicles;
+        if (societyId) membershipUpdate.vehicles = cleanVehicles;
+        else updateData.vehicles = cleanVehicles;
       }
 
       const user = await userService.update(req.userId, updateData);
-      res.json({ success: true, data: user });
+      const userObj = user?.toObject ? user.toObject() : { ...user };
+      if (societyId && Object.keys(membershipUpdate).length > 0) {
+        const { Membership } = require("../membership/membership.model");
+        const updatedMem = await Membership.findOneAndUpdate(
+          { userId: req.userId, societyId },
+          { $set: membershipUpdate },
+          { new: true }
+        ).select("vehicles familyMembers").lean();
+        if (updatedMem) {
+          if (Array.isArray(updatedMem.vehicles)) userObj.vehicles = updatedMem.vehicles;
+          if (updatedMem.familyMembers !== undefined && updatedMem.familyMembers !== null) {
+            userObj.familyMembers = updatedMem.familyMembers;
+          }
+        }
+      }
+      res.json({ success: true, data: userObj });
     } catch (error) {
       next(error);
     }
