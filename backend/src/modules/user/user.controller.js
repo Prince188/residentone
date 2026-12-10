@@ -21,8 +21,14 @@ class UserController {
             FamilyMember.countDocuments({ societyId, addedBy: user._id, isActive: true }),
           ]);
           if (mem) {
-            userObj.vehicles = Array.isArray(mem.vehicles) ? mem.vehicles : [];
-            userObj.familyMembers = familyCount > 0 ? familyCount : (mem.familyMembers ?? 0);
+            if (Array.isArray(mem.vehicles)) {
+              userObj.vehicles = mem.vehicles;
+            }
+            if (familyCount > 0) {
+              userObj.familyMembers = familyCount;
+            } else if (mem.familyMembers !== undefined && mem.familyMembers !== null) {
+              userObj.familyMembers = mem.familyMembers;
+            }
           } else {
             userObj.vehicles = [];
             userObj.familyMembers = familyCount;

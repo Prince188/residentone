@@ -295,9 +295,12 @@ class UnitService {
         if (u[key]?._id) {
           const mem = memMap.get(String(u[key]._id));
           if (mem) {
-            u[key].vehicles = Array.isArray(mem.vehicles) ? mem.vehicles : [];
-            u[key].familyMembers =
-              mem.familyMembers !== undefined && mem.familyMembers !== null ? mem.familyMembers : null;
+            if (Array.isArray(mem.vehicles)) {
+              u[key].vehicles = mem.vehicles;
+            }
+            if (mem.familyMembers !== undefined && mem.familyMembers !== null) {
+              u[key].familyMembers = mem.familyMembers;
+            }
           }
         }
       }
@@ -401,9 +404,12 @@ class UnitService {
       if (card[key]) {
         const mem = membershipMap.get(String(card[key].id));
         if (mem) {
-          card[key].vehicles = Array.isArray(mem.vehicles) ? mem.vehicles : [];
-          card[key].familyMembers =
-            mem.familyMembers !== undefined && mem.familyMembers !== null ? mem.familyMembers : null;
+          if (Array.isArray(mem.vehicles)) {
+            card[key].vehicles = mem.vehicles;
+          }
+          if (mem.familyMembers !== undefined && mem.familyMembers !== null) {
+            card[key].familyMembers = mem.familyMembers;
+          }
         }
       }
     }
