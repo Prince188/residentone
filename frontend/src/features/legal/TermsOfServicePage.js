@@ -8,9 +8,10 @@ const sections = [
   { id: "visitor", label: "3. Gate Security & Visitors" },
   { id: "billing", label: "4. Maintenance Dues & Payments" },
   { id: "conduct", label: "5. Community Code of Conduct" },
-  { id: "liability", label: "6. Limitation of Liability" },
-  { id: "termination", label: "7. Account Termination & Move-out" },
-  { id: "governing", label: "8. Governing Law & Dispute" },
+  { id: "sponsored", label: "6. Sponsored Content & Links" },
+  { id: "liability", label: "7. Limitation of Liability" },
+  { id: "termination", label: "8. Account Termination & Move-out" },
+  { id: "governing", label: "9. Governing Law & Dispute" },
 ];
 
 export default function TermsOfServicePage() {
@@ -56,7 +57,7 @@ export default function TermsOfServicePage() {
             Please read these terms carefully before accessing or using ResidentOne web and mobile applications.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-xs text-emerald-200/70">
-            <span>Last Updated: October 2026</span>
+            <span>Last Updated: December 2026</span>
             <span>&bull;</span>
             <span>Jurisdiction: India</span>
             <span>&bull;</span>
@@ -231,10 +232,29 @@ export default function TermsOfServicePage() {
             </section>
 
             {/* Section 6 */}
-            <section id="liability" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+            <section id="sponsored" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
                   6
+                </div>
+                <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                  Sponsored Content &amp; Third-Party Links
+                </h2>
+              </div>
+              <p className="text-sm text-gray-600 mb-3">
+                ResidentOne may display clearly labeled &ldquo;Featured&rdquo;, &ldquo;Sponsored&rdquo;, or &ldquo;Ad&rdquo; cards in designated Home screen areas on the mobile app and web portal.
+              </p>
+              <ul className="list-disc pl-5 space-y-1.5 text-sm text-gray-600">
+                <li>Only platform-curated sponsored placements are permitted in designated ad slots; unauthorized commercial spamming by users in community channels remains strictly prohibited.</li>
+                <li>Sponsored cards may link to external third-party websites or offers. ResidentOne does not endorse, warrant, or assume responsibility for third-party products, services, pricing, or external website practices.</li>
+              </ul>
+            </section>
+
+            {/* Section 7 */}
+            <section id="liability" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                  7
                 </div>
                 <h2 className="text-xl md:text-2xl font-bold text-gray-900">
                   Limitation of Liability
@@ -248,11 +268,11 @@ export default function TermsOfServicePage() {
               </p>
             </section>
 
-            {/* Section 7 */}
+            {/* Section 8 */}
             <section id="termination" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
-                  7
+                  8
                 </div>
                 <h2 className="text-xl md:text-2xl font-bold text-gray-900">
                   Account Termination &amp; Move-Out
@@ -263,11 +283,11 @@ export default function TermsOfServicePage() {
               </p>
             </section>
 
-            {/* Section 8 */}
+            {/* Section 9 */}
             <section id="governing" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
-                  8
+                  9
                 </div>
                 <h2 className="text-xl md:text-2xl font-bold text-gray-900">
                   Governing Law &amp; Jurisdiction

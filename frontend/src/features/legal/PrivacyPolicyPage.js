@@ -57,11 +57,11 @@ export default function PrivacyPolicyPage() {
             ResidentOne is dedicated to safeguarding the privacy and digital personal data of every resident, visitor, management committee member, and staff member.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-xs text-emerald-200/70">
-            <span>Last Updated: October 2026</span>
+            <span>Last Updated: December 2026</span>
             <span>&bull;</span>
             <span>Applicable Law: DPDP Act 2023 (India)</span>
             <span>&bull;</span>
-            <span>Version: 1.0.0</span>
+            <span>Version: 1.1.0</span>
           </div>
         </div>
       </header>
@@ -237,8 +237,13 @@ export default function PrivacyPolicyPage() {
                   <strong>Community Governance:</strong> Enabling transparent committee resolutions, society polls, notice distribution, and maintenance ticket tracking.
                 </li>
               </ul>
-              <div className="mt-4 p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/60 text-xs text-emerald-900">
-                <strong>Zero Commercial Monetization Guarantee:</strong> We do <u>not</u> sell, lease, or monetize resident personal data, phone numbers, or vehicle information to advertisers, marketing brokers, or data analytics firms.
+              <div className="mt-4 space-y-3">
+                <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/60 text-xs text-emerald-900">
+                  <strong>Zero Personal Data Sale Guarantee:</strong> We do <u>not</u> sell, lease, or share resident personal data, phone numbers, flat details, or vehicle information with advertisers, marketing brokers, or external data analytics firms.
+                </div>
+                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200/80 text-xs text-gray-700">
+                  <strong>Privacy-First Sponsored Home Cards:</strong> The Home screen may display clearly labeled &ldquo;Featured&rdquo; / &ldquo;Sponsored&rdquo; / &ldquo;Ad&rdquo; cards curated by ResidentOne. These placements do not use or expose your personal resident profile to advertisers. If you tap an external ad link, you will be directed to a third-party website governed by that advertiser&rsquo;s own privacy policy.
+                </div>
               </div>
             </section>
 
