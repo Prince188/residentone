@@ -30,6 +30,7 @@ import AdminReferralsPage from "./features/admin/AdminReferralsPage";
 import AdminCouponsPage from "./features/admin/AdminCouponsPage";
 import AdminAppIconPage from "./features/admin/AdminAppIconPage";
 import AdminDailyThoughtPage from "./features/admin/AdminDailyThoughtPage";
+import AdminHomeAdsPage from "./features/admin/AdminHomeAdsPage";
 import DashboardPage from "./features/dashboard/DashboardPage";
 import MaintenancePage from "./features/maintenance/MaintenancePage";
 import MaintenanceDetailPage from "./features/maintenance/MaintenanceDetailPage";
@@ -239,6 +240,10 @@ function App() {
               <Route
                 path="/admin/daily-thought"
                 element={<SuperAdminRoute><AdminDailyThoughtPage /></SuperAdminRoute>}
+              />
+              <Route
+                path="/admin/home-ads"
+                element={<SuperAdminRoute><AdminHomeAdsPage /></SuperAdminRoute>}
               />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

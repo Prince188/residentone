@@ -16,6 +16,7 @@ import { hasPermissionForMembership, getMembershipRoles } from "../../lib/permis
 import { getBadges } from "../../lib/dashboard";
 import SubscriptionStatusCard, { getSubscriptionRenewalMeta } from "./SubscriptionStatusCard";
 import HomeAdSlot from "./HomeAdSlot";
+import { getMobileAppConfig } from "../../lib/appConfig";
 
 const adminCards = [
   { icon: "apartment", label: "Manage Houses", to: "/houses" },
@@ -2249,6 +2250,20 @@ export default function DashboardPage() {
     });
   }, [rawWaitingParcels, activeMembership, user]);
 
+  const mobileConfigQuery = useQuery({
+    queryKey: ["mobile-app-config"],
+    queryFn: async () => (await getMobileAppConfig()).data?.data || null,
+    staleTime: 1000 * 60 * 3,
+    retry: 1,
+  });
+  const homeAds = useMemo(() => {
+    const cfg = mobileConfigQuery.data?.homeAds;
+    if (!cfg || cfg.enabled === false || !Array.isArray(cfg.items)) {
+      return [];
+    }
+    return cfg.items;
+  }, [mobileConfigQuery.data]);
+
   // If user is platform Super Admin and NOT currently managing a specific society, render the Super Admin Platform Dashboard View
   if (isSuperAdmin && !isSuperAdminManaging) {
     return <SuperAdminDashboardView user={user} />;
@@ -2588,8 +2603,8 @@ export default function DashboardPage() {
 
       <CardSection title="General" cards={generalCards} badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} isAdmin={isAdmin} />
 
-      {/* Reserved 9:16 home screen ad slot — hidden until active ads are provided */}
-      <HomeAdSlot ads={[]} />
+      {/* Home screen sponsored ads strip — hidden until active ads are provided */}
+      <HomeAdSlot ads={homeAds} />
 
       <section>
         <div className="flex items-center justify-between">

@@ -12,6 +12,18 @@ const ALLOWED_ICON_KEYS = [
   "christmas",
 ];
 
+const homeAdItemSchema = new mongoose.Schema(
+  {
+    title: { type: String, trim: true, maxlength: 120, default: "" },
+    imageUrl: { type: String, trim: true, maxlength: 2000, required: true },
+    ctaLabel: { type: String, trim: true, maxlength: 40, default: "" },
+    targetUrl: { type: String, trim: true, maxlength: 2000, default: "" },
+    isActive: { type: Boolean, default: true },
+    order: { type: Number, default: 0 },
+  },
+  { _id: true }
+);
+
 const appConfigSchema = new mongoose.Schema(
   {
     key: {
@@ -60,6 +72,25 @@ const appConfigSchema = new mongoose.Schema(
         trim: true,
         maxlength: 100,
         default: "",
+      },
+      updatedAt: {
+        type: Date,
+        default: Date.now,
+      },
+      updatedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+      },
+    },
+    homeAds: {
+      enabled: {
+        type: Boolean,
+        default: true,
+      },
+      items: {
+        type: [homeAdItemSchema],
+        default: [],
       },
       updatedAt: {
         type: Date,

@@ -90,6 +90,11 @@ export const ADMIN_NAV_SECTIONS = [
         to: "/admin/daily-thought",
         icon: "auto_awesome",
       },
+      {
+        label: "Home Ads",
+        to: "/admin/home-ads",
+        icon: "campaign",
+      },
     ],
   },
   {

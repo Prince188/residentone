@@ -58,6 +58,23 @@ class AppConfigController {
       next(error);
     }
   }
+
+  async updateHomeAds(req, res, next) {
+    try {
+      const { enabled, items } = req.body;
+      const data = await appConfigService.updateHomeAds(
+        { enabled, items },
+        req.user?._id
+      );
+      res.json({
+        success: true,
+        message: "Home ads configuration updated successfully.",
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new AppConfigController();
