@@ -1354,16 +1354,23 @@ class SocietyService {
 
     if (data.couponCode) {
       const couponService = require("../coupon/coupon.service");
-      const couponRes = await couponService.validateCoupon(
-        data.couponCode,
-        amount,
-        society._id
-      );
+      let couponRes;
+      try {
+        couponRes = await couponService.validateCoupon(
+          data.couponCode,
+          amount,
+          society._id
+        );
+      } catch (couponErr) {
+        throw new AppError(couponErr.message || "Invalid coupon code", 400);
+      }
       if (couponRes && couponRes.valid) {
         appliedCouponInfo = couponRes.coupon;
         couponDiscountAmount = couponRes.discountAmount || 0;
         amount = couponRes.finalAmount;
       }
+    } else if (!society.isSubscriptionPaid && society.discountAppliedAmount > 0) {
+      amount = Math.max(0, amount - society.discountAppliedAmount);
     }
 
     // Minimum Cashfree order amount check
@@ -1508,11 +1515,16 @@ class SocietyService {
 
     if (data.couponCode) {
       const couponService = require("../coupon/coupon.service");
-      const couponRes = await couponService.validateCoupon(
-        data.couponCode,
-        amount,
-        society._id
-      );
+      let couponRes;
+      try {
+        couponRes = await couponService.validateCoupon(
+          data.couponCode,
+          amount,
+          society._id
+        );
+      } catch (couponErr) {
+        throw new AppError(couponErr.message || "Invalid coupon code", 400);
+      }
       if (couponRes && couponRes.valid) {
         appliedCouponInfo = couponRes.coupon;
         couponDiscountAmount = couponRes.discountAmount || 0;
