@@ -122,7 +122,7 @@ export default function AdminHomeAdsPage() {
     const cleanTarget = form.targetUrl.trim();
 
     if (!cleanImage) {
-      setErrorMessage("Please upload a 9:16 image or enter an image URL.");
+      setErrorMessage("Please upload a 16:9 image or enter an image URL.");
       return;
     }
     if (!/^https?:\/\//i.test(cleanImage)) {
@@ -232,7 +232,7 @@ export default function AdminHomeAdsPage() {
             Home Screen Ads (Featured / Sponsored)
           </h1>
           <p className="text-sm text-slate-600">
-            Upload and manage 9:16 portrait ad cards displayed in the Home screen Featured strip on Mobile App and Web Dashboard.
+            Upload and manage 16:9 landscape ad cards displayed in the Home screen Featured strip on Mobile App and Web Dashboard.
           </p>
         </div>
         <button
@@ -355,7 +355,7 @@ export default function AdminHomeAdsPage() {
           {/* Image Upload + URL */}
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-              Ad Creative (9:16 Portrait Image) <span className="text-rose-500">*</span>
+              Ad Creative (16:9 Landscape Image) <span className="text-rose-500">*</span>
             </label>
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
@@ -383,7 +383,7 @@ export default function AdminHomeAdsPage() {
               </button>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Recommended aspect ratio: 9:16 portrait (e.g., 720×1280 or 1080×1920), max 5 MB.
+              Recommended aspect ratio: 16:9 landscape (e.g., 1280×720 or 1920×1080), max 5 MB.
             </p>
           </div>
 
@@ -461,9 +461,9 @@ export default function AdminHomeAdsPage() {
         {/* Single Card Draft Preview */}
         <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-5 lg:col-span-4">
           <p className="mb-3 self-start text-xs font-bold uppercase tracking-wider text-slate-500">
-            9:16 Card Preview
+            16:9 Card Preview
           </p>
-          <div className="relative aspect-[9/16] w-44 overflow-hidden rounded-2xl border border-black/10 bg-slate-200 shadow-sm">
+          <div className="relative aspect-[16/9] w-full max-w-xs overflow-hidden rounded-2xl border border-black/10 bg-slate-200 shadow-sm">
             {form.imageUrl.trim() ? (
               <img
                 src={form.imageUrl.trim()}
@@ -475,7 +475,7 @@ export default function AdminHomeAdsPage() {
                 <span className="material-symbols-outlined mb-1 text-3xl text-slate-400">
                   image
                 </span>
-                Upload or paste a 9:16 image to preview
+                Upload or paste a 16:9 image to preview
               </div>
             )}
             <span className="absolute left-2.5 top-2.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
@@ -514,7 +514,7 @@ export default function AdminHomeAdsPage() {
           <p className="py-8 text-center text-sm text-slate-500">Loading ads...</p>
         ) : items.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 py-10 text-center text-sm text-slate-500">
-            No ads added yet. Use the form above to add your first 9:16 ad card.
+            No ads added yet. Use the form above to add your first 16:9 ad card.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -527,7 +527,7 @@ export default function AdminHomeAdsPage() {
                     : "border-slate-200 bg-slate-50 opacity-75"
                 }`}
               >
-                <div className="aspect-[9/16] w-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                <div className="aspect-[16/9] w-32 shrink-0 self-start overflow-hidden rounded-lg bg-slate-100">
                   <img
                     src={ad.imageUrl}
                     alt={ad.title || `Ad ${idx + 1}`}

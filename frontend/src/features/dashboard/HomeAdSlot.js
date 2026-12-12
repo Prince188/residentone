@@ -1,9 +1,9 @@
 /**
- * Reserved Home Screen Ad Slot (9:16 portrait aspect ratio).
+ * Reserved Home Screen Ad Slot (16:9 landscape aspect ratio).
  *
  * Renders nothing when there are no active ads (`ads.length === 0`).
- * When ads are provided in the future, each ad is displayed in a 9:16
- * portrait container (horizontal scroll on mobile, clean row/grid on larger screens).
+ * When ads are provided, each ad is displayed in a 16:9
+ * landscape container (horizontal scroll on mobile, clean row/grid on larger screens).
  *
  * Expected ad item shape:
  * {
@@ -33,10 +33,10 @@ export default function HomeAdSlot({ ads = [] }) {
         </span>
       </div>
 
-      <div className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 sm:overflow-visible">
+      <div className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 sm:overflow-visible">
         {ads.map((ad, index) => {
           const cardContent = (
-            <div className="group relative w-44 shrink-0 snap-start overflow-hidden rounded-2xl border border-black/[0.06] bg-surface-container-low shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:w-full aspect-[9/16]">
+            <div className="group relative w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-black/[0.06] bg-surface-container-low shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:w-full aspect-[16/9]">
               {ad.imageUrl && (
                 <img
                   src={ad.imageUrl}
