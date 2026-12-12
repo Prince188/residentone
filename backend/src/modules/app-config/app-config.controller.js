@@ -41,6 +41,23 @@ class AppConfigController {
       next(error);
     }
   }
+
+  async updateDailyThought(req, res, next) {
+    try {
+      const { enabled, text, author } = req.body;
+      const data = await appConfigService.updateDailyThought(
+        { enabled, text, author },
+        req.user?._id
+      );
+      res.json({
+        success: true,
+        message: "Daily Hindi thought updated successfully.",
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new AppConfigController();

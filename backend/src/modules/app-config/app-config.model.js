@@ -44,6 +44,33 @@ const appConfigSchema = new mongoose.Schema(
         default: null,
       },
     },
+    dailyThought: {
+      enabled: {
+        type: Boolean,
+        default: true,
+      },
+      text: {
+        type: String,
+        trim: true,
+        maxlength: 500,
+        default: "",
+      },
+      author: {
+        type: String,
+        trim: true,
+        maxlength: 100,
+        default: "",
+      },
+      updatedAt: {
+        type: Date,
+        default: Date.now,
+      },
+      updatedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+      },
+    },
   },
   { timestamps: true }
 );

@@ -9,5 +9,6 @@ router.get("/mobile", appConfigController.getMobileConfig);
 // Super Admin endpoints (Web Dashboard only)
 router.get("/admin", authenticate, requirePlatformAdmin, appConfigController.getAdminConfig);
 router.patch("/launcher-icon", authenticate, requirePlatformAdmin, appConfigController.updateLauncherIcon);
+router.patch("/daily-thought", authenticate, requirePlatformAdmin, appConfigController.updateDailyThought);
 
 module.exports = router;

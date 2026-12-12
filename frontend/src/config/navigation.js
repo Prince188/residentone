@@ -85,6 +85,11 @@ export const ADMIN_NAV_SECTIONS = [
         to: "/admin/app-icon",
         icon: "palette",
       },
+      {
+        label: "Daily Hindi Thought",
+        to: "/admin/daily-thought",
+        icon: "auto_awesome",
+      },
     ],
   },
   {
