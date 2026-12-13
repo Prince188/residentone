@@ -24,6 +24,14 @@ const homeAdItemSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const dailyThoughtItemSchema = new mongoose.Schema(
+  {
+    text: { type: String, trim: true, maxlength: 500, required: true },
+    author: { type: String, trim: true, maxlength: 100, default: "सुविचार" },
+  },
+  { _id: true }
+);
+
 const appConfigSchema = new mongoose.Schema(
   {
     key: {
@@ -61,6 +69,11 @@ const appConfigSchema = new mongoose.Schema(
         type: Boolean,
         default: true,
       },
+      mode: {
+        type: String,
+        enum: ["auto", "custom"],
+        default: "auto",
+      },
       text: {
         type: String,
         trim: true,
@@ -72,6 +85,16 @@ const appConfigSchema = new mongoose.Schema(
         trim: true,
         maxlength: 100,
         default: "",
+      },
+      overrideUntilDate: {
+        type: String,
+        trim: true,
+        maxlength: 10,
+        default: "",
+      },
+      library: {
+        type: [dailyThoughtItemSchema],
+        default: [],
       },
       updatedAt: {
         type: Date,

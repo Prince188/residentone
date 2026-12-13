@@ -25,6 +25,10 @@ router.get("/mobile", appConfigController.getMobileConfig);
 router.get("/admin", authenticate, requirePlatformAdmin, appConfigController.getAdminConfig);
 router.patch("/launcher-icon", authenticate, requirePlatformAdmin, appConfigController.updateLauncherIcon);
 router.patch("/daily-thought", authenticate, requirePlatformAdmin, appConfigController.updateDailyThought);
+router.post("/daily-thought/library", authenticate, requirePlatformAdmin, appConfigController.addLibraryThought);
+router.patch("/daily-thought/library/:itemId", authenticate, requirePlatformAdmin, appConfigController.updateLibraryThought);
+router.delete("/daily-thought/library/:itemId", authenticate, requirePlatformAdmin, appConfigController.deleteLibraryThought);
+router.post("/daily-thought/library/reset", authenticate, requirePlatformAdmin, appConfigController.resetLibraryThoughts);
 router.patch("/home-ads", authenticate, requirePlatformAdmin, appConfigController.updateHomeAds);
 
 router.post(
