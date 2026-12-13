@@ -1,11 +1,15 @@
 import { useState } from "react";
 import SEO from "../../components/SEO";
+import api from "../../lib/api";
+
+const WHATSAPP_NUMBER = "919106269655";
 
 const contactSchema = {
   "@context": "https://schema.org",
   "@type": "ContactPage",
   name: "Contact ResidentOne",
-  description: "Reach out to the ResidentOne team for sales, support, inquiries, or custom society demonstrations.",
+  description:
+    "Reach out to the ResidentOne team for sales, support, inquiries, or custom society quotes.",
   url: "https://residentone.app/contact",
   mainEntity: {
     "@type": "Organization",
@@ -16,66 +20,107 @@ const contactSchema = {
       "@type": "PostalAddress",
       addressLocality: "Surat",
       addressRegion: "Gujarat",
-      addressCountry: "IN"
-    }
-  }
+      addressCountry: "IN",
+    },
+  },
+};
+
+const INITIAL_FORM = {
+  name: "",
+  email: "",
+  phone: "",
+  societyName: "",
+  subject: "",
+  message: "",
 };
 
 export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState(INITIAL_FORM);
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (submitting) return;
+
+    setSubmitting(true);
+    setError("");
+    try {
+      await api.post("/contact", form);
+      setSubmitted(true);
+      setForm(INITIAL_FORM);
+    } catch (err) {
+      const apiDetails = err.response?.data?.error?.details;
+      const firstDetail = Array.isArray(apiDetails) && apiDetails[0]?.message;
+      const msg =
+        firstDetail ||
+        err.response?.data?.error?.message ||
+        "Could not send your message right now. Please try again or reach us via WhatsApp or email.";
+      setError(msg);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="flex flex-col bg-surface min-h-screen">
       <SEO
-        title="Contact Us & Request a Free Demo"
-        description="Get in touch with ResidentOne. Contact our sales and support team or request a live demonstration for your residential society management committee."
+        title="Contact Us & Get Society Quote"
+        description="Get in touch with ResidentOne. Contact our sales and support team or request a custom society quote for your residential management committee."
         keywords={[
           "contact residentone",
           "society app support",
-          "request society software demo",
+          "request society software quote",
           "apartment management sales inquiry",
         ]}
         canonicalPath="/contact"
         schema={contactSchema}
       />
 
-      {/* 🍏 Hero */}
+      {/* Hero */}
       <section className="w-full pt-28 pb-14 md:pt-36 md:pb-20 px-4 sm:px-margin-mobile md:px-margin-desktop text-center bg-gradient-to-b from-[#E8FDF2]/40 via-surface to-surface">
         <div className="max-w-[800px] mx-auto">
           <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block mb-3">
-            Direct Support & Sales
+            Direct Support &amp; Sales
           </span>
           <h1 className="text-[34px] md:text-[46px] lg:text-[54px] leading-[1.08] tracking-tight font-bold text-on-surface mb-4 font-display">
             We'd Love to Hear From You
           </h1>
           <p className="text-body-md md:text-body-lg text-on-surface-variant max-w-xl mx-auto leading-relaxed">
-            Have questions about onboarding your society, scheduling an executive demo, or custom features? Our team responds within 24 hours.
+            Have questions about onboarding your society, custom pricing, or platform features? Send us a message and our team will respond promptly.
           </p>
         </div>
       </section>
 
-      {/* 🍏 Main Content Grid */}
+      {/* Main Content Grid */}
       <section className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop pb-20 w-full">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* Contact Form Card */}
           <div className="md:col-span-7 lg:col-span-8 ios-card p-6 md:p-10">
             {!submitted ? (
               <>
-                <h2 className="text-2xl font-bold text-on-surface mb-6 font-display">Send us a message</h2>
+                <h2 className="text-2xl font-bold text-on-surface mb-6 font-display">
+                  Send us a message
+                </h2>
+                {error && (
+                  <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-body-sm text-rose-700 flex items-start gap-2.5">
+                    <span className="material-symbols-outlined text-[18px] shrink-0 mt-0.5">
+                      error
+                    </span>
+                    <span>{error}</span>
+                  </div>
+                )}
                 <form onSubmit={handleSubmit} className="space-y-5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-semibold text-on-surface-variant" htmlFor="fullName">Full Name</label>
+                      <label className="text-xs font-semibold text-on-surface-variant" htmlFor="fullName">
+                        Full Name
+                      </label>
                       <input
                         className="ios-input"
                         id="fullName"
@@ -88,7 +133,9 @@ export default function ContactPage() {
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-semibold text-on-surface-variant" htmlFor="emailAddress">Email Address</label>
+                      <label className="text-xs font-semibold text-on-surface-variant" htmlFor="emailAddress">
+                        Email Address
+                      </label>
                       <input
                         className="ios-input"
                         id="emailAddress"
@@ -101,8 +148,40 @@ export default function ContactPage() {
                       />
                     </div>
                   </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-semibold text-on-surface-variant" htmlFor="phoneNumber">
+                        Phone / WhatsApp (Optional)
+                      </label>
+                      <input
+                        className="ios-input"
+                        id="phoneNumber"
+                        name="phone"
+                        type="tel"
+                        placeholder="+91 98765 43210"
+                        value={form.phone}
+                        onChange={handleChange}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-semibold text-on-surface-variant" htmlFor="societyName">
+                        Society Name (Optional)
+                      </label>
+                      <input
+                        className="ios-input"
+                        id="societyName"
+                        name="societyName"
+                        type="text"
+                        placeholder="e.g. Green Valley Residency"
+                        value={form.societyName}
+                        onChange={handleChange}
+                      />
+                    </div>
+                  </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-semibold text-on-surface-variant" htmlFor="subject">Subject</label>
+                    <label className="text-xs font-semibold text-on-surface-variant" htmlFor="subject">
+                      Subject
+                    </label>
                     <div className="relative">
                       <select
                         className="ios-input appearance-none pr-10"
@@ -112,11 +191,13 @@ export default function ContactPage() {
                         onChange={handleChange}
                         required
                       >
-                        <option value="" disabled hidden>Select an inquiry topic</option>
-                        <option value="demo">Request a Live Demonstration</option>
-                        <option value="pricing">Society Pricing & Custom Quotes</option>
+                        <option value="" disabled hidden>
+                          Select an inquiry topic
+                        </option>
+                        <option value="pricing">Society Pricing &amp; Custom Quotes</option>
+                        <option value="demo">Product Walkthrough &amp; Onboarding</option>
                         <option value="support">Technical Support for Residents</option>
-                        <option value="partnership">Agency & Builder Partnership</option>
+                        <option value="partnership">Agency &amp; Builder Partnership</option>
                         <option value="other">General Feedback</option>
                       </select>
                       <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-on-surface-variant">
@@ -125,7 +206,9 @@ export default function ContactPage() {
                     </div>
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-semibold text-on-surface-variant" htmlFor="message">Message</label>
+                    <label className="text-xs font-semibold text-on-surface-variant" htmlFor="message">
+                      Message
+                    </label>
                     <textarea
                       className="ios-input resize-y"
                       id="message"
@@ -134,39 +217,75 @@ export default function ContactPage() {
                       rows="5"
                       value={form.message}
                       onChange={handleChange}
+                      minLength={5}
                       required
                     />
                   </div>
                   <button
                     type="submit"
-                    className="ios-btn-primary px-8 py-3.5 text-body-sm shadow-[0_4px_16px_rgba(0,105,72,0.25)]"
+                    disabled={submitting}
+                    className="ios-btn-primary px-8 py-3.5 text-body-sm shadow-[0_4px_16px_rgba(0,105,72,0.25)] disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <span>Send Message</span>
-                    <span className="material-symbols-outlined text-[18px]">send</span>
+                    <span>{submitting ? "Sending..." : "Send Message"}</span>
+                    <span className="material-symbols-outlined text-[18px]">
+                      {submitting ? "hourglass_top" : "send"}
+                    </span>
                   </button>
                 </form>
               </>
             ) : (
-              <div className="text-center py-16 px-6">
+              <div className="text-center py-14 px-6">
                 <div className="w-16 h-16 rounded-3xl bg-primary-light text-primary flex items-center justify-center mx-auto mb-4 shadow-xs">
                   <span className="material-symbols-outlined text-[32px]">check_circle</span>
                 </div>
-                <h2 className="text-2xl font-bold text-on-surface mb-2 font-display">Message Received!</h2>
-                <p className="text-body-md text-on-surface-variant max-w-sm mx-auto">
-                  Thank you for reaching out. A ResidentOne specialist will connect with you within 24 hours.
+                <h2 className="text-2xl font-bold text-on-surface mb-2 font-display">
+                  Message Received!
+                </h2>
+                <p className="text-body-md text-on-surface-variant max-w-sm mx-auto mb-6">
+                  Thank you for reaching out. Your message has been emailed to our team and a ResidentOne specialist will connect with you shortly.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setSubmitted(false)}
+                  className="ios-btn-secondary px-6 py-2.5 text-body-sm"
+                >
+                  Send Another Message
+                </button>
               </div>
             )}
           </div>
 
           {/* Contact Info Pills & Cards */}
           <div className="md:col-span-5 lg:col-span-4 flex flex-col gap-4">
+            <a
+              href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                "Hi ResidentOne team, I have an inquiry about our residential society."
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ios-card p-5 flex items-center gap-4 border border-emerald-500/25 hover:border-emerald-600/40 transition-colors no-underline"
+            >
+              <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 shadow-xs">
+                <span className="material-symbols-outlined text-[22px]">chat</span>
+              </div>
+              <div>
+                <h3 className="text-xs uppercase tracking-wider text-emerald-700 font-bold">
+                  WhatsApp Sales &amp; Quote
+                </h3>
+                <span className="text-body-sm text-on-surface font-semibold mt-0.5 block">
+                  Chat on WhatsApp (+91 91062 69655)
+                </span>
+              </div>
+            </a>
+
             <div className="ios-card p-5 flex items-center gap-4">
               <div className="w-11 h-11 rounded-2xl bg-primary-light text-primary flex items-center justify-center shrink-0 shadow-xs">
                 <span className="material-symbols-outlined text-[22px]">mail</span>
               </div>
               <div>
-                <h3 className="text-xs uppercase tracking-wider text-on-surface-muted font-bold">Email Us</h3>
+                <h3 className="text-xs uppercase tracking-wider text-on-surface-muted font-bold">
+                  Email Us
+                </h3>
                 <a
                   href="mailto:residentone188@gmail.com"
                   className="text-body-sm text-on-surface font-semibold mt-0.5 hover:text-primary transition-colors block underline decoration-primary/30"
@@ -181,7 +300,9 @@ export default function ContactPage() {
                 <span className="material-symbols-outlined text-[22px]">call</span>
               </div>
               <div>
-                <h3 className="text-xs uppercase tracking-wider text-on-surface-muted font-bold">Phone Support</h3>
+                <h3 className="text-xs uppercase tracking-wider text-on-surface-muted font-bold">
+                  Phone Support
+                </h3>
                 <a
                   href="tel:+919106269655"
                   className="text-body-sm text-on-surface font-semibold mt-0.5 hover:text-primary transition-colors block underline decoration-primary/30"
@@ -196,8 +317,12 @@ export default function ContactPage() {
                 <span className="material-symbols-outlined text-[22px]">location_on</span>
               </div>
               <div>
-                <h3 className="text-xs uppercase tracking-wider text-on-surface-muted font-bold">Headquarters</h3>
-                <p className="text-body-sm text-on-surface font-semibold mt-0.5">Surat, Gujarat, India</p>
+                <h3 className="text-xs uppercase tracking-wider text-on-surface-muted font-bold">
+                  Headquarters
+                </h3>
+                <p className="text-body-sm text-on-surface font-semibold mt-0.5">
+                  Surat, Gujarat, India
+                </p>
               </div>
             </div>
 
@@ -206,7 +331,9 @@ export default function ContactPage() {
                 <span className="material-symbols-outlined text-[22px]">timer</span>
               </div>
               <div>
-                <h3 className="text-xs uppercase tracking-wider opacity-80 font-bold">Response Time</h3>
+                <h3 className="text-xs uppercase tracking-wider opacity-80 font-bold">
+                  Response Time
+                </h3>
                 <p className="text-body-sm font-semibold mt-0.5">Average reply in under 4 hours</p>
               </div>
             </div>

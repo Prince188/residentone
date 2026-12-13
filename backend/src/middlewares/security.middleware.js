@@ -190,6 +190,22 @@ const publicPassLimiter = rateLimit({
 });
 
 /**
+ * 4c. Public Contact Us limiter for /contact
+ * Max 5 submissions per rolling 15 minutes per IP.
+ */
+const contactLimiter = rateLimit({
+  windowMs: FIFTEEN_MINUTES,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new SlidingWindowStore(FIFTEEN_MINUTES),
+  handler: createRateLimitHandler(
+    "Too many contact inquiries sent. Please wait 15 minutes or reach us on WhatsApp.",
+    "CONTACT_RATE_LIMIT"
+  ),
+});
+
+/**
  * 5. NoSQL Operator Sanitizer
  * Recursively removes any object keys starting with '$' or containing '.'
  * from req.body, req.query, and req.params to prevent MongoDB operator injection.
@@ -253,6 +269,7 @@ module.exports = {
   otpSendLimiter,
   otpVerifyLimiter,
   publicPassLimiter,
+  contactLimiter,
   sanitizeMongoInput,
   preventParameterPollution,
 };

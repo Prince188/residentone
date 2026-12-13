@@ -47,6 +47,7 @@ const config = {
     apiKey: process.env.RESEND_API_KEY || null,
     fromEmail: process.env.RESEND_FROM_EMAIL || "ResidentOne <inoversetechnologies@gmail.com>",
     replyTo: process.env.RESEND_REPLY_TO || "inoversetechnologies@gmail.com",
+    contactToEmail: process.env.CONTACT_TO_EMAIL || "residentone188@gmail.com",
   },
 
   razorpay: {

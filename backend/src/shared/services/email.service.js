@@ -116,6 +116,119 @@ class EmailService {
       payload.replyTo = config.resend.replyTo;
     }
 
+    return this._sendViaResend(payload, { toEmail, context: "password reset link" });
+  }
+
+  async sendContactInquiryEmail({ name, email, phone, societyName, subject, message }) {
+    const toEmail = config.resend.contactToEmail || "residentone188@gmail.com";
+    const fromEmail = config.resend.fromEmail;
+
+    const subjectLabels = {
+      demo: "Live Demonstration Inquiry",
+      pricing: "Society Pricing & Custom Quote",
+      support: "Technical Support for Residents",
+      partnership: "Agency & Builder Partnership",
+      other: "General Inquiry",
+    };
+    const readableSubject = subjectLabels[subject] || subject || "Website Contact Inquiry";
+
+    const safeName = escapeHtml(name);
+    const safeEmail = escapeHtml(email);
+    const safePhone = escapeHtml(phone || "Not provided");
+    const safeSociety = escapeHtml(societyName || "Not provided");
+    const safeSubject = escapeHtml(readableSubject);
+    const safeMessage = escapeHtml(message).replace(/\r?\n/g, "<br />");
+
+    const html = `
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>New Contact Inquiry - ResidentOne</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#EEF5F1;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F241D;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background-color:#FFFFFF;border-radius:20px;border:1px solid #D1E7DD;overflow:hidden;">
+            <tr>
+              <td style="background:linear-gradient(135deg,#004730,#006948);padding:24px 28px;text-align:left;">
+                <div style="font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#A7F3D0;">RESIDENTONE WEBSITE LEAD</div>
+                <h1 style="margin:8px 0 0;font-size:22px;font-weight:800;color:#FFFFFF;line-height:1.25;">${safeSubject}</h1>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;margin-bottom:20px;">
+                  <tr>
+                    <td style="padding:6px 0;font-size:13px;color:#64748B;width:130px;font-weight:600;">Full Name</td>
+                    <td style="padding:6px 0;font-size:14px;color:#0F172A;font-weight:700;">${safeName}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 0;font-size:13px;color:#64748B;font-weight:600;">Email</td>
+                    <td style="padding:6px 0;font-size:14px;color:#006948;font-weight:600;"><a href="mailto:${safeEmail}" style="color:#006948;text-decoration:underline;">${safeEmail}</a></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 0;font-size:13px;color:#64748B;font-weight:600;">Phone / WhatsApp</td>
+                    <td style="padding:6px 0;font-size:14px;color:#0F172A;">${safePhone}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 0;font-size:13px;color:#64748B;font-weight:600;">Society Name</td>
+                    <td style="padding:6px 0;font-size:14px;color:#0F172A;">${safeSociety}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 0;font-size:13px;color:#64748B;font-weight:600;">Topic</td>
+                    <td style="padding:6px 0;font-size:14px;color:#0F172A;">${safeSubject}</td>
+                  </tr>
+                </table>
+                <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#475569;margin-bottom:8px;">Message</div>
+                <div style="background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:16px;font-size:14px;line-height:1.6;color:#1E293B;">
+                  ${safeMessage}
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="background-color:#F8FAFC;border-top:1px solid #E2E8F0;padding:14px 28px;font-size:12px;color:#64748B;text-align:center;">
+                Sent from ResidentOne Contact Us page • Reply directly to respond to ${safeName}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`.trim();
+
+    const text = [
+      `New Contact Inquiry - ${readableSubject}`,
+      "",
+      `Name: ${name}`,
+      `Email: ${email}`,
+      `Phone / WhatsApp: ${phone || "Not provided"}`,
+      `Society Name: ${societyName || "Not provided"}`,
+      `Topic: ${readableSubject}`,
+      "",
+      "Message:",
+      message,
+    ].join("\n");
+
+    const payload = {
+      from: fromEmail,
+      to: [toEmail],
+      replyTo: email,
+      subject: `[ResidentOne Contact] ${readableSubject} — ${name}`,
+      html,
+      text,
+    };
+
+    return this._sendViaResend(payload, { toEmail, context: "contact inquiry" });
+  }
+
+  async _sendViaResend(payload, { toEmail, context }) {
+    const resend = this.getClient();
+    const fromEmail = payload.from;
+
     let response = await resend.emails.send(payload);
     if (
       response?.error &&
@@ -123,7 +236,7 @@ class EmailService {
       /domain is not verified|gmail\.com/i.test(String(response.error.message || ""))
     ) {
       logger.warn(
-        { fromEmail, reason: response.error.message },
+        { fromEmail, reason: response.error.message, context },
         "Primary sender domain unverified in Resend; retrying with onboarding@resend.dev"
       );
       response = await resend.emails.send({
@@ -133,8 +246,8 @@ class EmailService {
     }
 
     if (response?.error) {
-      const msg = response.error.message || "Failed to send password reset email.";
-      logger.error({ resendError: response.error, toEmail, fromEmail }, "Resend password reset email failed");
+      const msg = response.error.message || `Failed to send ${context} email.`;
+      logger.error({ resendError: response.error, toEmail, fromEmail, context }, "Resend email failed");
       throw new AppError(
         `Email service error: ${msg}`,
         response.error.statusCode && response.error.statusCode >= 400 && response.error.statusCode < 500
@@ -143,7 +256,7 @@ class EmailService {
       );
     }
 
-    logger.info({ emailId: response?.data?.id, toEmail }, "Password reset link sent via Resend");
+    logger.info({ emailId: response?.data?.id, toEmail, context }, "Email sent via Resend");
     return response?.data;
   }
 }

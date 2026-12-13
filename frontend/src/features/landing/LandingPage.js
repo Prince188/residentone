@@ -243,7 +243,7 @@ export default function LandingPage() {
                   <span className="material-symbols-outlined text-[18px] text-primary">
                     calculate
                   </span>
-                  <span>Pricing &amp; Calculator</span>
+                  <span>Get Instant Quote</span>
                 </Link>
               </div>
 
@@ -836,7 +836,7 @@ export default function LandingPage() {
                 to="/pricing"
                 className="ios-btn-secondary px-7 py-4 text-body-sm no-underline"
               >
-                <span>View Pricing Plans</span>
+                <span>Get Instant Quote</span>
               </Link>
             </div>
           </div>

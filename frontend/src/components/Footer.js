@@ -25,7 +25,7 @@ export default function Footer() {
         <div className="md:col-span-3 flex flex-col gap-3">
           <h4 className="text-xs font-bold text-on-surface uppercase tracking-wider mb-2">Platform</h4>
           <Link to="/features" className="text-body-sm text-on-surface-variant hover:text-primary transition-colors no-underline">Features & Modules</Link>
-          <Link to="/pricing" className="text-body-sm text-on-surface-variant hover:text-primary transition-colors no-underline">Transparent Pricing</Link>
+          <Link to="/pricing" className="text-body-sm text-on-surface-variant hover:text-primary transition-colors no-underline">Pricing &amp; Plans</Link>
           <Link to="/about" className="text-body-sm text-on-surface-variant hover:text-primary transition-colors no-underline">About ResidentOne</Link>
           <Link to="/contact" className="text-body-sm text-on-surface-variant hover:text-primary transition-colors no-underline">Contact Sales & Support</Link>
           <div className="pt-2 flex flex-col gap-1.5 border-t border-black/[0.06] text-xs">
