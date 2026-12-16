@@ -23,6 +23,7 @@ export default function RegisterPage() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -56,7 +57,7 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
-      await register(fullName, email, phone, password);
+      await register(fullName, email, phone, password, dateOfBirth || null);
       navigate("/dashboard");
     } catch (err) {
       setError(err.response?.data?.error?.message || "Registration failed. Please try again.");
@@ -340,6 +341,32 @@ export default function RegisterPage() {
                         showDigitCounter={true}
                         inputClassName="bg-surface-container-low border-outline-variant/40 py-3.5 text-[15px] focus:bg-white focus:ring-4 focus:ring-primary/10"
                       />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="dateOfBirth"
+                        className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant mb-2"
+                      >
+                        Date of birth{" "}
+                        <span className="font-normal normal-case tracking-normal text-on-surface-variant/60">
+                          (optional · for birthday wishes)
+                        </span>
+                      </label>
+                      <div className="relative group">
+                        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 group-focus-within:text-primary transition-colors text-[20px] pointer-events-none">
+                          cake
+                        </span>
+                        <input
+                          id="dateOfBirth"
+                          name="dateOfBirth"
+                          type="date"
+                          max={new Date().toISOString().split("T")[0]}
+                          value={dateOfBirth}
+                          onChange={(e) => setDateOfBirth(e.target.value)}
+                          className="w-full bg-surface-container-low border border-outline-variant/40 rounded-xl pl-11 pr-4 py-3.5 text-[15px] text-on-surface focus:outline-none focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
+                        />
+                      </div>
                     </div>
 
                     <div>

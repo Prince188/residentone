@@ -48,7 +48,7 @@ class UserController {
 
   async updateProfile(req, res, next) {
     try {
-      const { name, email, phone, occupation, avatarUrl, familyMembers, vehicles } = req.body;
+      const { name, email, phone, occupation, avatarUrl, familyMembers, vehicles, dateOfBirth } = req.body;
       const societyId = req.societyId || req.headers["x-society-id"] || req.query.societyId;
       const updateData = {};
       const membershipUpdate = {};
@@ -57,6 +57,7 @@ class UserController {
       if (phone !== undefined) updateData.phone = phone;
       if (occupation !== undefined) updateData.occupation = occupation;
       if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl;
+      if (dateOfBirth !== undefined) updateData.dateOfBirth = dateOfBirth;
       if (familyMembers !== undefined) {
         if (societyId) membershipUpdate.familyMembers = familyMembers;
         else updateData.familyMembers = familyMembers;
@@ -166,6 +167,12 @@ class UserController {
       await User.findByIdAndUpdate(req.userId, {
         $set: { pushToken },
         $addToSet: { pushTokens: pushToken },
+      });
+      setImmediate(() => {
+        try {
+          const { birthdayNotificationService } = require("../notification/birthday.service");
+          birthdayNotificationService.sendBirthdayToUserIfEligible(req.userId).catch(() => {});
+        } catch (_) {}
       });
       res.json({ success: true, message: "Push token registered successfully" });
     } catch (error) {

@@ -8,6 +8,7 @@ const registerSchema = z.object({
     .string()
     .min(8, "Password must be at least 8 characters")
     .max(100, "Password cannot exceed 100 characters"),
+  dateOfBirth: z.string().trim().optional().nullable(),
 });
 
 const loginSchema = z.object({

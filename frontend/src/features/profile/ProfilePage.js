@@ -40,6 +40,7 @@ export default function ProfilePage() {
     email: "",
     phone: "",
     occupation: "",
+    dateOfBirth: "",
   });
 
   const [familyForm, setFamilyForm] = useState({
@@ -327,6 +328,7 @@ export default function ProfilePage() {
       email: user.email || "",
       phone: user.phone || "",
       occupation: user.occupation || "",
+      dateOfBirth: user.dateOfBirth || "",
     });
     setErrorMsg("");
     setIsEditModalOpen(true);
@@ -343,6 +345,7 @@ export default function ProfilePage() {
       email: form.email.trim(),
       phone: form.phone.trim(),
       occupation: form.occupation.trim(),
+      dateOfBirth: form.dateOfBirth || null,
     };
     updateProfileMutation.mutate(payload);
   };
@@ -1457,6 +1460,22 @@ export default function ProfilePage() {
                   value={form.occupation}
                   onChange={(e) => setForm({ ...form, occupation: e.target.value })}
                   placeholder="e.g. Software Engineer"
+                  className="w-full rounded-xl border border-outline-variant bg-surface py-2.5 px-3.5 text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block text-label-md font-medium text-on-surface mb-1">
+                  Date of Birth{" "}
+                  <span className="text-xs font-normal text-on-surface-variant">
+                    (Optional · for birthday wishes)
+                  </span>
+                </label>
+                <input
+                  type="date"
+                  max={new Date().toISOString().split("T")[0]}
+                  value={form.dateOfBirth}
+                  onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
                   className="w-full rounded-xl border border-outline-variant bg-surface py-2.5 px-3.5 text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </div>

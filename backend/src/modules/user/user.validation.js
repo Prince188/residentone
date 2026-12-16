@@ -14,6 +14,7 @@ const updateProfileSchema = z.object({
       hideEmailInDirectory: z.boolean().optional(),
     })
     .optional(),
+  dateOfBirth: z.string().trim().optional().nullable(),
 });
 
 const changePasswordSchema = z.object({

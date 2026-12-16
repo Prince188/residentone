@@ -15,6 +15,7 @@ const NOTIFICATION_TYPES = [
   "chat",
   "system",
   "emergency",
+  "birthday",
 ];
 
 const notificationSchema = new mongoose.Schema(

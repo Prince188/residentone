@@ -16,8 +16,10 @@ const useAuthStore = create((set) => ({
     set({ user, isAuthenticated: true });
   },
 
-  register: async (name, email, phone, password) => {
-    const response = await api.post("/auth/register", { name, email, phone, password });
+  register: async (name, email, phone, password, dateOfBirth = null) => {
+    const payload = { name, email, phone, password };
+    if (dateOfBirth) payload.dateOfBirth = dateOfBirth;
+    const response = await api.post("/auth/register", payload);
     const { user, accessToken, refreshToken } = response.data.data;
     setAccessToken(accessToken);
     localStorage.setItem("refreshToken", refreshToken);

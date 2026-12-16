@@ -7,6 +7,7 @@ const { Otp } = require("./otp.model");
 const { AppError } = require("../../shared/utils/errors");
 const { DEFAULT_ACCOUNT_ROLE } = require("../../shared/types");
 const { isPlaceholderEmail } = require("../../shared/utils/email");
+const { parseAndValidateDob } = require("../../shared/utils/birthday");
 const emailService = require("../../shared/services/email.service");
 const logger = require("../../config/logger");
 
@@ -62,9 +63,11 @@ class AuthService {
     const existingPhone = await userService.findByPhone(data.phone);
     if (existingPhone) throw new AppError("Phone number already registered", 409);
 
-    const { password, ...rest } = data;
+    const { password, dateOfBirth, ...rest } = data;
+    const dobFields = dateOfBirth !== undefined ? parseAndValidateDob(dateOfBirth) : {};
     const user = await userService.create({
       ...rest,
+      ...dobFields,
       role: [DEFAULT_ACCOUNT_ROLE],
       passwordHash: password,
     });

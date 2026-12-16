@@ -57,6 +57,7 @@ class UserService {
 
   async update(id, data) {
     const { AppError } = require("../../shared/utils/errors");
+    const { parseAndValidateDob } = require("../../shared/utils/birthday");
     const updateData = { ...data };
     if (updateData.email !== undefined) {
       const cleanEmail = String(updateData.email || "").trim().toLowerCase();
@@ -70,7 +71,30 @@ class UserService {
       updateData.email = cleanEmail;
     }
 
+    if (updateData.dateOfBirth !== undefined) {
+      const dobFields = parseAndValidateDob(updateData.dateOfBirth);
+      const current = await User.findById(id).select("dobMonth dobDay").lean();
+      updateData.dateOfBirth = dobFields.dateOfBirth;
+      updateData.dobMonth = dobFields.dobMonth;
+      updateData.dobDay = dobFields.dobDay;
+      if (
+        !current ||
+        current.dobMonth !== dobFields.dobMonth ||
+        current.dobDay !== dobFields.dobDay
+      ) {
+        updateData.lastBirthdayNotifiedYear = null;
+      }
+    }
+
     const updated = await User.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
+    if (updated && updateData.dobMonth && updateData.dobDay) {
+      setImmediate(() => {
+        try {
+          const { birthdayNotificationService } = require("../notification/birthday.service");
+          birthdayNotificationService.sendBirthdayToUserIfEligible(updated._id).catch(() => {});
+        } catch (_) {}
+      });
+    }
     if (updated && updateData.email) {
       try {
         const { FamilyMember } = require("../family-member/family-member.model");

@@ -111,9 +111,32 @@ const userSchema = new mongoose.Schema(
       hidePhoneInDirectory: { type: Boolean, default: false },
       hideEmailInDirectory: { type: Boolean, default: false },
     },
+    dateOfBirth: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+    dobMonth: {
+      type: Number,
+      min: 1,
+      max: 12,
+      default: null,
+    },
+    dobDay: {
+      type: Number,
+      min: 1,
+      max: 31,
+      default: null,
+    },
+    lastBirthdayNotifiedYear: {
+      type: Number,
+      default: null,
+    },
   },
   { timestamps: true }
 );
+
+userSchema.index({ dobMonth: 1, dobDay: 1, isActive: 1 });
 
 const crypto = require("crypto");
 
