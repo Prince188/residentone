@@ -3,6 +3,12 @@ const { Unit } = require("../unit/unit.model");
 const { AppError } = require("../../shared/utils/errors");
 const { Society } = require("../society/society.model");
 const { resolveCollectorSnapshot } = require("../../shared/utils/collector-snapshot");
+const {
+  resolveUnitResidentSnapshot,
+  buildUnitHistoryIndex,
+  resolveRecordDisplayResident,
+  canAccessUnitPayment,
+} = require("../../shared/utils/resident-snapshot");
 const { hasPermission } = require("../../shared/permissions");
 const { parsePagination, buildPaginationMeta } = require("../../shared/utils/pagination");
 const ExcelJS = require("exceljs");
@@ -215,13 +221,16 @@ class CollectionService {
       .sort({ unitNumber: 1, label: 1 })
       .lean();
 
-    const payments = await CollectionPayment.find({
-      societyId,
-      collectionId: collection._id,
-      isActive: true,
-    })
-      .populate("recordedBy", "name phone")
-      .lean();
+    const [payments, historyIndex] = await Promise.all([
+      CollectionPayment.find({
+        societyId,
+        collectionId: collection._id,
+        isActive: true,
+      })
+        .populate("recordedBy", "name phone")
+        .lean(),
+      buildUnitHistoryIndex(societyId, units.map((u) => u._id)),
+    ]);
 
     const collectorUserIds = [...new Set(payments.map((p) => p.recordedBy?._id || p.recordedBy).filter(Boolean))];
     let membershipMap = new Map();
@@ -251,8 +260,15 @@ class CollectionService {
 
     let result = units.map((unit) => {
       const payment = paymentByUnit.get(String(unit._id));
-      const displayName = unit.tenantId?.name || unit.ownerId?.name || null;
-      const displayPhone = unit.tenantId?.phone || unit.ownerId?.phone || null;
+      const refDate = payment?.paidOn || collection.dueDate || collection.createdAt;
+      const display = resolveRecordDisplayResident(
+        payment,
+        unit,
+        historyIndex.get(String(unit._id)),
+        refDate
+      );
+      const displayName = display.residentName;
+      const displayPhone = display.residentPhone || null;
       const status = this.statusFor(payment, collection);
       const isPaid = ["paid", "late_paid"].includes(status);
 
@@ -290,9 +306,10 @@ class CollectionService {
         label: unit.label,
         ownerName: displayName,
         ownerPhone: displayPhone,
-        ownerId: unit.ownerId ? String(unit.ownerId._id || unit.ownerId) : null,
-        tenantId: unit.tenantId ? String(unit.tenantId._id || unit.tenantId) : null,
-        isOccupied: Boolean(unit.ownerId || unit.tenantId),
+        ownerId: display.ownerId,
+        tenantId: display.tenantId,
+        isOccupied: display.isOccupied,
+        isRenterOccupied: display.isRenterOccupied,
         amount: collection.amount,
         status,
         paidOn: payment?.paidOn || null,
@@ -423,20 +440,24 @@ class CollectionService {
     const isAdmin = await hasCollectionPermission(societyId, membership.role);
     const myUnitIds = (membership.units || []).map((id) => String(id));
     const isMyUnit = myUnitIds.includes(String(unitId));
-    if (!isAdmin && !isMyUnit) throw new AppError("This house is not assigned to you", 403);
 
-    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true })
-      .populate("ownerId", "name phone")
-      .populate("tenantId", "name phone")
-      .lean();
+    const [unit, payment, historyIndex] = await Promise.all([
+      Unit.findOne({ _id: unitId, societyId })
+        .populate("ownerId", "name phone")
+        .populate("tenantId", "name phone")
+        .lean(),
+      CollectionPayment.findOne({
+        societyId,
+        collectionId: collection._id,
+        unitId,
+        isActive: true,
+      }).lean(),
+      buildUnitHistoryIndex(societyId, [unitId]),
+    ]);
     if (!unit) throw new AppError("House not found", 404);
-
-    const payment = await CollectionPayment.findOne({
-      societyId,
-      collectionId: collection._id,
-      unitId,
-      isActive: true,
-    }).lean();
+    if (!isAdmin && !isMyUnit && !(payment && canAccessUnitPayment(payment, unit, membership.userId, myUnitIds, false))) {
+      throw new AppError("This house is not assigned to you", 403);
+    }
 
     let reversedPayment = null;
     if (!payment) {
@@ -456,17 +477,25 @@ class CollectionService {
     const isOwnerFlag = ownerIdStr ? ownerIdStr === userIdStr : false;
     const isTenantFlag = tenantIdStr ? tenantIdStr === userIdStr : false;
 
+    const activePaymentOrReversed = payment || reversedPayment;
+    const display = resolveRecordDisplayResident(
+      activePaymentOrReversed,
+      unit,
+      historyIndex.get(String(unit._id)),
+      activePaymentOrReversed?.paidOn || collection.dueDate || collection.createdAt
+    );
+
     return {
       unitId: unit._id,
       label: unit.label,
       block: unit.block,
       floor: unit.floor,
       doorNo: unit.doorNo,
-      ownerName: unit.tenantId?.name || unit.ownerId?.name || null,
-      ownerPhone: unit.tenantId?.phone || unit.ownerId?.phone || null,
+      ownerName: display.residentName,
+      ownerPhone: display.residentPhone || null,
       isOwner: isOwnerFlag,
       isTenant: isTenantFlag,
-      isRenterOccupied: Boolean(unit.tenantId),
+      isRenterOccupied: display.isRenterOccupied,
       amount: collection.amount,
       dueAmount: collection.amount,
       status: this.statusFor(payment, collection),
@@ -499,12 +528,17 @@ class CollectionService {
   }
 
   async recordPayment(societyId, collection, unitId, userId, data) {
-    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true });
+    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true })
+      .populate("ownerId", "name phone")
+      .populate("tenantId", "name phone");
     if (!unit) throw new AppError("House not found", 404);
     const paidOn = data.paidOn ? new Date(data.paidOn) : new Date();
     const receiptNo = `CC-${String(collection._id).slice(-4).toUpperCase()}-${String(unitId).slice(-4).toUpperCase()}-${Date.now().toString().slice(-6)}`;
 
-    const collector = await resolveCollectorSnapshot(societyId, userId);
+    const [collector, residentSnap] = await Promise.all([
+      resolveCollectorSnapshot(societyId, userId),
+      resolveUnitResidentSnapshot(societyId, unit, null),
+    ]);
 
     const payment = await CollectionPayment.findOneAndUpdate(
       { societyId, collectionId: collection._id, unitId },
@@ -512,6 +546,7 @@ class CollectionService {
         societyId,
         collectionId: collection._id,
         unitId,
+        ...residentSnap,
         paidOn,
         method: data.method || "Cash",
         amount: collection.amount,
@@ -620,12 +655,14 @@ class CollectionService {
       paymentGateway = "razorpay";
     }
 
+    const residentSnap = await resolveUnitResidentSnapshot(societyId, unit, userId);
     await CollectionPayment.findOneAndUpdate(
       { societyId, collectionId: collection._id, unitId },
       {
         societyId,
         collectionId: collection._id,
         unitId,
+        ...residentSnap,
         paidOn: new Date(),
         method: paymentGateway === "cashfree" ? "Cashfree" : "Razorpay",
         paymentGateway,
@@ -682,7 +719,10 @@ class CollectionService {
 
     const receiptNo = `CC-${String(collection._id).slice(-4).toUpperCase()}-${String(unitId).slice(-4).toUpperCase()}-${Date.now().toString().slice(-6)}`;
 
-    const collector = await resolveCollectorSnapshot(societyId, userId);
+    const [collector, residentSnap] = await Promise.all([
+      resolveCollectorSnapshot(societyId, userId),
+      resolveUnitResidentSnapshot(societyId, unitId, userId),
+    ]);
 
     const updated = await CollectionPayment.findOneAndUpdate(
       { societyId, collectionId: collection._id, unitId },
@@ -690,6 +730,7 @@ class CollectionService {
         societyId,
         collectionId: collection._id,
         unitId,
+        ...residentSnap,
         paidOn: new Date(),
         method: isCashfree ? "Cashfree" : "Razorpay",
         paymentGateway: isCashfree ? "cashfree" : "razorpay",
@@ -759,23 +800,26 @@ class CollectionService {
   async getReceipt(societyId, collection, unitId, membership) {
     const isAdmin = await hasCollectionPermission(societyId, membership.role);
     const myUnitIds = (membership.units || []).map((id) => String(id));
-    if (!isAdmin && !myUnitIds.includes(String(unitId))) {
-      throw new AppError("This house is not assigned to you", 403);
-    }
 
-    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true })
-      .populate("ownerId", "name phone email")
-      .populate("tenantId", "name phone email")
-      .lean();
+    const [unit, payment, historyIndex] = await Promise.all([
+      Unit.findOne({ _id: unitId, societyId })
+        .populate("ownerId", "name phone email")
+        .populate("tenantId", "name phone email")
+        .lean(),
+      CollectionPayment.findOne({
+        societyId,
+        collectionId: collection._id,
+        unitId,
+        isActive: true,
+      }).lean(),
+      buildUnitHistoryIndex(societyId, [unitId]),
+    ]);
     if (!unit) throw new AppError("House not found", 404);
-
-    const payment = await CollectionPayment.findOne({
-      societyId,
-      collectionId: collection._id,
-      unitId,
-      isActive: true,
-    }).lean();
     if (!payment) throw new AppError("No payment found for this house", 404);
+
+    if (!canAccessUnitPayment(payment, unit, membership.userId, myUnitIds, isAdmin)) {
+      throw new AppError("You do not have access to this receipt", 403);
+    }
 
     const status = this.statusFor(payment, collection);
     if (!["paid", "late_paid"].includes(status)) {
@@ -831,6 +875,13 @@ class CollectionService {
       console.warn("Failed to generate collection verificationToken", e?.message);
     }
 
+    const display = resolveRecordDisplayResident(
+      payment,
+      unit,
+      historyIndex.get(String(unit._id)),
+      payment.paidOn || collection.dueDate || collection.createdAt
+    );
+
     return {
       receiptNo: payment.receiptNo,
       verificationToken,
@@ -849,13 +900,13 @@ class CollectionService {
         block: unit.block,
         floor: unit.floor,
         doorNo: unit.doorNo,
-        ownerName: unit.ownerId?.name || "Owner",
-        ownerPhone: unit.ownerId?.phone || "",
-        renterName: unit.tenantId?.name || null,
-        renterPhone: unit.tenantId?.phone || "",
-        tenantName: unit.tenantId?.name || null,
-        tenantPhone: unit.tenantId?.phone || "",
-        isRented: Boolean(unit.tenantId?.name),
+        ownerName: display.ownerName || display.residentName || "Owner",
+        ownerPhone: display.ownerPhone || display.residentPhone || "",
+        renterName: display.tenantName || (display.isRenterOccupied ? display.residentName : null),
+        renterPhone: display.tenantPhone || (display.isRenterOccupied ? display.residentPhone : ""),
+        tenantName: display.tenantName || (display.isRenterOccupied ? display.residentName : null),
+        tenantPhone: display.tenantPhone || (display.isRenterOccupied ? display.residentPhone : ""),
+        isRented: Boolean(display.isRenterOccupied || display.tenantName),
       },
       collection: this.mapCollection(collection),
       payment: {
@@ -1040,7 +1091,7 @@ class CollectionService {
     };
 
     exportUnits.forEach((unit, idx) => {
-      const residentType = unit.tenantId ? "Renter" : unit.ownerId ? "Owner" : "Vacant";
+      const residentType = unit.isRenterOccupied || unit.tenantId ? "Renter" : (unit.ownerId || unit.ownerName) ? "Owner" : "Vacant";
       const name = unit.ownerName || "-";
       const paidDate = unit.paidOn ? new Date(unit.paidOn).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-";
       const receiptNo = unit.receiptNo || "-";

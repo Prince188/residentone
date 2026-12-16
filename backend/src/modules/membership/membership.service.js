@@ -97,10 +97,16 @@ class MembershipService {
           .lean();
 
         const rentedUnitMap = new Map(); // unitId -> tenantUserId
+        const unitResidentSetMap = new Map(); // unitId -> Set<userId>
         for (const u of unitsInSociety) {
+          const uid = String(u._id);
+          const rSet = new Set();
+          if (u.ownerId) rSet.add(String(u.ownerId));
           if (u.tenantId) {
-            rentedUnitMap.set(String(u._id), String(u.tenantId));
+            rSet.add(String(u.tenantId));
+            rentedUnitMap.set(uid, String(u.tenantId));
           }
+          unitResidentSetMap.set(uid, rSet);
         }
 
         const queryOr = [];
@@ -130,6 +136,18 @@ class MembershipService {
         for (const fm of familyMembers) {
           const fmUnitIdStr = fm.unitId ? String(fm.unitId._id || fm.unitId) : null;
           const fmAddedByStr = String(fm.addedBy?._id || fm.addedBy || "");
+
+          if (!fmAddedByStr || !seenUsers.has(fmAddedByStr)) {
+            continue;
+          }
+
+          // Skip stale family members whose primary resident no longer resides in that unit
+          if (fmUnitIdStr && unitResidentSetMap.has(fmUnitIdStr)) {
+            const currentResidents = unitResidentSetMap.get(fmUnitIdStr);
+            if (!currentResidents || !currentResidents.has(fmAddedByStr)) {
+              continue;
+            }
+          }
 
           // If a unit is rented, only show the renter's family members for that unit
           if (fmUnitIdStr && rentedUnitMap.has(fmUnitIdStr)) {

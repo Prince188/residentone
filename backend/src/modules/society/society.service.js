@@ -2316,7 +2316,14 @@ class SocietyService {
 
     let txQuery = MaintenancePayment.find(match)
       .populate("societyId", "name city state")
-      .populate("unitId", "label block ownerName ownerPhone")
+      .populate({
+        path: "unitId",
+        select: "label block ownerId tenantId",
+        populate: [
+          { path: "ownerId", select: "name phone" },
+          { path: "tenantId", select: "name phone" },
+        ],
+      })
       .populate("recordedBy", "name phone")
       .sort({ paidOn: -1, createdAt: -1 })
       .skip(skip)
@@ -2341,8 +2348,8 @@ class SocietyService {
         unitId: tx.unitId?._id,
         unitLabel: tx.unitId?.label || "Unit",
         unitBlock: tx.unitId?.block || "",
-        residentName: tx.unitId?.ownerName || "Resident",
-        residentPhone: tx.unitId?.ownerPhone || "",
+        residentName: tx.residentName || tx.tenantName || tx.ownerName || tx.unitId?.tenantId?.name || tx.unitId?.ownerId?.name || "Resident",
+        residentPhone: tx.residentPhone || tx.tenantPhone || tx.ownerPhone || tx.unitId?.tenantId?.phone || tx.unitId?.ownerId?.phone || "",
         amount: tx.amount,
         fee: tx.fee || 0,
         totalAmount: tx.totalAmount || tx.amount,
@@ -2715,7 +2722,14 @@ class SocietyService {
     let txQuery = CollectionPayment.find(match)
       .populate("societyId", "name city state")
       .populate("collectionId", "title category targetAmount status")
-      .populate("unitId", "label block ownerName ownerPhone")
+      .populate({
+        path: "unitId",
+        select: "label block ownerId tenantId",
+        populate: [
+          { path: "ownerId", select: "name phone" },
+          { path: "tenantId", select: "name phone" },
+        ],
+      })
       .populate("recordedBy", "name phone")
       .sort({ paidOn: -1, createdAt: -1 })
       .skip(skip)
@@ -2744,8 +2758,8 @@ class SocietyService {
         unitId: tx.unitId?._id,
         unitLabel: tx.unitId?.label || "Unit",
         unitBlock: tx.unitId?.block || "",
-        residentName: tx.unitId?.ownerName || "Resident",
-        residentPhone: tx.unitId?.ownerPhone || "",
+        residentName: tx.residentName || tx.tenantName || tx.ownerName || tx.unitId?.tenantId?.name || tx.unitId?.ownerId?.name || "Resident",
+        residentPhone: tx.residentPhone || tx.tenantPhone || tx.ownerPhone || tx.unitId?.tenantId?.phone || tx.unitId?.ownerId?.phone || "",
         amount: tx.amount,
         fee: tx.fee || 0,
         totalAmount: tx.totalAmount || tx.amount,

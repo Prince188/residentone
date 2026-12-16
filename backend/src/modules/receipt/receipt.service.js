@@ -7,6 +7,7 @@ const { Donation } = require("../donations/donation.model");
 const { Unit } = require("../unit/unit.model");
 const { Society } = require("../society/society.model");
 const { AppError } = require("../../shared/utils/errors");
+const { buildUnitHistoryIndex, resolveRecordDisplayResident } = require("../../shared/utils/resident-snapshot");
 
 const FEE_TYPE_LABELS = {
   ownership_transfer: "Ownership Transfer Fee",
@@ -99,11 +100,16 @@ async function verifyReceipt(token, requester) {
   }
 
   // Fetch related data for valid response
-  const society = await Society.findById(payment.societyId).lean();
-  const unit = await Unit.findById(payment.unitId)
-    .populate("ownerId", "name phone")
-    .populate("tenantId", "name phone")
-    .lean();
+  const [society, unit, historyIndex] = await Promise.all([
+    Society.findById(payment.societyId).lean(),
+    payment.unitId
+      ? Unit.findById(payment.unitId)
+          .populate("ownerId", "name phone")
+          .populate("tenantId", "name phone")
+          .lean()
+      : null,
+    payment.unitId ? buildUnitHistoryIndex(payment.societyId, [payment.unitId]) : new Map(),
+  ]);
 
   let cycle = null;
   let collection = null;
@@ -119,25 +125,32 @@ async function verifyReceipt(token, requester) {
     ? { label: unit.label, block: unit.block, floor: unit.floor, doorNo: unit.doorNo, id: unit._id }
     : null;
 
+  const display = resolveRecordDisplayResident(
+    payment,
+    unit,
+    payment.unitId ? historyIndex.get(String(payment.unitId)) : [],
+    paidOn || payment.createdAt
+  );
+
   let resident = null;
   if (paymentType === "transfer_fee") {
     resident = {
-      name: payment.payerName || unit?.tenantId?.name || unit?.ownerId?.name || null,
-      phone: payment.payerPhone || unit?.tenantId?.phone || unit?.ownerId?.phone || null,
+      name: payment.payerName || display.residentName || null,
+      phone: payment.payerPhone || display.residentPhone || null,
     };
     period = FEE_TYPE_LABELS[payment.feeType] || "Transfer Fee";
     dueDate = payment.collectedAt;
     status = "paid";
   } else if (paymentType === "donation") {
-    resident = unit
-      ? { name: unit.tenantId?.name || unit.ownerId?.name || null, phone: unit.tenantId?.phone || unit.ownerId?.phone || null }
+    resident = (display.residentName || unit)
+      ? { name: display.residentName || null, phone: display.residentPhone || null }
       : null;
     period = payment.purpose + (payment.event ? ` (${payment.event})` : "");
     dueDate = payment.collectedAt;
     status = "paid";
   } else if (paymentType === "maintenance") {
-    resident = unit
-      ? { name: unit.tenantId?.name || unit.ownerId?.name || null, phone: unit.tenantId?.phone || unit.ownerId?.phone || null }
+    resident = (display.residentName || unit)
+      ? { name: display.residentName || null, phone: display.residentPhone || null }
       : null;
     cycle = await MaintenanceCycle.findById(payment.cycleId).lean();
     dueDate = cycle?.dueDate || null;
@@ -147,8 +160,8 @@ async function verifyReceipt(token, requester) {
       status = isAfterDue ? "late_paid" : "paid";
     }
   } else if (paymentType === "collection") {
-    resident = unit
-      ? { name: unit.tenantId?.name || unit.ownerId?.name || null, phone: unit.tenantId?.phone || unit.ownerId?.phone || null }
+    resident = (display.residentName || unit)
+      ? { name: display.residentName || null, phone: display.residentPhone || null }
       : null;
     collection = await Collection.findById(payment.collectionId).lean();
     dueDate = collection?.dueDate || null;

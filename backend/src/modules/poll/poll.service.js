@@ -126,10 +126,16 @@ class PollService {
     if (userId) primaryUnit = await this.getPrimaryUnit(societyId, userId);
 
     // Fetch current user vote mapping - check by unitId if exists else userId
+    // Ignore historical votes on closed polls cast by a previous resident who no longer lives in this unit.
     let votes = [];
     if (userId) {
       if (primaryUnit?.unitId) {
-        votes = await PollVote.find({ societyId, pollId: { $in: pollIds }, unitId: primaryUnit.unitId, isActive: true }).lean();
+        const [unitVotes, unitMembers] = await Promise.all([
+          PollVote.find({ societyId, pollId: { $in: pollIds }, unitId: primaryUnit.unitId, isActive: true }).lean(),
+          Membership.find({ societyId, units: primaryUnit.unitId, isActive: true }).select("userId").lean(),
+        ]);
+        const activeUnitUserIds = new Set([String(userId), ...unitMembers.map((m) => String(m.userId))]);
+        votes = unitVotes.filter((v) => activeUnitUserIds.has(String(v.userId)));
       } else {
         votes = await PollVote.find({ societyId, pollId: { $in: pollIds }, userId, isActive: true }).lean();
       }
@@ -179,7 +185,14 @@ class PollService {
     if (userId) {
       let vote = null;
       if (primaryUnit?.unitId) {
-        vote = await PollVote.findOne({ societyId, pollId, unitId: primaryUnit.unitId, isActive: true }).lean();
+        const [unitVote, unitMembers] = await Promise.all([
+          PollVote.findOne({ societyId, pollId, unitId: primaryUnit.unitId, isActive: true }).lean(),
+          Membership.find({ societyId, units: primaryUnit.unitId, isActive: true }).select("userId").lean(),
+        ]);
+        const activeUnitUserIds = new Set([String(userId), ...unitMembers.map((m) => String(m.userId))]);
+        if (unitVote && activeUnitUserIds.has(String(unitVote.userId))) {
+          vote = unitVote;
+        }
       } else {
         vote = await PollVote.findOne({ societyId, pollId, userId, isActive: true }).lean();
       }
@@ -226,8 +239,20 @@ class PollService {
     const primaryUnit = await this.getPrimaryUnit(societyId, userId);
     let existing = null;
     if (primaryUnit?.unitId) {
-      existing = await PollVote.findOne({ societyId, pollId, unitId: primaryUnit.unitId, isActive: true });
-      if (existing) throw new AppError("Your flat has already voted (one vote per flat)", 409);
+      const [unitVote, unitMembers] = await Promise.all([
+        PollVote.findOne({ societyId, pollId, unitId: primaryUnit.unitId, isActive: true }),
+        Membership.find({ societyId, units: primaryUnit.unitId, isActive: true }).select("userId").lean(),
+      ]);
+      const activeUnitUserIds = new Set([String(userId), ...unitMembers.map((m) => String(m.userId))]);
+      if (unitVote) {
+        if (activeUnitUserIds.has(String(unitVote.userId))) {
+          throw new AppError("Your flat has already voted (one vote per flat)", 409);
+        }
+        // Stale vote from a previous resident who already left this flat
+        const stalePath = `options.${unitVote.selectedOptionIndex}.votes`;
+        await Poll.updateOne({ _id: pollId, [stalePath]: { $gt: 0 } }, { $inc: { [stalePath]: -1 } });
+        await PollVote.deleteOne({ _id: unitVote._id });
+      }
     } else {
       existing = await PollVote.findOne({ societyId, pollId, userId, isActive: true });
       if (existing) throw new AppError("You have already voted", 409);

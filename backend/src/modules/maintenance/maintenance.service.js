@@ -4,6 +4,12 @@ const { AppError } = require("../../shared/utils/errors");
 const { Society } = require("../society/society.model");
 const { Membership } = require("../membership/membership.model");
 const { resolveCollectorSnapshot } = require("../../shared/utils/collector-snapshot");
+const {
+  resolveUnitResidentSnapshot,
+  buildUnitHistoryIndex,
+  resolveRecordDisplayResident,
+  canAccessUnitPayment,
+} = require("../../shared/utils/resident-snapshot");
 const { hasPermission, hasPermissionForMembership, getMembershipRoles } = require("../../shared/permissions");
 const { parsePagination, buildPaginationMeta } = require("../../shared/utils/pagination");
 const ExcelJS = require("exceljs");
@@ -202,12 +208,30 @@ class MaintenanceService {
             isActive: true,
           }).lean();
           if (exists) continue;
-          const unit = await Unit.findById(adv.unitId).lean();
+          const unit = await Unit.findById(adv.unitId)
+            .populate("ownerId", "name phone")
+            .populate("tenantId", "name phone")
+            .lean();
           const amt = unit ? this.getAmountForUnit(created, unit) : created.amount;
+          const advResidentSnap = adv.residentName
+            ? {
+                residentId: adv.residentId || null,
+                residentName: adv.residentName || null,
+                residentPhone: adv.residentPhone || "",
+                residentRole: adv.residentRole || null,
+                ownerId: adv.ownerId || null,
+                ownerName: adv.ownerName || null,
+                ownerPhone: adv.ownerPhone || "",
+                tenantId: adv.tenantId || null,
+                tenantName: adv.tenantName || null,
+                tenantPhone: adv.tenantPhone || "",
+              }
+            : await resolveUnitResidentSnapshot(societyId, unit, adv.recordedBy);
           await MaintenancePayment.create({
             societyId,
             cycleId: created._id,
             unitId: adv.unitId,
+            ...advResidentSnap,
             paidOn: new Date(),
             method: adv.method || "Razorpay",
             amount: amt,
@@ -218,6 +242,10 @@ class MaintenanceService {
             gatewayStatus: "paid",
             receiptNo: `RCPT-${created.year}${String(created.month).padStart(2, "0")}-${String(adv.unitId).slice(-4).toUpperCase()}-ADV`,
             recordedBy: adv.recordedBy,
+            recordedByName: adv.recordedByName || null,
+            recordedByPhone: adv.recordedByPhone || null,
+            recordedByRole: adv.recordedByRole || null,
+            recordedByHouse: adv.recordedByHouse || null,
             isActive: true,
             advanceMonths: 1,
             isAdvance: true,
@@ -280,13 +308,16 @@ class MaintenanceService {
     if (!units.length) return new Map();
 
     const cycleIds = cycles.map((c) => c._id);
-    const payments = await MaintenancePayment.find({
-      societyId,
-      cycleId: { $in: cycleIds },
-      unitId: { $in: myUnitIds },
-      isActive: true,
-      gatewayStatus: { $in: ["paid", "cash"] },
-    }).lean();
+    const [payments, historyIndex] = await Promise.all([
+      MaintenancePayment.find({
+        societyId,
+        cycleId: { $in: cycleIds },
+        unitId: { $in: myUnitIds },
+        isActive: true,
+        gatewayStatus: { $in: ["paid", "cash"] },
+      }).lean(),
+      buildUnitHistoryIndex(societyId, myUnitIds),
+    ]);
 
     const paymentMap = new Map();
     payments.forEach((p) => {
@@ -310,7 +341,7 @@ class MaintenanceService {
         const isLate = ["overdue", "late_paid"].includes(status);
         const appliedLateCharge = isLate ? (cycle.lateCharge || 0) : 0;
 
-        const baseMaintAmount = Number(unitAmount || 0);
+        const baseMaintAmount = payment && payment.amount != null ? Number(payment.amount) : Number(unitAmount || 0);
         let penaltyAmount = 0;
         let totalAmt = baseMaintAmount;
 
@@ -328,8 +359,13 @@ class MaintenanceService {
           totalAmt = baseMaintAmount + penaltyAmount;
         }
 
-        const displayName = unit.tenantId?.name || unit.ownerId?.name || null;
-        const displayPhone = unit.tenantId?.phone || unit.ownerId?.phone || null;
+        const refDate = payment?.paidOn || cycle.dueDate || cycle.createdAt;
+        const display = resolveRecordDisplayResident(
+          payment,
+          unit,
+          historyIndex.get(String(unit._id)),
+          refDate
+        );
 
         return {
           unitId: unit._id,
@@ -337,15 +373,15 @@ class MaintenanceService {
           block: unit.block || null,
           floor: unit.floor || null,
           unitNumber: unit.unitNumber || null,
-          ownerName: displayName,
-          ownerPhone: displayPhone,
-          ownerId: ownerIdStr,
-          tenantId: tenantIdStr,
+          ownerName: display.residentName,
+          ownerPhone: display.residentPhone || null,
+          ownerId: display.ownerId,
+          tenantId: display.tenantId,
           isOwner,
           isTenant,
           houseRole: isOwner ? "owner" : isTenant ? "tenant" : membership.role,
-          isOccupied: Boolean(unit.ownerId || unit.tenantId),
-          isRenterOccupied: Boolean(unit.tenantId),
+          isOccupied: display.isOccupied,
+          isRenterOccupied: display.isRenterOccupied,
           amount: baseMaintAmount,
           baseAmount: baseMaintAmount,
           penaltyAmount,
@@ -426,14 +462,18 @@ class MaintenanceService {
       .lean();
 
     const cycleIds = periodCycles.map((c) => c._id);
-    const payments = await MaintenancePayment.find({
-      societyId,
-      cycleId: { $in: cycleIds },
-      isActive: true,
-      gatewayStatus: { $in: ["paid", "cash"] },
-    })
-      .populate("recordedBy", "name phone")
-      .lean();
+    const unitIds = units.map((u) => u._id);
+    const [payments, historyIndex] = await Promise.all([
+      MaintenancePayment.find({
+        societyId,
+        cycleId: { $in: cycleIds },
+        isActive: true,
+        gatewayStatus: { $in: ["paid", "cash"] },
+      })
+        .populate("recordedBy", "name phone")
+        .lean(),
+      buildUnitHistoryIndex(societyId, unitIds),
+    ]);
 
     // Look up society memberships and owned/rented units of users who recorded payments
     const collectorIds = [...new Set(payments.map((p) => p.recordedBy?._id || p.recordedBy).filter(Boolean))];
@@ -483,15 +523,15 @@ class MaintenanceService {
       const paymentKey = `${String(effectiveCycle._id)}_${String(unit._id)}`;
       const payment = paymentMap.get(paymentKey) || paymentMap.get(String(unit._id));
 
-      const ownerIdStr = unit.ownerId ? String(unit.ownerId._id || unit.ownerId) : null;
-      const tenantIdStr = unit.tenantId ? String(unit.tenantId._id || unit.tenantId) : null;
       const unitAmount = this.getAmountForUnit(effectiveCycle, unit);
       const status = this.statusFor(payment, effectiveCycle);
       const isPaid = ["paid", "late_paid"].includes(status);
       const isLate = ["overdue", "late_paid"].includes(status);
       const appliedLateCharge = isLate ? (effectiveCycle.lateCharge || 0) : 0;
 
-      const baseMaintAmount = Number(unitAmount || 0);
+      const baseMaintAmount = payment && payment.amount != null
+        ? Number(payment.amount)
+        : Number(unitAmount || 0);
       let penaltyAmount = 0;
       let totalAmt = baseMaintAmount;
 
@@ -503,15 +543,23 @@ class MaintenanceService {
         } else {
           penaltyAmount = 0;
         }
-        totalAmt = baseMaintAmount + penaltyAmount;
+        totalAmt = payment.totalAmount != null
+          ? Number(payment.totalAmount)
+          : baseMaintAmount + penaltyAmount;
       } else {
         penaltyAmount = isLate ? appliedLateCharge : 0;
         totalAmt = baseMaintAmount + penaltyAmount;
       }
 
-      // Renter priority for display
-      const displayName = unit.tenantId?.name || unit.ownerId?.name || null;
-      const displayPhone = unit.tenantId?.phone || unit.ownerId?.phone || null;
+      const refDate = payment?.paidOn || effectiveCycle.dueDate || effectiveCycle.createdAt;
+      const display = resolveRecordDisplayResident(
+        payment,
+        unit,
+        historyIndex.get(String(unit._id)),
+        refDate
+      );
+      const displayName = display.residentName;
+      const displayPhone = display.residentPhone || null;
 
       let receivedBy = "—";
       let recordedByHouse = null;
@@ -545,10 +593,10 @@ class MaintenanceService {
         unitNumber: unit.unitNumber || null,
         ownerName: displayName,
         ownerPhone: displayPhone,
-        ownerId: ownerIdStr,
-        tenantId: tenantIdStr,
-        isOccupied: Boolean(unit.ownerId || unit.tenantId),
-        isRenterOccupied: Boolean(unit.tenantId),
+        ownerId: display.ownerId,
+        tenantId: display.tenantId,
+        isOccupied: display.isOccupied,
+        isRenterOccupied: display.isRenterOccupied,
         amount: baseMaintAmount,
         baseAmount: baseMaintAmount,
         penaltyAmount,
@@ -702,16 +750,33 @@ class MaintenanceService {
     const isAssignedWing = isWingAdmin && unit.block && assignedWings.includes(String(unit.block).toUpperCase().trim());
 
     if (!isAdmin && !isMyUnit && !isAssignedWing) {
-      throw new AppError("This house is not assigned to you", 403);
+      const hasPaidUnit = await MaintenancePayment.exists({
+        societyId,
+        cycleId: cycle._id,
+        unitId,
+        isActive: true,
+        $or: [
+          { residentId: membership.userId },
+          { ownerId: membership.userId },
+          { tenantId: membership.userId },
+          { recordedBy: membership.userId },
+        ],
+      });
+      if (!hasPaidUnit) {
+        throw new AppError("This house is not assigned to you", 403);
+      }
     }
 
-    const payment = await MaintenancePayment.findOne({
-      societyId,
-      cycleId: cycle._id,
-      unitId,
-      isActive: true,
-      gatewayStatus: { $in: ["paid", "cash"] },
-    }).lean();
+    const [payment, historyIndex] = await Promise.all([
+      MaintenancePayment.findOne({
+        societyId,
+        cycleId: cycle._id,
+        unitId,
+        isActive: true,
+        gatewayStatus: { $in: ["paid", "cash"] },
+      }).lean(),
+      buildUnitHistoryIndex(societyId, [unit._id]),
+    ]);
 
     let reversedPayment = null;
     if (!payment) {
@@ -750,8 +815,17 @@ class MaintenanceService {
       penaltyVal = isLate ? appliedLateCharge : 0;
     }
 
-    const baseMaintAmount = payment?.amount || unitAmount;
-    const calcTotalAmount = payment?.totalAmount || (baseMaintAmount + penaltyVal);
+    const baseMaintAmount = payment?.amount != null ? Number(payment.amount) : unitAmount;
+    const calcTotalAmount = payment?.totalAmount != null ? Number(payment.totalAmount) : (baseMaintAmount + penaltyVal);
+
+    const activePaymentOrReversed = payment || reversedPayment;
+    const refDate = activePaymentOrReversed?.paidOn || cycle.dueDate || cycle.createdAt;
+    const display = resolveRecordDisplayResident(
+      activePaymentOrReversed,
+      unit,
+      historyIndex.get(String(unit._id)),
+      refDate
+    );
 
     const record = {
       unitId: unit._id,
@@ -759,13 +833,12 @@ class MaintenanceService {
       block: unit.block,
       floor: unit.floor,
       doorNo: unit.doorNo,
-      // Renter priority for display
-      ownerName: unit.tenantId?.name || unit.ownerId?.name || null,
-      ownerPhone: unit.tenantId?.phone || unit.ownerId?.phone || null,
+      ownerName: display.residentName,
+      ownerPhone: display.residentPhone || null,
       isOwner: isOwnerFlag,
       isTenant: isTenantFlag,
       houseRole: isTenantFlag ? "tenant" : isOwnerFlag ? "owner" : membership.role,
-      isRenterOccupied: Boolean(unit.tenantId),
+      isRenterOccupied: display.isRenterOccupied,
       amount: baseMaintAmount,
       baseAmount: baseMaintAmount,
       penaltyAmount: penaltyVal,
@@ -804,11 +877,28 @@ class MaintenanceService {
   async getUnitHistory(societyId, unitId, membership) {
     const isAdmin = await hasMaintenancePermission(societyId, membership);
     const myUnitIds = (membership.units || []).map((id) => String(id));
-    if (!isAdmin && !myUnitIds.includes(String(unitId))) {
-      throw new AppError("This house is not assigned to you", 403);
+    const isCurrentUnitMember = myUnitIds.includes(String(unitId));
+    if (!isAdmin && !isCurrentUnitMember) {
+      const hasAnyPaid = await MaintenancePayment.exists({
+        societyId,
+        unitId,
+        isActive: true,
+        $or: [
+          { residentId: membership.userId },
+          { ownerId: membership.userId },
+          { tenantId: membership.userId },
+          { recordedBy: membership.userId },
+        ],
+      });
+      if (!hasAnyPaid) {
+        throw new AppError("This house is not assigned to you", 403);
+      }
     }
 
-    const unit = await Unit.findById(unitId).lean();
+    const unit = await Unit.findById(unitId)
+      .populate("ownerId", "name phone")
+      .populate("tenantId", "name phone")
+      .lean();
     const cycleQuery = {
       societyId,
       isActive: true,
@@ -819,23 +909,33 @@ class MaintenanceService {
       cycleQuery.wing = null;
     }
 
-    const cycles = await MaintenanceCycle.find(cycleQuery)
-      .sort({ year: -1, month: -1 })
-      .lean();
-
-    const payments = await MaintenancePayment.find({
-      societyId,
-      unitId,
-      isActive: true,
-    }).lean();
+    const [cycles, payments] = await Promise.all([
+      MaintenanceCycle.find(cycleQuery)
+        .sort({ year: -1, month: -1 })
+        .lean(),
+      MaintenancePayment.find({
+        societyId,
+        unitId,
+        isActive: true,
+      }).lean(),
+    ]);
 
     const paymentByCycle = new Map(
       payments.map((p) => [String(p.cycleId), p])
     );
 
-    return cycles.map((cycle) => {
+    const visibleCycles = (!isAdmin && !isCurrentUnitMember)
+      ? cycles.filter((c) => {
+          const p = paymentByCycle.get(String(c._id));
+          return p && canAccessUnitPayment(p, unit, membership.userId, myUnitIds, false);
+        })
+      : cycles;
+
+    return visibleCycles.map((cycle) => {
       const payment = paymentByCycle.get(String(cycle._id));
-      const unitAmount = unit ? this.getAmountForUnit(cycle, unit) : cycle.amount;
+      const unitAmount = payment?.amount != null
+        ? Number(payment.amount)
+        : (unit ? this.getAmountForUnit(cycle, unit) : cycle.amount);
       return {
         cycleId: cycle._id,
         month: cycle.month,
@@ -851,13 +951,16 @@ class MaintenanceService {
         receiptNo: payment?.receiptNo || null,
         fee: payment?.fee || 0,
         totalAmount: payment?.totalAmount || payment?.amount || unitAmount,
+        residentName: payment?.residentName || payment?.tenantName || payment?.ownerName || null,
       };
     });
   }
 
   // Admin records/updates a payment for a unit in a cycle (cash/manual)
   async recordPayment(societyId, cycle, unitId, userId, data = {}) {
-    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true });
+    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true })
+      .populate("ownerId", "name phone")
+      .populate("tenantId", "name phone");
     if (!unit) throw new AppError("House not found", 404);
 
     const paidOn = data.paidOn || new Date();
@@ -867,7 +970,10 @@ class MaintenanceService {
     const waivePenalty = data.waivePenalty === true || data.includePenalty === false;
     const appliedLateCharge = (isLate && !waivePenalty) ? (cycle.lateCharge || 0) : 0;
     const finalAmount = baseAmount + appliedLateCharge;
-    const collector = await resolveCollectorSnapshot(societyId, userId);
+    const [collector, residentSnap] = await Promise.all([
+      resolveCollectorSnapshot(societyId, userId),
+      resolveUnitResidentSnapshot(societyId, unit, null),
+    ]);
     const recordedByHouse = data.recordedByHouse || collector.house;
     const recordedByName = collector.name;
     const recordedByPhone = collector.phone;
@@ -879,6 +985,7 @@ class MaintenanceService {
         societyId,
         cycleId: cycle._id,
         unitId,
+        ...residentSnap,
         paidOn,
         method: data.method || "Cash",
         amount: baseAmount,
@@ -1007,12 +1114,14 @@ class MaintenanceService {
     }
 
     // Create pending payment record with order id (for current cycle)
+    const residentSnap = await resolveUnitResidentSnapshot(societyId, unit, userId);
     await MaintenancePayment.findOneAndUpdate(
       { societyId, cycleId: cycle._id, unitId },
       {
         societyId,
         cycleId: cycle._id,
         unitId,
+        ...residentSnap,
         paidOn: new Date(),
         method: paymentGateway === "cashfree" ? "Cashfree" : "Razorpay",
         paymentGateway,
@@ -1082,8 +1191,14 @@ class MaintenanceService {
     const advanceMonths = Math.max(1, Math.min(12, Number(months) || Number(pending.advanceMonths) || 1));
     const receiptNo = `RCPT-${cycle.year}${String(cycle.month).padStart(2, "0")}-${String(unitId).slice(-4).toUpperCase()}`;
 
-    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true }).lean();
-    const collector = await resolveCollectorSnapshot(societyId, userId);
+    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true })
+      .populate("ownerId", "name phone")
+      .populate("tenantId", "name phone")
+      .lean();
+    const [collector, residentSnap] = await Promise.all([
+      resolveCollectorSnapshot(societyId, userId),
+      resolveUnitResidentSnapshot(societyId, unit, userId),
+    ]);
 
     const updated = await MaintenancePayment.findOneAndUpdate(
       { societyId, cycleId: cycle._id, unitId },
@@ -1091,6 +1206,7 @@ class MaintenanceService {
         societyId,
         cycleId: cycle._id,
         unitId,
+        ...residentSnap,
         paidOn: new Date(),
         method: isCashfree ? "Cashfree" : "Razorpay",
         paymentGateway: isCashfree ? "cashfree" : "razorpay",
@@ -1141,6 +1257,7 @@ class MaintenanceService {
               societyId,
               cycleId: nextCycle._id,
               unitId,
+              ...residentSnap,
               paidOn: new Date(),
               method: isCashfree ? "Cashfree" : "Razorpay",
               paymentGateway: isCashfree ? "cashfree" : "razorpay",
@@ -1212,24 +1329,27 @@ class MaintenanceService {
   async getReceipt(societyId, cycle, unitId, membership) {
     const isAdmin = await hasMaintenancePermission(societyId, membership);
     const myUnitIds = (membership.units || []).map((id) => String(id));
-    if (!isAdmin && !myUnitIds.includes(String(unitId))) {
-      throw new AppError("This house is not assigned to you", 403);
-    }
 
-    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true })
-      .populate("ownerId", "name phone email")
-      .populate("tenantId", "name phone email")
-      .lean();
+    const [unit, payment, historyIndex] = await Promise.all([
+      Unit.findOne({ _id: unitId, societyId })
+        .populate("ownerId", "name phone email")
+        .populate("tenantId", "name phone email")
+        .lean(),
+      MaintenancePayment.findOne({
+        societyId,
+        cycleId: cycle._id,
+        unitId,
+        isActive: true,
+        gatewayStatus: { $in: ["paid", "cash"] },
+      }).lean(),
+      buildUnitHistoryIndex(societyId, [unitId]),
+    ]);
     if (!unit) throw new AppError("House not found", 404);
-
-    const payment = await MaintenancePayment.findOne({
-      societyId,
-      cycleId: cycle._id,
-      unitId,
-      isActive: true,
-      gatewayStatus: { $in: ["paid", "cash"] },
-    }).lean();
     if (!payment) throw new AppError("No payment found for this house", 404);
+
+    if (!canAccessUnitPayment(payment, unit, membership.userId, myUnitIds, isAdmin)) {
+      throw new AppError("You do not have access to this receipt", 403);
+    }
 
     // Only allow receipt if paid
     const status = this.statusFor(payment, cycle);
@@ -1301,6 +1421,13 @@ class MaintenanceService {
       ? payment.penalty
       : (payment.totalAmount && payment.amount ? Math.max(0, payment.totalAmount - payment.amount) : 0);
 
+    const display = resolveRecordDisplayResident(
+      payment,
+      unit,
+      historyIndex.get(String(unit._id)),
+      payment.paidOn || cycle.dueDate || cycle.createdAt
+    );
+
     return {
       receiptNo: payment.receiptNo,
       verificationToken,
@@ -1319,13 +1446,13 @@ class MaintenanceService {
         block: unit.block,
         floor: unit.floor,
         doorNo: unit.doorNo,
-        ownerName: unit.ownerId?.name || "Owner",
-        ownerPhone: unit.ownerId?.phone || "",
-        renterName: unit.tenantId?.name || null,
-        renterPhone: unit.tenantId?.phone || "",
-        tenantName: unit.tenantId?.name || null,
-        tenantPhone: unit.tenantId?.phone || "",
-        isRented: Boolean(unit.tenantId?.name),
+        ownerName: display.ownerName || display.residentName || "Owner",
+        ownerPhone: display.ownerPhone || display.residentPhone || "",
+        renterName: display.tenantName || (display.isRenterOccupied ? display.residentName : null),
+        renterPhone: display.tenantPhone || (display.isRenterOccupied ? display.residentPhone : ""),
+        tenantName: display.tenantName || (display.isRenterOccupied ? display.residentName : null),
+        tenantPhone: display.tenantPhone || (display.isRenterOccupied ? display.residentPhone : ""),
+        isRented: Boolean(display.isRenterOccupied || display.tenantName),
       },
       cycle: this.mapCycle(cycle),
       payment: {
@@ -1442,7 +1569,7 @@ class MaintenanceService {
     };
 
     units.forEach((unit, idx) => {
-      const residentType = unit.tenantId ? "Renter" : unit.ownerId ? "Owner" : "Vacant";
+      const residentType = unit.isRenterOccupied || unit.tenantId ? "Renter" : (unit.ownerId || unit.ownerName) ? "Owner" : "Vacant";
       const name = unit.ownerName || "-";
       const paidDate = unit.paidOn ? new Date(unit.paidOn).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-";
       const receiptNo = unit.receiptNo || "-";

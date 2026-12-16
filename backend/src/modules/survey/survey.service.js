@@ -107,10 +107,20 @@ class SurveyService {
     const surveyIds = surveys.map((s) => s._id);
     let responses = [];
     if (userId && surveyIds.length) {
-      const q = { societyId, surveyId: { $in: surveyIds }, isActive: true };
-      if (primaryUnit?.unitId) q.unitId = primaryUnit.unitId;
-      else q.userId = userId;
-      responses = await SurveyResponse.find(q).select("surveyId").lean();
+      if (primaryUnit?.unitId) {
+        const [unitResps, unitMembers] = await Promise.all([
+          SurveyResponse.find({ societyId, surveyId: { $in: surveyIds }, unitId: primaryUnit.unitId, isActive: true })
+            .select("surveyId userId")
+            .lean(),
+          Membership.find({ societyId, units: primaryUnit.unitId, isActive: true }).select("userId").lean(),
+        ]);
+        const activeUnitUserIds = new Set([String(userId), ...unitMembers.map((m) => String(m.userId))]);
+        responses = unitResps.filter((r) => activeUnitUserIds.has(String(r.userId)));
+      } else {
+        responses = await SurveyResponse.find({ societyId, surveyId: { $in: surveyIds }, userId, isActive: true })
+          .select("surveyId userId")
+          .lean();
+      }
     }
     const respondedSet = new Set(responses.map((r) => String(r.surveyId)));
     // Count responses per survey
@@ -152,10 +162,18 @@ class SurveyService {
     let myResponse = null;
     if (userId) {
       const primaryUnit = await this.getPrimaryUnit(societyId, userId);
-      const q = { societyId, surveyId, isActive: true };
-      if (primaryUnit?.unitId) q.unitId = primaryUnit.unitId;
-      else q.userId = userId;
-      myResponse = await SurveyResponse.findOne(q).lean();
+      if (primaryUnit?.unitId) {
+        const [unitResp, unitMembers] = await Promise.all([
+          SurveyResponse.findOne({ societyId, surveyId, unitId: primaryUnit.unitId, isActive: true }).lean(),
+          Membership.find({ societyId, units: primaryUnit.unitId, isActive: true }).select("userId").lean(),
+        ]);
+        const activeUnitUserIds = new Set([String(userId), ...unitMembers.map((m) => String(m.userId))]);
+        if (unitResp && activeUnitUserIds.has(String(unitResp.userId))) {
+          myResponse = unitResp;
+        }
+      } else {
+        myResponse = await SurveyResponse.findOne({ societyId, surveyId, userId, isActive: true }).lean();
+      }
       hasResponded = !!myResponse;
     }
     // For results, aggregate if closed or hasResponded
@@ -228,10 +246,22 @@ class SurveyService {
       throw new AppError("Survey is closed", 400);
     }
     const primaryUnit = await this.getPrimaryUnit(societyId, userId);
-    const q = { societyId, surveyId, isActive: true };
-    if (primaryUnit?.unitId) q.unitId = primaryUnit.unitId; else q.userId = userId;
-    const existing = await SurveyResponse.findOne(q);
-    if (existing) throw new AppError("Your flat has already submitted this survey", 409);
+    if (primaryUnit?.unitId) {
+      const [unitResp, unitMembers] = await Promise.all([
+        SurveyResponse.findOne({ societyId, surveyId, unitId: primaryUnit.unitId, isActive: true }),
+        Membership.find({ societyId, units: primaryUnit.unitId, isActive: true }).select("userId").lean(),
+      ]);
+      const activeUnitUserIds = new Set([String(userId), ...unitMembers.map((m) => String(m.userId))]);
+      if (unitResp) {
+        if (activeUnitUserIds.has(String(unitResp.userId))) {
+          throw new AppError("Your flat has already submitted this survey", 409);
+        }
+        await SurveyResponse.deleteOne({ _id: unitResp._id });
+      }
+    } else {
+      const existing = await SurveyResponse.findOne({ societyId, surveyId, userId, isActive: true });
+      if (existing) throw new AppError("Your flat has already submitted this survey", 409);
+    }
     // Validate answers match questions
     const qMap = new Map(survey.questions.map((q) => [String(q._id), q]));
     const normalized = [];

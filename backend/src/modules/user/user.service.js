@@ -361,13 +361,18 @@ class UserService {
 
     try {
       const { Unit } = require("../unit/unit.model");
+      const { UnitHistory } = require("../unit/unit-history.model");
+      await UnitHistory.updateMany(
+        { userId: targetUserId, unassignedAt: null },
+        { $set: { unassignedAt: new Date() } }
+      );
       await Unit.updateMany({ ownerId: targetUserId }, { $set: { ownerId: null } });
       await Unit.updateMany({ tenantId: targetUserId }, { $set: { tenantId: null } });
     } catch (_) {}
 
     try {
       const { FamilyMember } = require("../family-member/family-member.model");
-      await FamilyMember.updateMany({ addedBy: targetUserId }, { $set: { isActive: false } });
+      await FamilyMember.updateMany({ addedBy: targetUserId }, { $set: { unitId: null, isActive: false } });
     } catch (_) {}
 
     const { invalidateUserSecurityCache } = require("../../middlewares/auth.middleware");
@@ -422,13 +427,18 @@ class UserService {
 
     try {
       const { Unit } = require("../unit/unit.model");
+      const { UnitHistory } = require("../unit/unit-history.model");
+      await UnitHistory.updateMany(
+        { userId, unassignedAt: null },
+        { $set: { unassignedAt: new Date() } }
+      );
       await Unit.updateMany({ ownerId: userId }, { $set: { ownerId: null } });
       await Unit.updateMany({ tenantId: userId }, { $set: { tenantId: null } });
     } catch (_) {}
 
     try {
       const { FamilyMember } = require("../family-member/family-member.model");
-      await FamilyMember.updateMany({ addedBy: userId }, { $set: { isActive: false } });
+      await FamilyMember.updateMany({ addedBy: userId }, { $set: { unitId: null, isActive: false } });
     } catch (_) {}
 
     return { message: "Your account has been deleted successfully" };

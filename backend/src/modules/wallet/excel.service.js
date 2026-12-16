@@ -270,7 +270,7 @@ class ExcelReportService {
         const row = sheet.addRow([
           new Date(cp.paidOn || cp.createdAt).toLocaleDateString("en-IN"),
           uLabel,
-          cp.unitId?.label || "Resident",
+          cp.residentName || cp.tenantName || cp.ownerName || cp.unitId?.label || "Resident",
           cp.collectionId?.title || "Special Drive",
           cp.method || "Cash",
           cp.receiptNo || "COL-REC",
@@ -306,7 +306,7 @@ class ExcelReportService {
         const row = sheet.addRow([
           new Date(d.collectedAt || d.createdAt).toLocaleDateString("en-IN"),
           uLabel,
-          d.unitLabel || "Donor",
+          d.residentName || d.tenantName || d.ownerName || d.unitLabel || "Donor",
           d.purpose || d.event || "Voluntary Donation",
           d.method || "Cash",
           d.receiptNo || "DON-REC",

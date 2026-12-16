@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const crypto = require("crypto");
 const { Unit } = require("./unit.model");
+const { UnitHistory } = require("./unit-history.model");
 const { User } = require("../user/user.model");
 const { Membership } = require("../membership/membership.model");
 const { Society } = require("../society/society.model");
@@ -376,27 +377,29 @@ class UnitService {
 
     const { FamilyMember } = require("../family-member/family-member.model");
     const residentIds = [populated.ownerId?._id, populated.tenantId?._id].filter(Boolean);
-    const orConditions = [{ unitId: unit._id }];
-    if (residentIds.length > 0) {
-      orConditions.push({ addedBy: { $in: residentIds } });
-    }
 
-    const [card, society, familyMembers, memberships] = await Promise.all([
+    const [card, society, familyMembers, memberships, residencyHistory] = await Promise.all([
       Promise.resolve(this.mapUnitCard(populated)),
       Society.findById(societyId).select("name").lean(),
-      FamilyMember.find({
-        societyId,
-        isActive: true,
-        $or: orConditions,
-      })
-        .populate("addedBy", "name")
-        .sort({ createdAt: -1 })
-        .lean(),
+      residentIds.length > 0
+        ? FamilyMember.find({
+            societyId,
+            isActive: true,
+            addedBy: { $in: residentIds },
+            $or: [{ unitId: unit._id }, { unitId: null }],
+          })
+            .populate("addedBy", "name")
+            .sort({ createdAt: -1 })
+            .lean()
+        : Promise.resolve([]),
       residentIds.length > 0
         ? Membership.find({ societyId, userId: { $in: residentIds } })
             .select("userId vehicles familyMembers")
             .lean()
         : Promise.resolve([]),
+      UnitHistory.find({ societyId, unitId: unit._id })
+        .sort({ assignedAt: -1, createdAt: -1 })
+        .lean(),
     ]);
 
     const membershipMap = new Map(memberships.map((m) => [String(m.userId), m]));
@@ -429,6 +432,16 @@ class UnitService {
       societyName: society ? society.name : null,
       familyMembers: formattedFamily,
       familyCount: formattedFamily.length,
+      residencyHistory: (residencyHistory || []).map((h) => ({
+        id: h._id,
+        userId: h.userId,
+        name: h.userName,
+        phone: h.userPhone || "",
+        residentType: h.residentType,
+        assignedAt: h.assignedAt,
+        unassignedAt: h.unassignedAt,
+        isCurrent: !h.unassignedAt,
+      })),
     };
   }
 
@@ -580,7 +593,182 @@ class UnitService {
     };
   }
 
-  async assignOwner(societyId, unitId, payload) {
+  async recordUnitAssignmentHistory({ societyId, unitId, user, residentType, assignedBy = null }) {
+    try {
+      if (!societyId || !unitId || !user?._id) return;
+      const now = new Date();
+      await UnitHistory.updateMany(
+        { societyId, unitId, residentType, unassignedAt: null },
+        { $set: { unassignedAt: now, unassignedBy: assignedBy || null } }
+      );
+      await UnitHistory.create({
+        societyId,
+        unitId,
+        userId: user._id,
+        userName: user.name || "Resident",
+        userPhone: user.phone || "",
+        residentType,
+        assignedAt: now,
+        unassignedAt: null,
+        assignedBy: assignedBy || null,
+      });
+    } catch (_) {}
+  }
+
+  async cleanupResidentUnitLinks({ societyId, unit, targetUserId, role, unassignedBy = null }) {
+    const now = new Date();
+    const membershipBefore = await Membership.findOne({ userId: targetUserId, societyId }).lean();
+
+    await Membership.updateOne(
+      { userId: targetUserId, societyId },
+      { $pull: { units: unit._id } }
+    );
+    const membershipAfter = await Membership.findOne({ userId: targetUserId, societyId });
+    if (
+      membershipAfter &&
+      ["owner", "tenant", "resident"].includes(membershipAfter.role) &&
+      (!membershipAfter.units || membershipAfter.units.length === 0)
+    ) {
+      membershipAfter.isActive = false;
+      await membershipAfter.save();
+    }
+
+    // Close open residency history (or backfill if assigned prior to UnitHistory tracking)
+    try {
+      const closed = await UnitHistory.updateMany(
+        { societyId, unitId: unit._id, userId: targetUserId, residentType: role, unassignedAt: null },
+        { $set: { unassignedAt: now, unassignedBy: unassignedBy || null } }
+      );
+      if (!closed || closed.matchedCount === 0) {
+        const pastUser = await User.findById(targetUserId).select("name phone createdAt").lean();
+        if (pastUser) {
+          await UnitHistory.create({
+            societyId,
+            unitId: unit._id,
+            userId: targetUserId,
+            userName: pastUser.name || "Resident",
+            userPhone: pastUser.phone || "",
+            residentType: role,
+            assignedAt: membershipBefore?.joinedAt || membershipBefore?.createdAt || unit.createdAt || now,
+            unassignedAt: now,
+            unassignedBy: unassignedBy || null,
+          });
+        }
+      }
+    } catch (_) {}
+
+    // Clean up or relocate FamilyMember records linked to this unit for the departing resident
+    const departedUserIds = [String(targetUserId)];
+    try {
+      const { FamilyMember } = require("../family-member/family-member.model");
+      const remainingUnits = (membershipAfter?.units || []).filter(Boolean);
+      const remainingUnitId = remainingUnits.length > 0 ? remainingUnits[0] : null;
+
+      const familyDocs = await FamilyMember.find({
+        societyId,
+        addedBy: targetUserId,
+        isActive: true,
+        $or: [{ unitId: unit._id }, ...(remainingUnitId ? [] : [{ unitId: null }])],
+      }).lean();
+
+      const famUserIds = familyDocs.map((f) => f.userId).filter(Boolean);
+      famUserIds.forEach((id) => departedUserIds.push(String(id)));
+
+      if (remainingUnitId) {
+        await FamilyMember.updateMany(
+          { societyId, addedBy: targetUserId, unitId: unit._id, isActive: true },
+          { $set: { unitId: remainingUnitId } }
+        );
+        if (famUserIds.length > 0) {
+          await Membership.updateMany(
+            { societyId, userId: { $in: famUserIds } },
+            { $pull: { units: unit._id } }
+          );
+          await Membership.updateMany(
+            { societyId, userId: { $in: famUserIds } },
+            { $addToSet: { units: remainingUnitId } }
+          );
+        }
+      } else {
+        await FamilyMember.updateMany(
+          {
+            societyId,
+            addedBy: targetUserId,
+            isActive: true,
+            $or: [{ unitId: unit._id }, { unitId: null }],
+          },
+          { $set: { unitId: null, isActive: false } }
+        );
+        if (famUserIds.length > 0) {
+          await Membership.updateMany(
+            { societyId, userId: { $in: famUserIds } },
+            { $pull: { units: unit._id } }
+          );
+          const famMems = await Membership.find({ societyId, userId: { $in: famUserIds } });
+          for (const fm of famMems) {
+            if (fm.role === "resident" && (!fm.units || fm.units.length === 0)) {
+              fm.isActive = false;
+              await fm.save();
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Clear votes/responses cast by the departing household on currently ACTIVE (open & unexpired)
+    // polls/surveys for this unit so an incoming resident can still participate.
+    // Closed/expired polls & surveys remain untouched to preserve historical results.
+    try {
+      const { Poll, PollVote } = require("../poll/poll.model");
+      const activePolls = await Poll.find({
+        societyId,
+        isActive: true,
+        status: "active",
+        endDate: { $gt: now },
+      })
+        .select("_id")
+        .lean();
+      if (activePolls.length > 0) {
+        const activePollIds = activePolls.map((p) => p._id);
+        const votesToRemove = await PollVote.find({
+          societyId,
+          pollId: { $in: activePollIds },
+          unitId: unit._id,
+          userId: { $in: departedUserIds },
+        }).lean();
+        for (const v of votesToRemove) {
+          const updatePath = `options.${v.selectedOptionIndex}.votes`;
+          await Poll.updateOne(
+            { _id: v.pollId, [updatePath]: { $gt: 0 } },
+            { $inc: { [updatePath]: -1 } }
+          );
+          await PollVote.deleteOne({ _id: v._id });
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const { Survey, SurveyResponse } = require("../survey/survey.model");
+      const activeSurveys = await Survey.find({
+        societyId,
+        isActive: true,
+        status: "active",
+        endDate: { $gt: now },
+      })
+        .select("_id")
+        .lean();
+      if (activeSurveys.length > 0) {
+        await SurveyResponse.deleteMany({
+          societyId,
+          surveyId: { $in: activeSurveys.map((s) => s._id) },
+          unitId: unit._id,
+          userId: { $in: departedUserIds },
+        });
+      }
+    } catch (_) {}
+  }
+
+  async assignOwner(societyId, unitId, payload, actorUserId = null) {
     const unit = await this.findUnitInSociety(societyId, unitId);
     const isRenter = payload.residentType === "renter";
 
@@ -606,6 +794,13 @@ class UnitService {
     unit.inviteToken = null;
     unit.inviteExpiresAt = null;
     await unit.save();
+    await this.recordUnitAssignmentHistory({
+      societyId,
+      unitId: unit._id,
+      user,
+      residentType: isRenter ? "tenant" : "owner",
+      assignedBy: actorUserId,
+    });
     await unit.populate("ownerId", "name email phone vehicles familyMembers occupation isActive createdAt");
     await unit.populate("tenantId", "name email phone vehicles familyMembers occupation isActive createdAt");
     await this.attachMembershipToUnits(societyId, [unit]);
@@ -629,41 +824,55 @@ class UnitService {
     };
   }
 
-  async unassignOwner(societyId, unitId, residentType) {
+  async unassignOwner(societyId, unitId, residentType, actorUserId = null) {
     const unit = await this.findUnitInSociety(societyId, unitId);
-    // Support tab-specific removal: owner vs renter
-    let targetId = null;
-    let role = null;
+
     if (residentType === "renter") {
-      targetId = unit.tenantId;
-      role = "tenant";
-      if (!targetId) throw new AppError("No renter assigned to this house", 409);
-    } else if (residentType === "owner") {
-      targetId = unit.ownerId;
-      role = "owner";
-      if (!targetId) throw new AppError("No owner assigned to this house", 409);
-    } else {
-      // fallback: remove whichever exists (owner first)
-      targetId = unit.ownerId || unit.tenantId;
-      role = unit.ownerId ? "owner" : "tenant";
-      if (!targetId) throw new AppError("This house has no resident assigned", 409);
-    }
-
-    await Membership.updateOne(
-      { userId: targetId, societyId },
-      { $pull: { units: unit._id } }
-    );
-    const membership = await Membership.findOne({ userId: targetId, societyId }).lean();
-    if (membership && membership.role === role && (!membership.units || membership.units.length === 0)) {
-      await Membership.findByIdAndUpdate(membership._id, { isActive: false });
-    }
-
-    if (residentType === "renter") unit.tenantId = null;
-    else if (residentType === "owner") unit.ownerId = null;
-    else {
-      unit.ownerId = null;
+      if (!unit.tenantId) throw new AppError("No renter assigned to this house", 409);
+      await this.cleanupResidentUnitLinks({
+        societyId,
+        unit,
+        targetUserId: unit.tenantId,
+        role: "tenant",
+        unassignedBy: actorUserId,
+      });
       unit.tenantId = null;
+    } else if (residentType === "owner") {
+      if (!unit.ownerId) throw new AppError("No owner assigned to this house", 409);
+      await this.cleanupResidentUnitLinks({
+        societyId,
+        unit,
+        targetUserId: unit.ownerId,
+        role: "owner",
+        unassignedBy: actorUserId,
+      });
+      unit.ownerId = null;
+    } else {
+      if (!unit.ownerId && !unit.tenantId) {
+        throw new AppError("This house has no resident assigned", 409);
+      }
+      if (unit.ownerId) {
+        await this.cleanupResidentUnitLinks({
+          societyId,
+          unit,
+          targetUserId: unit.ownerId,
+          role: "owner",
+          unassignedBy: actorUserId,
+        });
+        unit.ownerId = null;
+      }
+      if (unit.tenantId) {
+        await this.cleanupResidentUnitLinks({
+          societyId,
+          unit,
+          targetUserId: unit.tenantId,
+          role: "tenant",
+          unassignedBy: actorUserId,
+        });
+        unit.tenantId = null;
+      }
     }
+
     unit.inviteToken = null;
     unit.inviteExpiresAt = null;
     await unit.save();
@@ -710,20 +919,27 @@ class UnitService {
     if (!unit || !unit.inviteExpiresAt || new Date(unit.inviteExpiresAt) < new Date()) {
       throw new AppError("This invite link is invalid or has expired", 410);
     }
-    if (unit.ownerId) {
+    const isRenter = (unit.inviteResidentType || "owner") === "renter";
+    if (isRenter && unit.tenantId) {
+      const tenantExists = await User.exists({ _id: unit.tenantId });
+      if (!tenantExists) {
+        unit.tenantId = null;
+        await unit.save();
+      }
+    }
+    if (!isRenter && unit.ownerId) {
       const ownerExists = await User.exists({ _id: unit.ownerId });
       if (!ownerExists) {
         unit.ownerId = null;
         await unit.save();
       }
     }
-    if (unit.ownerId) {
+    if ((isRenter && unit.tenantId) || (!isRenter && unit.ownerId)) {
       throw new AppError("This house has already been claimed", 409);
     }
 
     const { user, credentialsCreated } = await this.createOrFindOwner(payload);
 
-    const isRenter = (unit.inviteResidentType || "owner") === "renter";
     await this.linkOwnerToUnit(user, unit, isRenter ? "tenant" : "owner");
     await this.applyResidentProfile(user._id, payload, unit.societyId);
     if (isRenter) {
@@ -735,6 +951,20 @@ class UnitService {
     unit.inviteExpiresAt = null;
     unit.inviteResidentType = "owner";
     await unit.save();
+    await this.recordUnitAssignmentHistory({
+      societyId: unit.societyId,
+      unitId: unit._id,
+      user,
+      residentType: isRenter ? "tenant" : "owner",
+    });
+
+    try {
+      const { FamilyMember } = require("../family-member/family-member.model");
+      await FamilyMember.updateMany(
+        { addedBy: user._id, isActive: true, $or: [{ societyId: null }, { unitId: null }] },
+        { $set: { societyId: unit.societyId, unitId: unit._id } }
+      );
+    } catch (_) {}
 
     return {
       name: user.name,

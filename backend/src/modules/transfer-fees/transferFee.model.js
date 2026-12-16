@@ -9,6 +9,12 @@ const transferFeeSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    payerUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
     payerName: {
       type: String,
       required: [true, "Payer Name is required"],

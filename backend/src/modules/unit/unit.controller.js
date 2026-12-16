@@ -139,7 +139,8 @@ class UnitController {
       const result = await unitService.assignOwner(
         req.societyId,
         req.params.unitId,
-        req.body
+        req.body,
+        req.userId
       );
 
       auditLogService.recordActivity({
@@ -183,7 +184,8 @@ class UnitController {
       const result = await unitService.unassignOwner(
         req.societyId,
         req.params.unitId,
-        residentType
+        residentType,
+        req.userId
       );
 
       auditLogService.recordActivity({

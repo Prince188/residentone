@@ -84,9 +84,23 @@ class TransferFeeService {
     const { resolveCollectorSnapshot } = require("../../shared/utils/collector-snapshot");
     const collector = await resolveCollectorSnapshot(societyId, userId);
 
+    let payerUserId = null;
+    try {
+      const cleanDigits = payerPhone.replace(/\D/g, "").slice(-10);
+      if (cleanDigits.length === 10) {
+        const { User } = require("../user/user.model");
+        const matchedUser = await User.findOne({ phone: new RegExp(`${cleanDigits}$`) }).select("_id").lean();
+        if (matchedUser) payerUserId = matchedUser._id;
+      }
+      if (!payerUserId) {
+        payerUserId = payerRole === "tenant" ? (unit.tenantId || null) : (unit.ownerId || null);
+      }
+    } catch (_) {}
+
     const feeRecord = await TransferFee.create({
       societyId,
       unitId,
+      payerUserId,
       payerName,
       payerPhone,
       payerRole,
@@ -300,8 +314,13 @@ class TransferFeeService {
 
   async listMy(societyId, membership) {
     const myUnitIds = (membership?.units || []).map((id) => String(id));
-    if (!myUnitIds.length) return [];
-    const records = await TransferFee.find({ societyId, isActive: true, unitId: { $in: myUnitIds } })
+    const userId = membership?.userId;
+    const orConditions = [];
+    if (userId) orConditions.push({ payerUserId: userId });
+    if (myUnitIds.length > 0) orConditions.push({ unitId: { $in: myUnitIds } });
+    if (!orConditions.length) return [];
+
+    const records = await TransferFee.find({ societyId, isActive: true, $or: orConditions })
       .populate("collectedBy", "name")
       .sort({ collectedAt: -1 })
       .lean();
@@ -312,7 +331,17 @@ class TransferFeeService {
     const units = await Unit.find({ _id: { $in: unitIds }, societyId }).lean();
     const unitMap = new Map(units.map((u) => [String(u._id), u]));
 
-    return records.map((r) => {
+    const accessible = records.filter((r) => {
+      if (userId && r.payerUserId && String(r.payerUserId) === String(userId)) return true;
+      const unit = unitMap.get(String(r.unitId));
+      if (r.payerUserId && unit) {
+        const curIds = [unit.ownerId, unit.tenantId].filter(Boolean).map(String);
+        if (!curIds.includes(String(r.payerUserId))) return false;
+      }
+      return myUnitIds.includes(String(r.unitId));
+    });
+
+    return accessible.map((r) => {
       const unit = unitMap.get(String(r.unitId));
       return {
         id: r._id,
@@ -341,14 +370,15 @@ class TransferFeeService {
 
     const isAdmin = await this.hasCollectPermission(societyId, membership);
     const myUnitIds = (membership?.units || []).map((id) => String(id));
-    const isOwner = myUnitIds.includes(String(record.unitId));
-    if (!isAdmin && !isOwner) throw new AppError("This receipt is not assigned to you", 403);
 
     const [unit, society] = await Promise.all([
       Unit.findOne({ _id: record.unitId, societyId }).populate("ownerId", "name phone email").populate("tenantId", "name phone email").lean(),
       Society.findById(societyId).lean(),
     ]);
     if (!unit) throw new AppError("House not found", 404);
+    const isPayer = membership?.userId && record.payerUserId && String(record.payerUserId) === String(membership.userId);
+    const isOwner = myUnitIds.includes(String(record.unitId)) && (!record.payerUserId || [unit.ownerId?._id || unit.ownerId, unit.tenantId?._id || unit.tenantId].filter(Boolean).map(String).includes(String(record.payerUserId)));
+    if (!isAdmin && !isPayer && !isOwner) throw new AppError("This receipt is not assigned to you", 403);
 
     let collectedByInfo = null;
     if (record.collectedBy) {

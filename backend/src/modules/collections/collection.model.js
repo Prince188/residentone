@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { tenantPlugin } = require("../../shared/plugins/tenant.plugin");
+const { RESIDENT_SNAPSHOT_SCHEMA_FIELDS } = require("../../shared/utils/resident-snapshot");
 
 const COLLECTION_CATEGORIES = ["festival", "event", "celebration", "repair", "welfare", "donation", "other"];
 const COLLECTION_STATUSES = ["active", "closed"];
@@ -90,6 +91,7 @@ const collectionPaymentSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    ...RESIDENT_SNAPSHOT_SCHEMA_FIELDS,
     amount: {
       type: Number,
       required: true,
@@ -221,6 +223,7 @@ collectionPaymentSchema.index({ societyId: 1, unitId: 1 });
 collectionPaymentSchema.index({ collectionId: 1, isActive: 1 });
 collectionPaymentSchema.index({ societyId: 1, collectionId: 1, isActive: 1 });
 collectionPaymentSchema.index({ societyId: 1, paidOn: -1 });
+collectionPaymentSchema.index({ societyId: 1, residentId: 1, paidOn: -1 });
 
 tenantPlugin(collectionPaymentSchema);
 

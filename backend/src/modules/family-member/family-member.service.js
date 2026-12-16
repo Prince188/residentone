@@ -19,11 +19,11 @@ class FamilyMemberService {
       if (unit?.ownerId) residentIds.push(unit.ownerId);
       if (unit?.tenantId) residentIds.push(unit.tenantId);
 
-      const orList = [{ unitId: targetUnitId }];
-      if (residentIds.length > 0) {
-        orList.push({ addedBy: { $in: residentIds } });
+      if (residentIds.length === 0) {
+        return [];
       }
-      filter.$or = orList;
+      filter.addedBy = { $in: residentIds };
+      filter.$or = [{ unitId: targetUnitId }, { unitId: null }];
       if (societyId || unit?.societyId) filter.societyId = societyId || unit.societyId;
     } else {
       const isAdmin = membership && ["super_admin", "society_admin"].includes(membership.role);

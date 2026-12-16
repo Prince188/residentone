@@ -4,6 +4,12 @@ const { Society } = require("../society/society.model");
 const { AppError } = require("../../shared/utils/errors");
 const { hasPermission } = require("../../shared/permissions");
 const { parsePagination, buildPaginationMeta } = require("../../shared/utils/pagination");
+const {
+  resolveUnitResidentSnapshot,
+  buildUnitHistoryIndex,
+  resolveRecordDisplayResident,
+  canAccessUnitPayment,
+} = require("../../shared/utils/resident-snapshot");
 const ExcelJS = require("exceljs");
 
 function getInitials(societyName) {
@@ -45,7 +51,10 @@ async function generateReceiptNo(societyId, societyName, collectedAt) {
 class DonationService {
   async create(societyId, userId, data) {
     const unitId = data.unitId;
-    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true }).lean();
+    const unit = await Unit.findOne({ _id: unitId, societyId, isActive: true })
+      .populate("ownerId", "name phone")
+      .populate("tenantId", "name phone")
+      .lean();
     if (!unit) throw new AppError("House not found in this society", 404);
 
     const collectedAtRaw = data.collectedAt || data.dueDate || data.date;
@@ -67,11 +76,15 @@ class DonationService {
     const receiptNo = await generateReceiptNo(societyId, society.name, collectedAt);
 
     const { resolveCollectorSnapshot } = require("../../shared/utils/collector-snapshot");
-    const collector = await resolveCollectorSnapshot(societyId, userId);
+    const [collector, residentSnap] = await Promise.all([
+      resolveCollectorSnapshot(societyId, userId),
+      resolveUnitResidentSnapshot(societyId, unit, null),
+    ]);
 
     const donation = await Donation.create({
       societyId,
       unitId,
+      ...residentSnap,
       amount,
       purpose,
       event,
@@ -199,7 +212,7 @@ class DonationService {
             block: unit.block,
             floor: unit.floor,
             doorNo: unit.doorNo,
-            ownerName: unit.ownerId?.name || unit.ownerName || null,
+            ownerName: obj.residentName || obj.ownerName || unit.ownerId?.name || unit.ownerName || null,
           }
         : null,
       society: society ? { name: society.name } : null,
@@ -240,10 +253,13 @@ class DonationService {
     }
 
     const unitIds = [...new Set(donations.map((d) => String(d.unitId)))];
-    const units = await Unit.find({ _id: { $in: unitIds }, societyId })
-      .populate("ownerId", "name phone")
-      .populate("tenantId", "name phone")
-      .lean();
+    const [units, historyIndex] = await Promise.all([
+      Unit.find({ _id: { $in: unitIds }, societyId })
+        .populate("ownerId", "name phone")
+        .populate("tenantId", "name phone")
+        .lean(),
+      buildUnitHistoryIndex(societyId, unitIds),
+    ]);
     const unitMap = new Map(units.map((u) => [String(u._id), u]));
 
     const collectorUserIds = [...new Set(donations.map((d) => d.collectedBy?._id || d.collectedBy).filter(Boolean))];
@@ -269,7 +285,13 @@ class DonationService {
 
     const items = donations.map((d) => {
       const unit = unitMap.get(String(d.unitId));
-      const displayName = unit?.tenantId?.name || unit?.ownerId?.name || null;
+      const display = resolveRecordDisplayResident(
+        d,
+        unit,
+        historyIndex.get(String(d.unitId)),
+        d.collectedAt || d.createdAt
+      );
+      const displayName = display.residentName;
 
       let collectorHouse = null;
       if (d.collectedBy) {
@@ -307,7 +329,7 @@ class DonationService {
         floor: unit?.floor || "",
         doorNo: unit?.doorNo || "",
         ownerName: displayName,
-        ownerPhone: unit?.tenantId?.phone || unit?.ownerId?.phone || "",
+        ownerPhone: display.residentPhone || "",
         amount: d.amount,
         purpose: d.purpose,
         details: d.purpose,
@@ -358,28 +380,45 @@ class DonationService {
 
   async listMy(societyId, membership, query = {}) {
     const myUnitIds = (membership?.units || []).map((id) => String(id));
-    if (!myUnitIds.length) {
+    const userId = membership?.userId;
+    const orConditions = [];
+    if (userId) {
+      orConditions.push(
+        { residentId: userId },
+        { ownerId: userId },
+        { tenantId: userId }
+      );
+    }
+    if (myUnitIds.length > 0) {
+      orConditions.push({ unitId: { $in: myUnitIds } });
+    }
+    if (!orConditions.length) {
       return { items: [], pagination: buildPaginationMeta(0, 1, 20) };
     }
-    const filter = { societyId, unitId: { $in: myUnitIds } };
+    const filter = { societyId, $or: orConditions };
 
     const { page, limit, skip, isAll } = parsePagination(query, 20);
 
-    const [totalCount, donations] = await Promise.all([
-      Donation.countDocuments(filter),
-      (isAll || !limit
-        ? Donation.find(filter).populate("collectedBy", "name").sort({ collectedAt: -1 })
-        : Donation.find(filter).populate("collectedBy", "name").sort({ collectedAt: -1 }).skip(skip).limit(limit)
-      ).lean(),
-    ]);
+    const allCandidateDonations = await Donation.find(filter)
+      .populate("collectedBy", "name")
+      .sort({ collectedAt: -1 })
+      .lean();
 
-    if (!donations.length) {
-      return { items: [], pagination: buildPaginationMeta(totalCount, page, limit) };
+    if (!allCandidateDonations.length) {
+      return { items: [], pagination: buildPaginationMeta(0, page, limit) };
     }
 
-    const unitIds = [...new Set(donations.map((d) => String(d.unitId)))];
+    const unitIds = [...new Set(allCandidateDonations.map((d) => String(d.unitId)))];
     const units = await Unit.find({ _id: { $in: unitIds }, societyId }).lean();
     const unitMap = new Map(units.map((u) => [String(u._id), u]));
+
+    const accessibleDonations = allCandidateDonations.filter((d) =>
+      canAccessUnitPayment(d, unitMap.get(String(d.unitId)), userId, myUnitIds, false)
+    );
+    const totalCount = accessibleDonations.length;
+    const donations = (isAll || !limit)
+      ? accessibleDonations
+      : accessibleDonations.slice(skip, skip + limit);
 
     const items = donations.map((d) => {
       const unit = unitMap.get(String(d.unitId));
@@ -396,6 +435,7 @@ class DonationService {
         event: d.event || "",
         collectedAt: d.collectedAt,
         method: d.method || "Cash",
+        residentName: d.residentName || d.tenantName || d.ownerName || null,
         createdAt: d.createdAt,
       };
     });
@@ -412,14 +452,16 @@ class DonationService {
 
     const isAdmin = await this.hasCollectPermission(societyId, membership);
     const myUnitIds = (membership?.units || []).map((id) => String(id));
-    const isOwner = myUnitIds.includes(String(donation.unitId));
-    if (!isAdmin && !isOwner) throw new AppError("This receipt is not assigned to you", 403);
 
-    const [unit, society] = await Promise.all([
+    const [unit, society, historyIndex] = await Promise.all([
       Unit.findOne({ _id: donation.unitId, societyId }).populate("ownerId", "name phone email").populate("tenantId", "name phone email").lean(),
       Society.findById(societyId).lean(),
+      buildUnitHistoryIndex(societyId, [donation.unitId]),
     ]);
     if (!unit) throw new AppError("House not found", 404);
+    if (!canAccessUnitPayment(donation, unit, membership?.userId, myUnitIds, isAdmin)) {
+      throw new AppError("This receipt is not assigned to you", 403);
+    }
 
     let collectedByInfo = null;
     if (donation.collectedBy) {
@@ -478,17 +520,25 @@ class DonationService {
         address: society ? `${society.address}, ${society.city}, ${society.state} - ${society.pincode}` : "",
         logoUrl: society?.logoUrl || null,
       },
-      unit: {
-        id: unit._id,
-        label: unit.label,
-        block: unit.block,
-        floor: unit.floor,
-        doorNo: unit.doorNo,
-        ownerName: unit.ownerId?.name || unit.tenantId?.name || "Resident",
-        ownerPhone: unit.ownerId?.phone || unit.tenantId?.phone || "",
-        renterName: unit.tenantId?.name || null,
-        isRented: Boolean(unit.tenantId?.name),
-      },
+      unit: (() => {
+        const display = resolveRecordDisplayResident(
+          donation,
+          unit,
+          historyIndex.get(String(unit._id)),
+          donation.collectedAt || donation.createdAt
+        );
+        return {
+          id: unit._id,
+          label: unit.label,
+          block: unit.block,
+          floor: unit.floor,
+          doorNo: unit.doorNo,
+          ownerName: display.ownerName || display.residentName || "Resident",
+          ownerPhone: display.ownerPhone || display.residentPhone || "",
+          renterName: display.tenantName || (display.isRenterOccupied ? display.residentName : null),
+          isRented: Boolean(display.isRenterOccupied || display.tenantName),
+        };
+      })(),
       donation: {
         id: donation._id,
         amount: donation.amount,
@@ -546,7 +596,7 @@ class DonationService {
     const unitIds = [...new Set(donations.map((d) => String(d.unitId)).filter(Boolean))];
     const collectorUserIds = [...new Set(donations.map((d) => d.collectedBy?._id || d.collectedBy).filter(Boolean))];
 
-    const [units, memberships, collectorOwnedUnits] = await Promise.all([
+    const [units, memberships, collectorOwnedUnits, historyIndex] = await Promise.all([
       unitIds.length ? Unit.find({ _id: { $in: unitIds }, societyId }).populate("ownerId", "name phone").populate("tenantId", "name phone").lean() : [],
       collectorUserIds.length
         ? require("../membership/membership.model").Membership.find({ societyId, userId: { $in: collectorUserIds }, isActive: true })
@@ -558,6 +608,7 @@ class DonationService {
             .select("label doorNo ownerId tenantId")
             .lean()
         : [],
+      buildUnitHistoryIndex(societyId, unitIds),
     ]);
 
     const unitMap = new Map(units.map((u) => [String(u._id), u]));
@@ -643,7 +694,13 @@ class DonationService {
     // Data rows
     donations.forEach((d, idx) => {
       const unit = unitMap.get(String(d.unitId));
-      const resName = unit?.tenantId?.name || unit?.ownerId?.name || "Resident";
+      const display = resolveRecordDisplayResident(
+        d,
+        unit,
+        historyIndex.get(String(d.unitId)),
+        d.collectedAt || d.createdAt
+      );
+      const resName = display.residentName || "Resident";
       const houseLabel = unit?.label || "—";
       const amountStr = `₹${Number(d.amount || 0).toLocaleString("en-IN")}`;
       const purposeStr = d.event ? `${d.purpose} (${d.event})` : (d.purpose || "Donation");

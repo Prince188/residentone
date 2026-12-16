@@ -4,6 +4,7 @@ const { SubscriptionPayment } = require("../society/subscription-payment.model")
 const { Society } = require("../society/society.model");
 const logger = require("../../config/logger");
 const socketHelper = require("../../socket");
+const { resolveUnitResidentSnapshot } = require("../../shared/utils/resident-snapshot");
 
 class PaymentService {
   /**
@@ -55,6 +56,10 @@ class PaymentService {
       maintPayment.paidOn = payment?.payment_time ? new Date(payment.payment_time) : new Date();
       maintPayment.receiptNo = maintPayment.receiptNo || receiptNo;
       maintPayment.isActive = true;
+      if (!maintPayment.residentName && !maintPayment.ownerName) {
+        const snap = await resolveUnitResidentSnapshot(maintPayment.societyId, maintPayment.unitId, maintPayment.recordedBy);
+        Object.assign(maintPayment, snap);
+      }
       await maintPayment.save();
 
       logger.info(`Maintenance payment marked paid via Cashfree webhook: ${maintPayment._id}`);
@@ -91,6 +96,11 @@ class PaymentService {
       colPayment.method = "Cashfree";
       colPayment.paidOn = payment?.payment_time ? new Date(payment.payment_time) : new Date();
       colPayment.receiptNo = colPayment.receiptNo || `COL-${String(colPayment.unitId).slice(-4).toUpperCase()}-${Date.now().toString().slice(-4)}`;
+      colPayment.isActive = true;
+      if (!colPayment.residentName && !colPayment.ownerName) {
+        const snap = await resolveUnitResidentSnapshot(colPayment.societyId, colPayment.unitId, colPayment.recordedBy);
+        Object.assign(colPayment, snap);
+      }
       await colPayment.save();
 
       logger.info(`Collection payment marked paid via Cashfree webhook: ${colPayment._id}`);

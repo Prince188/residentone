@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { tenantPlugin } = require("../../shared/plugins/tenant.plugin");
+const { RESIDENT_SNAPSHOT_SCHEMA_FIELDS } = require("../../shared/utils/resident-snapshot");
 
 const cycleSchema = new mongoose.Schema(
   {
@@ -88,6 +89,7 @@ const paymentSchema = new mongoose.Schema(
       ref: "Unit",
       required: true,
     },
+    ...RESIDENT_SNAPSHOT_SCHEMA_FIELDS,
     paidOn: {
       type: Date,
       required: [true, "Paid date is required"],
@@ -234,6 +236,7 @@ paymentSchema.index({ unitId: 1 });
 paymentSchema.index({ societyId: 1, cycleId: 1, isActive: 1 });
 paymentSchema.index({ societyId: 1, unitId: 1, paidOn: -1 });
 paymentSchema.index({ societyId: 1, paidOn: -1 });
+paymentSchema.index({ societyId: 1, residentId: 1, paidOn: -1 });
 
 tenantPlugin(paymentSchema);
 
