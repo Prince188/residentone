@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
+import { BILLING_DURATIONS, calculateSocietySubscriptionAmount } from "../../lib/societies";
 
 export const INCLUDED_FEATURES = [
   "Full Society Management & Admin Portal",
@@ -32,13 +33,25 @@ const pricingSchema = {
       "@type": "Offer",
       name: "12 Months (Annual) Plan",
       availability: "https://schema.org/InStock",
-      description: "Annual uninterrupted society management access with best-value pricing.",
+      description: "Annual uninterrupted society management access.",
+    },
+    {
+      "@type": "Offer",
+      name: "24 Months (2 Years) Plan",
+      availability: "https://schema.org/InStock",
+      description: "2-year uninterrupted society management access.",
+    },
+    {
+      "@type": "Offer",
+      name: "36 Months (+4 Months Extra Offer) Plan",
+      availability: "https://schema.org/InStock",
+      description: "3-year society management access with 4 extra months free (40 months total validity).",
     },
   ],
 };
 
 export default function PricingPage() {
-  const [billing, setBilling] = useState("yearly"); // "semi_annual" | "yearly"
+  const [billing, setBilling] = useState("yearly"); // "semi_annual" | "yearly" | "24months" | "36months"
   const [units, setUnits] = useState(150);
   const [societyName, setSocietyName] = useState("");
 
@@ -50,8 +63,8 @@ export default function PricingPage() {
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
   };
 
-  const plans = [
-    {
+  const planDetailsMap = {
+    semi_annual: {
       id: "semi_annual",
       name: "6 Months Access",
       desc: "Flexible semi-annual plan tailored to your total residential units.",
@@ -62,24 +75,51 @@ export default function PricingPage() {
         "No minimum flat requirement",
         "Zero setup or hidden onboarding fees",
       ],
-      popular: false,
       waLabel: "6 Months Plan",
     },
-    {
+    yearly: {
       id: "yearly",
       name: "12 Months (Annual)",
-      desc: "Uninterrupted annual coverage with priority onboarding and best-value rates.",
+      desc: "Uninterrupted annual coverage with priority onboarding and support.",
       headline: "Best Value Quote",
       period: "annual billing",
       highlights: [
-        "Lowest effective per-unit rate",
+        "All 8 core society modules included",
         "Priority data migration & committee onboarding",
         "Dedicated WhatsApp & phone support",
       ],
-      popular: true,
       waLabel: "12 Months (Annual) Plan",
     },
-  ];
+    "24months": {
+      id: "24months",
+      name: "24 Months (2 Years)",
+      desc: "Long-term 2-year coverage for societies seeking multi-year stability.",
+      headline: "2-Year Plan Quote",
+      period: "24-month billing",
+      highlights: [
+        "24 months uninterrupted society coverage",
+        "Priority data migration & committee onboarding",
+        "Dedicated WhatsApp & phone support",
+      ],
+      waLabel: "24 Months (2 Years) Plan",
+    },
+    "36months": {
+      id: "36months",
+      name: "36 Months (3 Years) + 4 Months Extra",
+      desc: "Maximum savings 3-year plan with 4 bonus months extra (40 months total validity).",
+      headline: "36 + 4 Months Offer",
+      period: "40 months total validity",
+      highlights: [
+        "4 Months Extra Free (40 months total validity)",
+        "Priority data migration & committee onboarding",
+        "Dedicated WhatsApp & phone support",
+      ],
+      waLabel: "36 Months Plan (+4 Months Extra Offer)",
+    },
+  };
+
+  const selectedPlan = planDetailsMap[billing] || planDetailsMap.yearly;
+  const calc = calculateSocietySubscriptionAmount(units, billing);
 
   return (
     <main className="flex-grow bg-surface">
@@ -197,116 +237,107 @@ export default function PricingPage() {
           </div>
         </div>
 
-        {/* Billing Toggle */}
-        <div className="inline-flex gap-1 bg-surface-container p-1 rounded-full border border-black/[0.04]">
-          <button
-            type="button"
-            className={`px-6 py-2 rounded-full text-body-sm font-semibold cursor-pointer transition-all ${
-              billing === "semi_annual"
-                ? "bg-white text-primary shadow-xs"
-                : "bg-transparent text-on-surface-variant hover:text-on-surface"
-            }`}
-            onClick={() => setBilling("semi_annual")}
+        {/* Billing Duration Dropdown */}
+        <div className="max-w-md mx-auto text-left">
+          <label
+            htmlFor="pricingBillingSelect"
+            className="block text-xs font-bold uppercase tracking-wider text-on-surface-muted mb-2 text-center"
           >
-            6 Months
-          </button>
-          <button
-            type="button"
-            className={`px-6 py-2 rounded-full text-body-sm font-semibold cursor-pointer transition-all flex items-center gap-2 ${
-              billing === "yearly"
-                ? "bg-white text-primary shadow-xs"
-                : "bg-transparent text-on-surface-variant hover:text-on-surface"
-            }`}
-            onClick={() => setBilling("yearly")}
+            Select Subscription Duration
+          </label>
+          <select
+            id="pricingBillingSelect"
+            value={billing}
+            onChange={(e) => setBilling(e.target.value)}
+            className="w-full bg-white border border-black/[0.12] rounded-2xl px-4 py-3 text-body-sm font-bold text-on-surface shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
           >
-            <span>12 Months (Annual)</span>
-            <span className="text-[10px] bg-primary-light text-primary px-2 py-0.5 rounded-full font-bold">
-              Best Value
-            </span>
-          </button>
+            {BILLING_DURATIONS.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.extraMonths > 0
+                  ? `${d.fullName} — +${d.extraMonths} Months Extra Offer (${d.totalMonths} Mos Total)`
+                  : d.fullName}
+              </option>
+            ))}
+          </select>
         </div>
       </section>
 
-      {/* Plan Cards */}
+      {/* Reflected Plan Card */}
       <section className="py-8 md:py-14 px-4 sm:px-margin-mobile md:px-margin-desktop bg-surface">
-        <div className="max-w-4xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
-            {plans.map((plan) => {
-              const isSelected = billing === plan.id;
-              return (
-                <div
-                  key={plan.id}
-                  className={`ios-card p-7 md:p-8 flex flex-col justify-between transition-all ${
-                    isSelected || plan.popular
-                      ? isSelected
-                        ? "border-2 border-primary relative shadow-apple-hero md:-translate-y-2 ring-4 ring-primary/10"
-                        : "border border-primary/35 relative"
-                      : "border border-black/[0.06]"
-                  }`}
-                >
-                  {plan.popular && (
-                    <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary text-white text-xs font-bold px-3.5 py-1 rounded-full uppercase tracking-wider shadow-sm">
-                      Best Value · Annual
-                    </div>
-                  )}
-                  <div>
-                    <h3 className="text-xl md:text-2xl font-bold text-on-surface mb-1 font-display">
-                      {plan.name}
-                    </h3>
-                    <p className="text-body-sm text-on-surface-variant mb-5 min-h-[40px] leading-snug">
-                      {plan.desc}
-                    </p>
-                    <div className="mb-6 pb-5 border-b border-black/[0.05]">
-                      <div className="flex items-baseline gap-2 flex-wrap">
-                        <span className="text-[28px] md:text-[32px] leading-tight font-bold text-on-surface font-display">
-                          {plan.headline}
-                        </span>
-                        <span className="text-body-sm text-on-surface-variant font-medium">
-                          · {plan.period}
-                        </span>
-                      </div>
-                      <div className="text-xs text-primary font-bold mt-2">
-                        Tailored for {units} residential units
-                      </div>
-                      <div className="mt-3 space-y-1.5 bg-surface-container-low p-3 rounded-xl border border-black/[0.05]">
-                        {plan.highlights.map((h) => (
-                          <div key={h} className="text-[12px] text-on-surface-variant flex items-center gap-1.5">
-                            <span className="material-symbols-outlined text-[14px] text-primary">check_small</span>
-                            <span>{h}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-primary mb-3">
-                      All Platform Features Included:
-                    </p>
-                    <ul className="space-y-2.5 mb-7">
-                      {INCLUDED_FEATURES.map((f) => (
-                        <li key={f} className="flex items-center text-body-sm text-on-surface gap-2.5">
-                          <span className="w-5 h-5 rounded-full bg-primary-light text-primary flex items-center justify-center shrink-0 text-xs font-bold">
-                            ✓
-                          </span>
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <a
-                    href={buildWhatsAppUrl(plan.waLabel)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`w-full py-3.5 px-4 rounded-full text-body-sm font-semibold text-center no-underline transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 ${
-                      isSelected || plan.popular
-                        ? "bg-primary text-white shadow-[0_2px_12px_rgba(0,105,72,0.25)] hover:bg-primary-hover"
-                        : "bg-surface-container text-on-surface hover:bg-surface-container-high"
-                    }`}
-                  >
-                    <span>Get Instant Quote</span>
-                    <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
-                  </a>
+        <div className="max-w-xl mx-auto">
+          <div className="ios-card p-7 md:p-8 flex flex-col justify-between transition-all border-2 border-primary relative shadow-apple-hero ring-4 ring-primary/10">
+            {calc.meta?.badge && (
+              <div
+                className={`absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-xs font-bold px-3.5 py-1 rounded-full uppercase tracking-wider shadow-sm ${
+                  calc.extraMonths > 0 ? "bg-emerald-600" : "bg-primary"
+                }`}
+              >
+                {calc.meta.badge}
+              </div>
+            )}
+            <div>
+              <h3 className="text-xl md:text-2xl font-bold text-on-surface mb-1 font-display">
+                {selectedPlan.name}
+              </h3>
+              <p className="text-body-sm text-on-surface-variant mb-5 leading-snug">
+                {selectedPlan.desc}
+              </p>
+
+              {calc.extraMonths > 0 && (
+                <div className="mb-5 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 flex items-center gap-2.5 text-xs font-semibold text-emerald-900">
+                  <span className="material-symbols-outlined text-emerald-700 text-[20px] shrink-0">
+                    celebration
+                  </span>
+                  <span>
+                    36 Months Special Offer: Pay for 36 months &amp; get <strong>4 months extra free</strong> ({calc.totalMonths} months total validity)!
+                  </span>
                 </div>
-              );
-            })}
+              )}
+
+              <div className="mb-6 pb-5 border-b border-black/[0.05]">
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="text-[28px] md:text-[32px] leading-tight font-bold text-on-surface font-display">
+                    ₹{calc.totalBase.toLocaleString("en-IN")}
+                  </span>
+                  <span className="text-body-sm text-on-surface-variant font-medium">
+                    · {selectedPlan.period}
+                  </span>
+                </div>
+                <div className="text-xs text-primary font-bold mt-2">
+                  Configured for {units} residential units (₹{calc.ratePerUnitPeriod}/unit · ₹{calc.ratePerUnitMonth}/unit/mo)
+                </div>
+                <div className="mt-3 space-y-1.5 bg-surface-container-low p-3 rounded-xl border border-black/[0.05]">
+                  {selectedPlan.highlights.map((h) => (
+                    <div key={h} className="text-[12px] text-on-surface-variant flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[14px] text-primary">check_small</span>
+                      <span>{h}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <p className="text-xs font-bold uppercase tracking-wider text-primary mb-3">
+                All Platform Features Included:
+              </p>
+              <ul className="space-y-2.5 mb-7">
+                {INCLUDED_FEATURES.map((f) => (
+                  <li key={f} className="flex items-center text-body-sm text-on-surface gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-primary-light text-primary flex items-center justify-center shrink-0 text-xs font-bold">
+                      ✓
+                    </span>
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <a
+              href={buildWhatsAppUrl(selectedPlan.waLabel)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-3.5 px-4 rounded-full text-body-sm font-semibold text-center no-underline transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 bg-primary text-white shadow-[0_2px_12px_rgba(0,105,72,0.25)] hover:bg-primary-hover"
+            >
+              <span>Get Instant Quote</span>
+              <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+            </a>
           </div>
 
           {/* Alternative Contact Strip */}

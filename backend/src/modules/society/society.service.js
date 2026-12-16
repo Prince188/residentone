@@ -9,19 +9,33 @@ const {
   PLAN_RATES,
   SUBSCRIPTION_PLANS,
   SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
+  SUBSCRIPTION_PRICING,
 } = require("../../shared/types");
 const unitService = require("../unit/unit.service");
 
+function normalizeBillingCycle(billingCycle = "yearly") {
+  if (["semi_annual", "half_yearly", "6months"].includes(billingCycle)) return "semi_annual";
+  if (["24months", "two_years"].includes(billingCycle)) return "24months";
+  if (["36months", "three_years"].includes(billingCycle)) return "36months";
+  return "yearly";
+}
+
 function calculateStandardSubscriptionAmount(unitsCount = 1, billingCycle = "yearly") {
   const units = Math.max(1, Number(unitsCount) || 1);
-  const isSemiAnnual = ["semi_annual", "half_yearly", "6months"].includes(billingCycle);
-  const months = isSemiAnnual ? 6 : 12;
+  const normalized = normalizeBillingCycle(billingCycle);
+  const pricing = SUBSCRIPTION_PRICING[normalized] || SUBSCRIPTION_PRICING.yearly;
+  const months = pricing.months;
+  const extraMonths = pricing.extraMonths || 0;
+  const totalMonths = pricing.totalMonths || months + extraMonths;
   const ratePerUnitMonth = SUBSCRIPTION_PER_UNIT_MONTHLY_RATE;
   const amount = units * ratePerUnitMonth * months;
   return {
     units,
-    isSemiAnnual,
+    billingCycle: normalized,
+    isSemiAnnual: normalized === "semi_annual",
     months,
+    extraMonths,
+    totalMonths,
     ratePerUnitMonth,
     ratePerUnitPeriod: ratePerUnitMonth * months,
     amount,
@@ -423,6 +437,28 @@ class SocietyService {
         estimatedMRR: 0,
         societies: [],
       },
+      standard_24_months: {
+        plan: "standard_24_months",
+        label: "24 Months Plan",
+        rate: "₹144/unit / 24 mos",
+        description: "2-year billing cycle (₹6/unit/mo × 24 months)",
+        societiesCount: 0,
+        activeSocietiesCount: 0,
+        totalUnits: 0,
+        estimatedMRR: 0,
+        societies: [],
+      },
+      standard_36_months: {
+        plan: "standard_36_months",
+        label: "36 Months (+4 Mos Extra)",
+        rate: "₹216/unit / 40 mos",
+        description: "3-year billing cycle with 4 months extra free (₹6/unit/mo × 36 months = 40 months validity)",
+        societiesCount: 0,
+        activeSocietiesCount: 0,
+        totalUnits: 0,
+        estimatedMRR: 0,
+        societies: [],
+      },
       starter: {
         plan: "starter",
         label: "Basic (Legacy)",
@@ -473,7 +509,7 @@ class SocietyService {
       const planKey = plansBreakdown[rawPlan] ? rawPlan : "standard";
       const planInfo = plansBreakdown[planKey];
       const units = soc.totalUnits || 0;
-      const isSemiAnnual = ["semi_annual", "half_yearly", "6months"].includes(soc.subscriptionBilling);
+      const normalizedBilling = normalizeBillingCycle(soc.subscriptionBilling);
 
       let monthlyFee = 0;
       if (planKey === "standard") {
@@ -481,7 +517,13 @@ class SocietyService {
         monthlyFee = calc.monthlyFee;
 
         // Also track into specific duration breakdown
-        const durationKey = isSemiAnnual ? "standard_semi_annual" : "standard_yearly";
+        const durationKeyMap = {
+          semi_annual: "standard_semi_annual",
+          yearly: "standard_yearly",
+          "24months": "standard_24_months",
+          "36months": "standard_36_months",
+        };
+        const durationKey = durationKeyMap[normalizedBilling] || "standard_yearly";
         const durationInfo = plansBreakdown[durationKey];
         if (durationInfo) {
           durationInfo.societiesCount += 1;
@@ -497,7 +539,7 @@ class SocietyService {
             status: soc.status,
             totalUnits: units,
             monthlyFee,
-            subscriptionBilling: isSemiAnnual ? "semi_annual" : "yearly",
+            subscriptionBilling: normalizedBilling,
             subscriptionStartedAt: soc.subscriptionStartedAt,
             subscriptionExpiresAt: soc.subscriptionExpiresAt,
             createdAt: soc.createdAt,
@@ -523,7 +565,7 @@ class SocietyService {
         status: soc.status,
         totalUnits: units,
         monthlyFee,
-        subscriptionBilling: soc.subscriptionBilling || (isSemiAnnual ? "semi_annual" : "yearly"),
+        subscriptionBilling: soc.subscriptionBilling || normalizedBilling,
         subscriptionStartedAt: soc.subscriptionStartedAt,
         subscriptionExpiresAt: soc.subscriptionExpiresAt,
         createdAt: soc.createdAt,
@@ -538,8 +580,7 @@ class SocietyService {
         renewalDate = new Date(soc.subscriptionExpiresAt);
       } else {
         const started = soc.subscriptionStartedAt ? new Date(soc.subscriptionStartedAt) : new Date(soc.createdAt);
-        const isSemiAnnual = ["semi_annual", "half_yearly", "6months"].includes(soc.subscriptionBilling);
-        const months = isSemiAnnual ? 6 : 12;
+        const months = calculateStandardSubscriptionAmount(1, soc.subscriptionBilling).totalMonths;
         renewalDate = new Date(started);
         while (renewalDate <= now) {
           renewalDate.setMonth(renewalDate.getMonth() + months);
@@ -1448,8 +1489,8 @@ class SocietyService {
       const started = society.subscriptionStartedAt ? new Date(society.subscriptionStartedAt) : new Date(society.createdAt || nowPay);
       const prevBilling = society.subscriptionBilling || "monthly";
       const derivedExpiry = new Date(started);
-      if (prevBilling === "yearly") derivedExpiry.setFullYear(derivedExpiry.getFullYear() + 1);
-      else derivedExpiry.setMonth(derivedExpiry.getMonth() + 1);
+      if (prevBilling === "monthly") derivedExpiry.setMonth(derivedExpiry.getMonth() + 1);
+      else derivedExpiry.setMonth(derivedExpiry.getMonth() + calculateStandardSubscriptionAmount(1, prevBilling).totalMonths);
       existingExpiry = derivedExpiry;
     }
 
@@ -1493,11 +1534,15 @@ class SocietyService {
       plan = requestedPlan;
       billingCycle = requestedBillingCycle;
 
-      // Per-unit pricing: ₹6/unit/month (₹36/unit for 6 months, ₹72/unit for 12 months)
+      // Per-unit pricing: ₹6/unit/month (₹36/unit for 6 mos, ₹72/unit for 12 mos, ₹144/unit for 24 mos, ₹216/unit for 36 mos + 4 mos extra)
       const calc = calculateStandardSubscriptionAmount(units, billingCycle);
-      const months = calc.months;
+      billingCycle = calc.billingCycle;
+      const months = calc.totalMonths;
       amount = calc.amount;
       ratePerUnit = calc.ratePerUnitMonth;
+      if (calc.extraMonths > 0) {
+        notes += ` [+${calc.extraMonths} Months Extra Offer: ${calc.totalMonths} months total validity]`;
+      }
 
       if (hasActiveSubscription) {
         baseDate = existingExpiry;

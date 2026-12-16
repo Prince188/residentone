@@ -49,6 +49,8 @@ export const SUBSCRIPTION_PLAN_LABELS = {
   standard: "All-in-One",
   standard_semi_annual: "6 Months Plan",
   standard_yearly: "12 Months Plan",
+  standard_24_months: "24 Months Plan",
+  standard_36_months: "36 Months Plan (+4 Mos Extra)",
   starter: "Basic",
   professional: "Standard",
   enterprise: "Premium",
@@ -67,40 +69,89 @@ export const BILLING_DURATIONS = [
   {
     id: "semi_annual",
     name: "6 Months",
+    fullName: "6 Months (Semi-Annual)",
     subTitle: "Semi-Annual access",
     months: 6,
+    extraMonths: 0,
+    totalMonths: 6,
     ratePerUnitMonth: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
     ratePerUnitPeriod: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE * 6,
     badge: null,
+    offerText: null,
   },
   {
     id: "yearly",
-    name: "12 Months (Annual)",
+    name: "12 Months",
+    fullName: "12 Months (Annual)",
     subTitle: "Annual uninterrupted",
     months: 12,
+    extraMonths: 0,
+    totalMonths: 12,
     ratePerUnitMonth: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
     ratePerUnitPeriod: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE * 12,
-    badge: "BEST VALUE",
+    badge: "POPULAR",
     popular: true,
+    offerText: null,
+  },
+  {
+    id: "24months",
+    name: "24 Months",
+    fullName: "24 Months (2 Years)",
+    subTitle: "2-Year uninterrupted",
+    months: 24,
+    extraMonths: 0,
+    totalMonths: 24,
+    ratePerUnitMonth: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
+    ratePerUnitPeriod: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE * 24,
+    badge: null,
+    offerText: null,
+  },
+  {
+    id: "36months",
+    name: "36 Months",
+    fullName: "36 Months (3 Years)",
+    subTitle: "3-Year + 4 Months Extra Offer",
+    months: 36,
+    extraMonths: 4,
+    totalMonths: 40,
+    ratePerUnitMonth: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE,
+    ratePerUnitPeriod: SUBSCRIPTION_PER_UNIT_MONTHLY_RATE * 36,
+    badge: "+4 MONTHS EXTRA OFFER",
+    popular: true,
+    offerText: "4 Months Extra Free — 40 Months Total Validity",
   },
 ];
 
+export function normalizeBillingCycle(billingCycle = "yearly") {
+  if (["semi_annual", "half_yearly", "6months"].includes(billingCycle)) return "semi_annual";
+  if (["24months", "two_years"].includes(billingCycle)) return "24months";
+  if (["36months", "three_years"].includes(billingCycle)) return "36months";
+  return "yearly";
+}
+
 export function calculateSocietySubscriptionAmount(unitsCount = 1, billingCycle = "yearly") {
   const units = Math.max(1, Number(unitsCount) || 1);
-  const isSemiAnnual = ["semi_annual", "half_yearly", "6months"].includes(billingCycle);
-  const months = isSemiAnnual ? 6 : 12;
+  const normalized = normalizeBillingCycle(billingCycle);
+  const meta = BILLING_DURATIONS.find((d) => d.id === normalized) || BILLING_DURATIONS[1];
+  const months = meta.months;
+  const extraMonths = meta.extraMonths || 0;
+  const totalMonths = meta.totalMonths || months + extraMonths;
   const ratePerUnitMonth = SUBSCRIPTION_PER_UNIT_MONTHLY_RATE;
   const ratePerUnitPeriod = ratePerUnitMonth * months;
   const totalBase = units * ratePerUnitPeriod;
 
   return {
-    isSemiAnnual,
+    billingCycle: normalized,
+    isSemiAnnual: normalized === "semi_annual",
     months,
+    extraMonths,
+    totalMonths,
     units,
     ratePerUnitMonth,
     ratePerUnitPeriod,
     totalBase,
     monthlyRateEffective: units * ratePerUnitMonth,
+    meta,
   };
 }
 

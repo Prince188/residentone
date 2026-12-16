@@ -1394,7 +1394,7 @@ function SuperAdminDashboardView({ user }) {
                 <h3 className="text-body-md font-bold text-on-surface">Subscription Plans & Society Footprint</h3>
               </div>
               <p className="text-label-sm text-on-surface-variant mt-0.5">
-                Active paid societies across billing cycles (₹6/unit/month · ₹36/unit for 6 mos · ₹72/unit for 12 mos)
+                Active paid societies across billing cycles (₹6/unit/month · 6m, 12m, 24m, 36m + 4m extra)
               </p>
             </div>
             <span className="text-[12px] font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-full">
@@ -1402,7 +1402,7 @@ function SuperAdminDashboardView({ user }) {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {/* 1. 6 Months Duration */}
             {(() => {
               const p = plansBreakdown.standard_semi_annual || { label: "6 Months Plan", rate: "₹36/unit / 6 mos", societiesCount: 0, totalUnits: 0, estimatedMRR: 0, societies: [] };
@@ -1465,6 +1465,76 @@ function SuperAdminDashboardView({ user }) {
                     <div className="text-right">
                       <p className="text-body-sm font-black text-primary">₹{p.estimatedMRR.toLocaleString("en-IN")}/mo</p>
                       <span className="text-[10px] font-bold text-primary group-hover:underline flex items-center justify-end gap-0.5">
+                        View Societies <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* 3. 24 Months Duration */}
+            {(() => {
+              const p = plansBreakdown.standard_24_months || { label: "24 Months Plan", rate: "₹144/unit / 24 mos", societiesCount: 0, totalUnits: 0, estimatedMRR: 0, societies: [] };
+              return (
+                <div
+                  onClick={() => setActivePlanModal("standard_24_months")}
+                  className="group rounded-2xl border border-outline-variant bg-surface-container-low/40 hover:bg-surface-container-low p-4 transition-all hover:border-primary cursor-pointer shadow-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full bg-teal-600" />
+                      <span className="text-body-sm font-bold text-on-surface">24 Months (2 Years)</span>
+                    </div>
+                    <span className="text-[11px] font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md">
+                      ₹144/unit / 24 mos
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[12px] text-on-surface-variant">₹6/unit/mo billed for 24 months</p>
+
+                  <div className="mt-4 flex items-baseline justify-between border-t border-outline-variant/60 pt-3">
+                    <div>
+                      <p className="text-headline-sm font-black text-on-surface">{p.societiesCount} {p.societiesCount === 1 ? "Society" : "Societies"}</p>
+                      <p className="text-[11px] text-on-surface-variant">{p.totalUnits} managed units</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-body-sm font-black text-primary">₹{p.estimatedMRR.toLocaleString("en-IN")}/mo</p>
+                      <span className="text-[10px] font-bold text-primary group-hover:underline flex items-center justify-end gap-0.5">
+                        View Societies <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* 4. 36 Months + 4 Months Extra */}
+            {(() => {
+              const p = plansBreakdown.standard_36_months || { label: "36 Months (+4 Mos Extra)", rate: "₹216/unit / 40 mos", societiesCount: 0, totalUnits: 0, estimatedMRR: 0, societies: [] };
+              return (
+                <div
+                  onClick={() => setActivePlanModal("standard_36_months")}
+                  className="group rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/50 hover:bg-emerald-50 p-4 transition-all hover:border-emerald-600 cursor-pointer shadow-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+                      <span className="text-body-sm font-bold text-emerald-900">36 Months (+4 Mos Extra)</span>
+                    </div>
+                    <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
+                      ₹216/unit / 40 mos
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[12px] text-emerald-800">36 mos billed + 4 mos extra free</p>
+
+                  <div className="mt-4 flex items-baseline justify-between border-t border-emerald-200 pt-3">
+                    <div>
+                      <p className="text-headline-sm font-black text-emerald-900">{p.societiesCount} {p.societiesCount === 1 ? "Society" : "Societies"}</p>
+                      <p className="text-[11px] text-emerald-800">{p.totalUnits} managed units</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-body-sm font-black text-emerald-700">₹{p.estimatedMRR.toLocaleString("en-IN")}/mo</p>
+                      <span className="text-[10px] font-bold text-emerald-700 group-hover:underline flex items-center justify-end gap-0.5">
                         View Societies <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
                       </span>
                     </div>

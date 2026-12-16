@@ -22,6 +22,8 @@ export default function ExtendSubscriptionModal({ society, onClose, onSuccess })
     { id: "30_days", label: "+30 Days (1 Month)", days: 30, months: 0 },
     { id: "6_months", label: "+6 Months (Semi-Annual)", days: 0, months: 6, badge: "₹36/unit (₹6/mo)" },
     { id: "12_months", label: "+12 Months (Annual)", days: 0, months: 12, badge: "₹72/unit (₹6/mo)" },
+    { id: "24_months", label: "+24 Months (2 Years)", days: 0, months: 24, badge: "₹144/unit (₹6/mo)" },
+    { id: "36_months", label: "+36 Months (+4 Mos Extra)", days: 0, months: 40, badge: "40 Mos Total Validity" },
   ];
 
   const handleSubmit = async (e) => {
@@ -175,8 +177,10 @@ export default function ExtendSubscriptionModal({ society, onClose, onSuccess })
                 onChange={(e) => setBillingCycle(e.target.value)}
                 className="w-full rounded-lg border border-outline-variant bg-white px-3 py-1.5 text-body-sm font-bold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
               >
-                <option value="yearly">12 Months (₹72/unit • Annual)</option>
                 <option value="semi_annual">6 Months (₹36/unit • Semi-Annual)</option>
+                <option value="yearly">12 Months (₹72/unit • Annual)</option>
+                <option value="24months">24 Months (₹144/unit • 2 Years)</option>
+                <option value="36months">36 Months (₹216/unit • +4 Mos Extra)</option>
               </select>
             </div>
             <div>

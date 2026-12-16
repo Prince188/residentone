@@ -15,7 +15,9 @@ import {
   extendSocietySubscription,
   SOCIETY_TYPE_LABELS,
   SUBSCRIPTION_PLAN_LABELS,
+  BILLING_DURATIONS,
   calculateSocietySubscriptionAmount,
+  normalizeBillingCycle,
   extractApiError,
 } from "../../lib/societies";
 import StatusBadge from "../../components/ui/StatusBadge";
@@ -454,8 +456,10 @@ export default function AdminSocietyDetailPage() {
                 disabled={planMutation.isPending}
                 className="w-full rounded-lg border border-outline-variant bg-white px-3 py-1.5 text-body-sm font-bold text-on-surface focus:border-primary focus:outline-none cursor-pointer disabled:opacity-60"
               >
-                <option value="yearly">12 Months (₹72/unit • Annual)</option>
                 <option value="semi_annual">6 Months (₹36/unit • Semi-Annual)</option>
+                <option value="yearly">12 Months (₹72/unit • Annual)</option>
+                <option value="24months">24 Months (₹144/unit • 2 Years)</option>
+                <option value="36months">36 Months (₹216/unit • +4 Mos Extra)</option>
                 <option value="monthly">Monthly Recurring (Legacy)</option>
               </select>
             </div>
@@ -469,7 +473,10 @@ export default function AdminSocietyDetailPage() {
                 <div>
                   <p className="mt-1.5 text-headline-sm font-black text-primary">
                     ₹{calc.totalBase.toLocaleString("en-IN")}
-                    <span className="text-label-sm font-normal text-on-surface-variant"> / {calc.months} mos</span>
+                    <span className="text-label-sm font-normal text-on-surface-variant">
+                      {" "}
+                      / {calc.extraMonths > 0 ? `${calc.months} + ${calc.extraMonths} mos extra` : `${calc.months} mos`}
+                    </span>
                   </p>
                   <p className="text-[11px] text-on-surface-variant mt-0.5">
                     Effective: ₹{calc.monthlyRateEffective.toLocaleString("en-IN")}/mo ({calc.units} units × ₹{calc.ratePerUnitMonth}/unit/mo)
@@ -480,11 +487,12 @@ export default function AdminSocietyDetailPage() {
           </div>
         </div>
 
-        {/* Real-time Validity Status & Unit Economics Comparison */}
+        {/* Real-time Validity Status & Active Plan Pricing Card */}
         {(() => {
           const meta = getSubscriptionRenewalMeta(society);
-          const calc6m = calculateSocietySubscriptionAmount(society.totalUnits, "semi_annual");
-          const calc12m = calculateSocietySubscriptionAmount(society.totalUnits, "yearly");
+          const normalizedCycle = normalizeBillingCycle(society.subscriptionBilling);
+          const selectedCalc = calculateSocietySubscriptionAmount(society.totalUnits, normalizedCycle);
+          const d = selectedCalc.meta;
           return (
             <div className="rounded-xl border border-outline-variant/80 bg-surface-container-low/30 p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-outline-variant/60 pb-2.5">
@@ -504,26 +512,24 @@ export default function AdminSocietyDetailPage() {
                 </div>
               </div>
 
-              {/* Pricing breakdown for this society */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="rounded-lg border border-outline-variant/60 bg-white p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-body-sm font-bold text-on-surface">6 Months Option</span>
-                    <span className="text-label-sm font-black text-emerald-700">₹{calc6m.totalBase.toLocaleString("en-IN")}</span>
-                  </div>
-                  <p className="text-[11px] text-on-surface-variant mt-1">
-                    {calc6m.units} units × ₹36/unit (6 mos @ ₹6/unit/mo)
-                  </p>
+              {/* Dynamic pricing card reflecting selected Billing Frequency */}
+              <div className="rounded-lg border border-outline-variant/60 bg-white p-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-body-sm font-bold text-on-surface">
+                    {d.fullName}
+                    {selectedCalc.extraMonths > 0 && (
+                      <span className="ml-2 inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-extrabold">
+                        +{selectedCalc.extraMonths} Months Extra Offer ({selectedCalc.totalMonths} Mos Total)
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-label-md font-black text-primary">
+                    ₹{selectedCalc.totalBase.toLocaleString("en-IN")}
+                  </span>
                 </div>
-                <div className="rounded-lg border border-outline-variant/60 bg-white p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-body-sm font-bold text-on-surface">12 Months Option (Annual)</span>
-                    <span className="text-label-sm font-black text-primary">₹{calc12m.totalBase.toLocaleString("en-IN")}</span>
-                  </div>
-                  <p className="text-[11px] text-on-surface-variant mt-1">
-                    {calc12m.units} units × ₹72/unit (12 mos @ ₹6/unit/mo)
-                  </p>
-                </div>
+                <p className="text-[11px] text-on-surface-variant mt-1">
+                  {selectedCalc.units} units × ₹{selectedCalc.ratePerUnitPeriod}/unit ({selectedCalc.months} mos @ ₹{selectedCalc.ratePerUnitMonth}/unit/mo)
+                </p>
               </div>
             </div>
           );

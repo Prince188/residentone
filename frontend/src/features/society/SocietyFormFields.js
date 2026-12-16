@@ -1,7 +1,12 @@
 import { useState } from "react";
 import FormField from "../../components/form/FormField";
 import PhoneInput from "../../components/ui/PhoneInput";
-import { uploadSocietyLogo, calculateSocietySubscriptionAmount } from "../../lib/societies";
+import {
+  uploadSocietyLogo,
+  calculateSocietySubscriptionAmount,
+  BILLING_DURATIONS,
+  normalizeBillingCycle,
+} from "../../lib/societies";
 import { validateCouponCode } from "../../lib/coupons";
 import { validateReferralCode } from "../../lib/referrals";
 
@@ -45,9 +50,7 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
     setValidatingPromo(true);
     setPromoFeedback(null);
     try {
-      const billingCycle = ["semi_annual", "half_yearly", "6months"].includes(values.subscriptionBilling)
-        ? "semi_annual"
-        : "yearly";
+      const billingCycle = normalizeBillingCycle(values.subscriptionBilling);
       const orderAmount = calculateSocietySubscriptionAmount(
         Number(values.totalUnits) || 1,
         billingCycle
@@ -125,12 +128,10 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
     }
   };
 
-  const selectedPlan = values.subscriptionPlan || "standard";
-  const selectedBilling = ["semi_annual", "half_yearly", "6months"].includes(values.subscriptionBilling) ? "semi_annual" : "yearly";
+  const selectedBilling = normalizeBillingCycle(values.subscriptionBilling);
   const rawUnits = Number(values.totalUnits) || 0;
-  const activePlanMeta = PLAN_OPTIONS.find((p) => p.id === selectedPlan) || PLAN_OPTIONS[0];
-  const multiplier = selectedBilling === "yearly" ? 12 : 1;
-  const estimatedCost = rawUnits * activePlanMeta.rate * multiplier;
+  const billingCalc = calculateSocietySubscriptionAmount(rawUnits, selectedBilling);
+  const selectedDurationMeta = billingCalc.meta;
 
   return (
     <div className="space-y-stack-md">
@@ -312,99 +313,106 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
               Choose Subscription Duration
             </p>
             <p className="text-body-xs text-on-surface-variant">
-              ResidentOne All-in-One: ₹6/unit/month · No minimum units required (₹36/unit for 6 mos · ₹72/unit for 12 mos)
+              ResidentOne All-in-One: ₹6/unit/month · Select 6, 12, 24, or 36 months (get 4 months extra free on 36 months!)
             </p>
           </div>
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full shrink-0">
             <span className="material-symbols-outlined text-[14px]">verified</span>
             All Features Unlocked
           </span>
         </div>
 
-        {/* 2 Duration Options: 6 Months & 12 Months */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {/* 6 Months */}
-          {(() => {
-            const isSel = selectedBilling === "semi_annual";
-            const calc = calculateSocietySubscriptionAmount(rawUnits, "semi_annual");
-            return (
-              <div
-                onClick={() => !disabled && onChange("subscriptionBilling", "semi_annual")}
-                className={`relative rounded-xl p-3.5 cursor-pointer border-2 transition-all flex flex-col justify-between ${
-                  isSel
-                    ? "border-primary bg-primary/5 shadow-sm"
-                    : "border-outline-variant/50 bg-surface-container-low hover:border-outline hover:bg-surface-container"
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className={`font-bold text-body-sm ${isSel ? "text-primary" : "text-on-surface"}`}>
-                      6 Months (Semi-Annual)
-                    </span>
-                    <input
-                      type="radio"
-                      name="subscriptionBillingRadio"
-                      checked={isSel}
-                      onChange={() => onChange("subscriptionBilling", "semi_annual")}
-                      className="accent-primary h-4 w-4"
-                    />
-                  </div>
-                  <div className="mt-2 flex items-baseline gap-1">
-                    <span className="text-title-lg font-black text-on-surface">
-                      ₹{calc.totalBase.toLocaleString("en-IN")}
-                    </span>
-                    <span className="text-[11px] text-on-surface-variant">/ 6 mos</span>
-                  </div>
-                  <p className="text-[11px] text-on-surface-variant mt-1">
-                    {rawUnits > 0 ? `${rawUnits} units × ₹36/unit` : "₹36/unit"} (₹6/unit/mo)
-                  </p>
-                </div>
-              </div>
-            );
-          })()}
+        {/* Duration Dropdown */}
+        <div>
+          <label
+            htmlFor="subscriptionBilling"
+            className="block text-label-sm font-semibold text-on-surface mb-1.5"
+          >
+            Subscription Duration
+          </label>
+          <select
+            id="subscriptionBilling"
+            className={`${inputClass} font-semibold cursor-pointer`}
+            value={selectedBilling}
+            onChange={(e) => onChange("subscriptionBilling", e.target.value)}
+            disabled={disabled}
+          >
+            {BILLING_DURATIONS.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.extraMonths > 0
+                  ? `${d.fullName} — +${d.extraMonths} Months Extra Offer (${d.totalMonths} Mos Total)`
+                  : d.fullName}
+              </option>
+            ))}
+          </select>
+        </div>
 
-          {/* 12 Months */}
-          {(() => {
-            const isSel = selectedBilling === "yearly";
-            const calc = calculateSocietySubscriptionAmount(rawUnits, "yearly");
-            return (
-              <div
-                onClick={() => !disabled && onChange("subscriptionBilling", "yearly")}
-                className={`relative rounded-xl p-3.5 cursor-pointer border-2 transition-all flex flex-col justify-between ${
-                  isSel
-                    ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20"
-                    : "border-outline-variant/50 bg-surface-container-low hover:border-outline hover:bg-surface-container"
-                }`}
-              >
-                <span className="absolute -top-2.5 right-3 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
-                  ₹72/UNIT · BEST VALUE
+        {/* Single Dynamic Card Reflecting Selected Duration */}
+        <div
+          className={`relative rounded-xl p-4 border-2 transition-all ${
+            billingCalc.extraMonths > 0
+              ? "border-emerald-600 bg-emerald-50/60 shadow-sm ring-1 ring-emerald-500/20"
+              : "border-primary bg-primary/5 shadow-sm"
+          }`}
+        >
+          {selectedDurationMeta?.badge && (
+            <span
+              className={`absolute -top-2.5 right-3 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-xs ${
+                billingCalc.extraMonths > 0 ? "bg-emerald-600" : "bg-primary"
+              }`}
+            >
+              {selectedDurationMeta.badge}
+            </span>
+          )}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-body-md text-primary">
+                  {selectedDurationMeta?.fullName}
                 </span>
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-body-sm text-primary">
-                      12 Months (Annual)
-                    </span>
-                    <input
-                      type="radio"
-                      name="subscriptionBillingRadio"
-                      checked={isSel}
-                      onChange={() => onChange("subscriptionBilling", "yearly")}
-                      className="accent-primary h-4 w-4"
-                    />
-                  </div>
-                  <div className="mt-2 flex items-baseline gap-1">
-                    <span className="text-title-lg font-black text-primary">
-                      ₹{calc.totalBase.toLocaleString("en-IN")}
-                    </span>
-                    <span className="text-[11px] text-on-surface-variant">/ 12 mos</span>
-                  </div>
-                  <p className="text-[11px] text-on-surface-variant mt-1">
-                    {rawUnits > 0 ? `${rawUnits} units × ₹72/unit` : "₹72/unit"} (₹6/unit/mo)
-                  </p>
-                </div>
+                {billingCalc.extraMonths > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide">
+                    <span className="material-symbols-outlined text-[12px]">redeem</span>
+                    +{billingCalc.extraMonths} Months Free
+                  </span>
+                )}
               </div>
-            );
-          })()}
+              <p className="text-[12px] text-on-surface-variant mt-1">
+                {rawUnits > 0
+                  ? `${rawUnits} units × ₹${billingCalc.ratePerUnitPeriod}/unit`
+                  : `₹${billingCalc.ratePerUnitPeriod}/unit`}{" "}
+                (₹{billingCalc.ratePerUnitMonth}/unit/mo)
+                {billingCalc.extraMonths > 0 &&
+                  ` · ${billingCalc.totalMonths} months total validity`}
+              </p>
+            </div>
+            <div className="sm:text-right">
+              <div className="flex items-baseline sm:justify-end gap-1">
+                <span className="text-title-lg font-black text-primary">
+                  ₹{billingCalc.totalBase.toLocaleString("en-IN")}
+                </span>
+                <span className="text-[11px] text-on-surface-variant">
+                  / {billingCalc.months} mos
+                </span>
+              </div>
+              {billingCalc.extraMonths > 0 && (
+                <p className="text-[11px] font-bold text-emerald-700">
+                  Validity: {billingCalc.totalMonths} Months
+                </p>
+              )}
+            </div>
+          </div>
+
+          {billingCalc.extraMonths > 0 && (
+            <div className="mt-3 rounded-lg bg-emerald-100/80 border border-emerald-300 px-3 py-2 flex items-center gap-2 text-[12px] font-semibold text-emerald-900">
+              <span className="material-symbols-outlined text-emerald-700 text-[18px] shrink-0">
+                celebration
+              </span>
+              <span>
+                36 Months Special Offer: Pay for 36 months and get <strong>4 months extra free</strong> ({billingCalc.totalMonths} months total validity)!
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Live calculated cost preview */}
@@ -415,15 +423,17 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
                 calculate
               </span>
               <span className="text-body-xs text-on-surface">
-                <strong>{rawUnits} units</strong> × ₹{selectedBilling === "semi_annual" ? 36 : 72}/unit (₹6/unit/month)
+                <strong>{rawUnits} units</strong> × ₹{billingCalc.ratePerUnitPeriod}/unit (₹{billingCalc.ratePerUnitMonth}/unit/month)
               </span>
             </div>
             <div className="text-right">
               <span className="text-body-sm font-bold text-primary">
-                Payable: ₹{calculateSocietySubscriptionAmount(rawUnits, selectedBilling).totalBase.toLocaleString("en-IN")}
+                Payable: ₹{billingCalc.totalBase.toLocaleString("en-IN")}
               </span>
               <span className="text-[11px] text-on-surface-variant ml-1 font-medium">
-                ({selectedBilling === "semi_annual" ? "6 Months" : "12 Months"})
+                ({billingCalc.extraMonths > 0
+                  ? `${billingCalc.months} + ${billingCalc.extraMonths} Free = ${billingCalc.totalMonths} Months`
+                  : selectedDurationMeta?.name})
               </span>
             </div>
           </div>

@@ -8,6 +8,7 @@ import {
   extractApiError,
   BILLING_DURATIONS,
   calculateSocietySubscriptionAmount,
+  normalizeBillingCycle,
 } from "../../lib/societies";
 import { openCashfreeCheckout } from "../../lib/cashfree";
 
@@ -54,8 +55,7 @@ export function getSubscriptionRenewalMeta(society) {
     const started = society.subscriptionStartedAt
       ? new Date(society.subscriptionStartedAt)
       : new Date(society.createdAt || Date.now());
-    const isSemiAnnual = ["semi_annual", "half_yearly", "6months"].includes(society.subscriptionBilling);
-    const months = isSemiAnnual ? 6 : 12;
+    const months = calculateSocietySubscriptionAmount(1, society.subscriptionBilling).totalMonths;
     renewalDate = new Date(started);
     renewalDate.setMonth(renewalDate.getMonth() + months);
   }
@@ -105,10 +105,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
 
   useEffect(() => {
     if (activeSociety?.subscriptionBilling) {
-      const cycle = ["semi_annual", "half_yearly", "6months"].includes(activeSociety.subscriptionBilling)
-        ? "semi_annual"
-        : "yearly";
-      setSelectedCycle(cycle);
+      setSelectedCycle(normalizeBillingCycle(activeSociety.subscriptionBilling));
     }
     if (activeSociety?.totalUnits) {
       setTempUnits(activeSociety.totalUnits);
@@ -221,7 +218,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
         }
 
         setSuccessMsg(
-          `Demo Simulation: Subscription ${isPaid ? "renewed" : "activated"} on ResidentOne All-in-One (${calc.months} months).`
+          `Demo Simulation: Subscription ${isPaid ? "renewed" : "activated"} on ResidentOne All-in-One (${calc.extraMonths > 0 ? `${calc.months} + ${calc.extraMonths} extra = ${calc.totalMonths} months` : `${calc.months} months`}).`
         );
         setShowPayModal(false);
 
@@ -273,7 +270,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
             }
 
             setSuccessMsg(
-              `Payment successful! Subscription ${isPaid ? "renewed" : "activated"} on ResidentOne All-in-One (${calc.months} months).`
+              `Payment successful! Subscription ${isPaid ? "renewed" : "activated"} on ResidentOne All-in-One (${calc.extraMonths > 0 ? `${calc.months} + ${calc.extraMonths} extra = ${calc.totalMonths} months` : `${calc.months} months`}).`
             );
             setShowPayModal(false);
 
@@ -348,7 +345,9 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
                 <span>·</span>
                 <span>{units} Units × ₹{calc.ratePerUnitPeriod}/unit (₹{calc.ratePerUnitMonth}/unit/mo)</span>
                 <span>·</span>
-                <span className="text-primary font-bold">₹{totalAmount.toLocaleString("en-IN")} / {calc.months} mos</span>
+                <span className="text-primary font-bold">
+                  ₹{totalAmount.toLocaleString("en-IN")} / {calc.extraMonths > 0 ? `${calc.months} + ${calc.extraMonths} mos free` : `${calc.months} mos`}
+                </span>
               </div>
             </div>
           </div>
@@ -404,53 +403,86 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
               </div>
             )}
 
-            {/* 1. Duration Options */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-outline">
+            {/* 1. Duration Options (Dropdown + Reflected Card) */}
+            <div className="space-y-3">
+              <label
+                htmlFor="modal-billing-duration"
+                className="block text-[11px] font-bold uppercase tracking-wider text-outline"
+              >
                 1. Select Billing Duration
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {BILLING_DURATIONS.map((d) => {
-                  const isSel = selectedCycle === d.id;
-                  const durCalc = calculateSubscriptionAmount(units, d.id);
-                  return (
-                    <div
-                      key={d.id}
-                      onClick={() => setSelectedCycle(d.id)}
-                      className={`relative rounded-2xl p-4 cursor-pointer border-2 transition-all flex flex-col justify-between ${
-                        isSel
-                          ? "border-primary bg-primary/5 shadow-sm"
-                          : "border-outline-variant/60 bg-surface-container-low hover:border-outline"
-                      }`}
-                    >
-                      {d.badge && (
-                        <span className="absolute -top-2.5 right-3 bg-primary text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs">
-                          {d.badge}
-                        </span>
-                      )}
+              </label>
+              <select
+                id="modal-billing-duration"
+                value={selectedCycle}
+                onChange={(e) => setSelectedCycle(e.target.value)}
+                disabled={loading}
+                className="w-full rounded-xl border border-outline-variant bg-white px-3.5 py-2.5 text-body-sm font-bold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
+              >
+                {BILLING_DURATIONS.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.extraMonths > 0
+                      ? `${d.fullName} — +${d.extraMonths} Months Extra Offer (${d.totalMonths} Mos Total)`
+                      : d.fullName}
+                  </option>
+                ))}
+              </select>
+
+              {(() => {
+                const d = calc.meta;
+                return (
+                  <div
+                    className={`relative rounded-2xl p-4 border-2 transition-all ${
+                      calc.extraMonths > 0
+                        ? "border-emerald-600 bg-emerald-50/70 shadow-sm"
+                        : "border-primary bg-primary/5 shadow-sm"
+                    }`}
+                  >
+                    {d.badge && (
+                      <span
+                        className={`absolute -top-2.5 right-3 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-xs ${
+                          calc.extraMonths > 0 ? "bg-emerald-600" : "bg-primary"
+                        }`}
+                      >
+                        {d.badge}
+                      </span>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
                       <div>
-                        <div className="flex items-center justify-between">
-                          <span className={`font-bold text-body-sm ${isSel ? "text-primary" : "text-on-surface"}`}>
-                            {d.name}
-                          </span>
-                          <span className={`h-4 w-4 rounded-full border flex items-center justify-center ${isSel ? "border-primary" : "border-outline"}`}>
-                            {isSel && <span className="h-2 w-2 rounded-full bg-primary" />}
-                          </span>
-                        </div>
-                        <div className="mt-2 flex items-baseline gap-1">
-                          <span className={`text-title-lg font-black ${isSel ? "text-primary" : "text-on-surface"}`}>
-                            ₹{durCalc.totalBase.toLocaleString("en-IN")}
+                        <span className="font-bold text-body-md text-primary block">
+                          {d.fullName}
+                        </span>
+                        <p className="text-[11px] text-on-surface-variant mt-0.5">
+                          ₹{d.ratePerUnitPeriod}/unit (₹{d.ratePerUnitMonth}/unit/mo)
+                          {calc.extraMonths > 0 && ` · ${calc.totalMonths} mos total validity`}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <div className="flex items-baseline justify-end gap-1">
+                          <span className="text-title-lg font-black text-primary">
+                            ₹{calc.totalBase.toLocaleString("en-IN")}
                           </span>
                           <span className="text-[11px] text-on-surface-variant">/ {d.months} mos</span>
                         </div>
-                        <p className="text-[11px] text-on-surface-variant mt-1">
-                          ₹{d.ratePerUnitPeriod}/unit (₹{d.ratePerUnitMonth}/unit/mo)
-                        </p>
+                        {calc.extraMonths > 0 && (
+                          <span className="text-[10px] font-extrabold text-emerald-700">
+                            +{calc.extraMonths} Months Extra Free
+                          </span>
+                        )}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                    {calc.extraMonths > 0 && (
+                      <div className="mt-3 rounded-xl bg-emerald-100/90 border border-emerald-300 px-3 py-2 flex items-center gap-2 text-[11.5px] font-semibold text-emerald-900">
+                        <span className="material-symbols-outlined text-emerald-700 text-[16px] shrink-0">
+                          celebration
+                        </span>
+                        <span>
+                          Special Offer: Get <strong>4 months extra free</strong> on 36-month plan ({calc.totalMonths} months total validity)!
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* 2. Included Features & Unit Allowance */}
@@ -463,6 +495,9 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
               </div>
               <p className="text-[12px] text-on-surface-variant">
                 <strong>{units} Units:</strong> {units} × ₹{calc.ratePerUnitMonth}/unit/month × {calc.months} months = ₹{calc.totalBase.toLocaleString("en-IN")}
+                {calc.extraMonths > 0 && (
+                  <span className="font-bold text-emerald-700"> (+{calc.extraMonths} mos extra = {calc.totalMonths} mos validity)</span>
+                )}
               </p>
               <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-primary/10">
                 {INCLUDED_FEATURES.slice(0, 6).map((f, i) => (
