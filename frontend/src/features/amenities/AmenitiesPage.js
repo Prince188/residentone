@@ -2,11 +2,20 @@ import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveSociety, selectActiveMembership } from "../../stores/society.store";
-import { getAmenities, getSlots, bookAmenity, extractApiError, getAmenityMeta } from "../../lib/amenities";
+import {
+  getAmenities,
+  getSlots,
+  bookAmenity,
+  createAmenityOrder,
+  verifyAmenityPayment,
+  extractApiError,
+  getAmenityMeta,
+} from "../../lib/amenities";
+import { openCashfreeCheckout } from "../../lib/cashfree";
 import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 
-function SlotButton({ slot, onBook, disabled }) {
+function SlotButton({ slot, onBook, disabled, isChosen, isPaidAmenity }) {
   const isWholeDay = slot.slot === "full_day";
   const display = isWholeDay ? "Whole Day" : slot.slot;
   const isFull = slot.isFull || slot.available <= 0;
@@ -19,6 +28,8 @@ function SlotButton({ slot, onBook, disabled }) {
       className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border p-3.5 text-left transition-all ${
         isFull
           ? "border-outline-variant/60 bg-surface-container-low/60 text-outline cursor-not-allowed opacity-60"
+          : isChosen
+          ? "border-primary bg-primary/10 ring-2 ring-primary shadow-xs cursor-pointer"
           : "border-outline-variant bg-surface-container-lowest hover:border-primary hover:bg-primary/5 hover:shadow-xs cursor-pointer"
       }`}
     >
@@ -44,10 +55,10 @@ function SlotButton({ slot, onBook, disabled }) {
           <span className="material-symbols-outlined text-[14px]">
             {isWholeDay ? "calendar_month" : "schedule"}
           </span>
-          {isFull ? "Unavailable" : "Instant Book"}
+          {isFull ? "Unavailable" : isPaidAmenity ? (isChosen ? "Selected" : "Pay & Book") : "Instant Book"}
         </span>
         <span className="font-semibold text-primary group-hover:underline">
-          {!isFull && "Select →"}
+          {!isFull && (isChosen ? "Selected ✓" : "Select →")}
         </span>
       </div>
     </button>
@@ -131,6 +142,9 @@ export default function AmenitiesPage() {
 
   const [selected, setSelected] = useState(null);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [chosenSlot, setChosenSlot] = useState(null);
+  const [feeInfo, setFeeInfo] = useState(null);
+  const [verifyingOnline, setVerifyingOnline] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
@@ -160,11 +174,83 @@ export default function AmenitiesPage() {
     onSuccess: () => {
       setMsg("Booking confirmed successfully! You can view it in your history.");
       setErr("");
+      setChosenSlot(null);
+      setFeeInfo(null);
       queryClient.invalidateQueries({ queryKey: ["amenity-slots"] });
-      setTimeout(() => setMsg(""), 3500);
+      queryClient.invalidateQueries({ queryKey: ["amenity-my-bookings"] });
+      setTimeout(() => setMsg(""), 4000);
     },
     onError: (e) => {
       setErr(extractApiError(e, "Booking failed. Please check your society dues or try another slot."));
+      setMsg("");
+    },
+  });
+
+  const payOnlineMut = useMutation({
+    mutationFn: ({ amenityId, payload }) => createAmenityOrder(amenityId, payload).then((r) => r.data.data),
+    onSuccess: async (order, variables) => {
+      setFeeInfo(order);
+      setErr("");
+      const amenityId = variables.amenityId;
+
+      if (order.isMock) {
+        setVerifyingOnline(true);
+        try {
+          await verifyAmenityPayment(amenityId, {
+            orderId: order.id,
+            paymentId: `pay_mock_${Date.now()}`,
+            signature: `sig_mock_${Date.now()}`,
+          });
+          setMsg(`Payment successful (mock) — ₹${order.total} paid. Booking confirmed!`);
+          setChosenSlot(null);
+          setFeeInfo(null);
+          queryClient.invalidateQueries({ queryKey: ["amenity-slots"] });
+          queryClient.invalidateQueries({ queryKey: ["amenity-my-bookings"] });
+        } catch (e) {
+          setErr(extractApiError(e, "Mock payment verification failed."));
+        } finally {
+          setVerifyingOnline(false);
+        }
+        return;
+      }
+
+      if (order.paymentSessionId) {
+        try {
+          await openCashfreeCheckout({
+            paymentSessionId: order.paymentSessionId,
+            mode: order.env || "sandbox",
+            onSuccess: async () => {
+              setVerifyingOnline(true);
+              try {
+                await verifyAmenityPayment(amenityId, {
+                  orderId: order.id,
+                  cfOrderId: order.cfOrderId,
+                });
+                setMsg(`Payment successful — ₹${order.total} paid. Booking confirmed!`);
+                setChosenSlot(null);
+                setFeeInfo(null);
+                queryClient.invalidateQueries({ queryKey: ["amenity-slots"] });
+                queryClient.invalidateQueries({ queryKey: ["amenity-my-bookings"] });
+              } catch (e) {
+                setErr(extractApiError(e, "Payment could not be verified yet. Please check My Bookings."));
+              } finally {
+                setVerifyingOnline(false);
+              }
+            },
+            onFailure: (failure) => {
+              setErr(failure?.message || "Payment cancelled or failed.");
+            },
+          });
+        } catch (e) {
+          setErr(e?.message || "Failed to launch Cashfree checkout.");
+        }
+        return;
+      }
+
+      setErr("Online payment session could not be initialized.");
+    },
+    onError: (e) => {
+      setErr(extractApiError(e, "Failed to initiate online payment."));
       setMsg("");
     },
   });
@@ -176,10 +262,17 @@ export default function AmenitiesPage() {
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
     setDate(d.toISOString().slice(0, 10));
+    setChosenSlot(null);
+    setFeeInfo(null);
   };
 
   const selectedMeta = selected ? getAmenityMeta(selected.name, selected.type) : null;
   const isSelectedWholeDay = selected?.bookingMode === "full_day";
+  const isPaidSelected = selected?.type === "paid" && Number(selected?.price) > 0;
+  const basePrice = Number(selected?.price) || 0;
+  const gatewayFee = feeInfo?.fee ?? Math.ceil(basePrice * 0.02 * 1.18);
+  const totalPayable = feeInfo?.total ?? basePrice + gatewayFee;
+  const isBusy = bookMut.isPending || payOnlineMut.isPending || verifyingOnline;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -283,6 +376,8 @@ export default function AmenitiesPage() {
                 isSelected={selected?.id === a.id}
                 onSelect={(item) => {
                   setSelected(item);
+                  setChosenSlot(null);
+                  setFeeInfo(null);
                   setErr("");
                   setMsg("");
                 }}
@@ -344,7 +439,11 @@ export default function AmenitiesPage() {
                 type="date"
                 value={date}
                 min={minDate}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setChosenSlot(null);
+                  setFeeInfo(null);
+                }}
                 className="rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 py-1.5 text-body-sm font-semibold text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
@@ -376,19 +475,21 @@ export default function AmenitiesPage() {
                           </p>
                         </div>
 
-                        <div className="pt-2">
-                          <button
-                            type="button"
-                            onClick={() => bookMut.mutate({ amenityId: selected.id, payload: { date, slot: "full_day" } })}
-                            disabled={bookMut.isPending || isFull}
-                            className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-3 text-label-md font-bold text-on-primary hover:opacity-90 disabled:opacity-50 transition-opacity shadow-sm cursor-pointer"
-                          >
-                            <span className="material-symbols-outlined text-[20px]">
-                              {bookMut.isPending ? "hourglass_top" : "event"}
-                            </span>
-                            {bookMut.isPending ? "Reserving..." : isFull ? "Fully Booked" : `Book Whole Day (${selected.type === "paid" ? `₹${selected.price}` : "Free"})`}
-                          </button>
-                        </div>
+                        {!isPaidSelected && (
+                          <div className="pt-2">
+                            <button
+                              type="button"
+                              onClick={() => bookMut.mutate({ amenityId: selected.id, payload: { date, slot: "full_day" } })}
+                              disabled={isBusy || isFull}
+                              className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-3 text-label-md font-bold text-on-primary hover:opacity-90 disabled:opacity-50 transition-opacity shadow-sm cursor-pointer"
+                            >
+                              <span className="material-symbols-outlined text-[20px]">
+                                {isBusy ? "hourglass_top" : "event"}
+                              </span>
+                              {isBusy ? "Reserving..." : isFull ? "Fully Booked" : "Book Whole Day (Free)"}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })()
@@ -401,7 +502,9 @@ export default function AmenitiesPage() {
                     <span className="material-symbols-outlined text-[18px] text-primary">schedule</span>
                     Available Time Slots for {new Date(date).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
                   </h3>
-                  <span className="text-[12px] text-outline">Click any slot to book</span>
+                  <span className="text-[12px] text-outline">
+                    {isPaidSelected ? "Select a slot to choose payment method" : "Click any slot to book"}
+                  </span>
                 </div>
 
                 {slotsQuery.isLoading ? (
@@ -420,16 +523,155 @@ export default function AmenitiesPage() {
                       <SlotButton
                         key={s.slot}
                         slot={s}
-                        disabled={bookMut.isPending}
-                        onBook={(slot) =>
-                          bookMut.mutate({ amenityId: selected.id, payload: { date, slot } })
-                        }
+                        isPaidAmenity={isPaidSelected}
+                        isChosen={isPaidSelected && chosenSlot === s.slot}
+                        disabled={isBusy}
+                        onBook={(slot) => {
+                          if (isPaidSelected) {
+                            setChosenSlot(slot);
+                            setFeeInfo(null);
+                            setErr("");
+                          } else {
+                            bookMut.mutate({ amenityId: selected.id, payload: { date, slot } });
+                          }
+                        }}
                       />
                     ))}
                   </div>
                 )}
               </div>
             )}
+
+            {/* Payment Method Panel for Paid Amenities */}
+            {isPaidSelected && (() => {
+              const targetSlot = isSelectedWholeDay ? "full_day" : chosenSlot;
+              const wholeDaySlot = slotsQuery.data?.[0];
+              const wholeDayFull = isSelectedWholeDay && (wholeDaySlot?.isFull || (wholeDaySlot && wholeDaySlot.available <= 0));
+              if (!targetSlot || wholeDayFull) return null;
+
+              return (
+                <div className="mt-5 rounded-2xl border border-outline-variant bg-surface-container-low/50 p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/60 pb-3">
+                    <div>
+                      <h3 className="text-body-md font-bold text-on-surface flex items-center gap-2">
+                        <span className="material-symbols-outlined text-primary text-[20px]">payments</span>
+                        Choose Payment Method
+                      </h3>
+                      <p className="text-label-sm text-on-surface-variant mt-0.5">
+                        {selected.name} · {date} · {targetSlot === "full_day" ? "Whole Day" : targetSlot}
+                      </p>
+                    </div>
+                    {!isSelectedWholeDay && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setChosenSlot(null);
+                          setFeeInfo(null);
+                        }}
+                        className="text-label-sm font-semibold text-outline hover:text-on-surface cursor-pointer"
+                      >
+                        Change slot
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Online Payment (Cashfree) */}
+                    <div className="rounded-xl border-2 border-primary bg-primary/5 p-4 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="material-symbols-outlined text-primary text-[20px]">credit_card</span>
+                          <p className="text-body-md font-semibold text-on-surface">Pay Online (UPI / Cards / Net Banking)</p>
+                          <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-on-primary">
+                            Instant
+                          </span>
+                        </div>
+                        <div className="mt-3 space-y-1 rounded-lg bg-white p-3 text-body-sm">
+                          <div className="flex justify-between">
+                            <span className="text-on-surface-variant">Amenity charge</span>
+                            <span className="font-semibold text-on-surface">₹{basePrice.toLocaleString("en-IN")}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-on-surface-variant">Gateway fee (2% + GST)</span>
+                            <span className="font-semibold text-on-surface">+₹{gatewayFee.toLocaleString("en-IN")}</span>
+                          </div>
+                          <div className="flex justify-between border-t border-outline-variant pt-2 font-bold">
+                            <span>Total you pay</span>
+                            <span className="text-primary">₹{totalPayable.toLocaleString("en-IN")}</span>
+                          </div>
+                        </div>
+                        <p className="mt-2 text-label-sm text-on-surface-variant">
+                          Society gets full ₹{basePrice.toLocaleString("en-IN")} — Cashfree keeps fee. Slot confirms immediately.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          payOnlineMut.mutate({
+                            amenityId: selected.id,
+                            payload: { date, slot: targetSlot },
+                          })
+                        }
+                        className="mt-3 w-full rounded-full bg-primary px-4 py-2.5 text-label-md font-semibold text-on-primary hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                      >
+                        {payOnlineMut.isPending
+                          ? "Creating order..."
+                          : verifyingOnline
+                          ? "Verifying payment..."
+                          : `Pay ₹${totalPayable.toLocaleString("en-IN")} Online (Cashfree)`}
+                      </button>
+                    </div>
+
+                    {/* Pay Cash at Office */}
+                    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="material-symbols-outlined text-on-surface-variant text-[20px]">storefront</span>
+                          <p className="text-body-md font-semibold text-on-surface">Pay Cash at Office</p>
+                          <span className="ml-auto rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                            No fee
+                          </span>
+                        </div>
+                        <p className="mt-2 text-body-sm text-on-surface-variant">
+                          Pay <span className="font-semibold text-on-surface">₹{basePrice.toLocaleString("en-IN")} only</span> cash at the society office. No gateway fee.
+                        </p>
+                        <div className="mt-3 rounded-lg bg-amber-50 p-3 text-label-sm text-amber-800">
+                          <span className="font-semibold">Save ₹{gatewayFee.toLocaleString("en-IN")}</span> by paying cash — admin will record your booking at the office.
+                        </div>
+                      </div>
+                      {canManage ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Record offline cash booking of ₹${basePrice.toLocaleString("en-IN")} for ${selected.name} (${date}, ${
+                                  targetSlot === "full_day" ? "Whole Day" : targetSlot
+                                })?`
+                              )
+                            ) {
+                              bookMut.mutate({
+                                amenityId: selected.id,
+                                payload: { date, slot: targetSlot, paymentMethod: "cash" },
+                              });
+                            }
+                          }}
+                          className="mt-3 w-full rounded-full bg-emerald-700 px-4 py-2.5 text-label-md font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+                        >
+                          {bookMut.isPending ? "Recording Cash Booking..." : "Record Cash Booking (Admin)"}
+                        </button>
+                      ) : (
+                        <div className="mt-3 rounded-full border border-outline-variant bg-surface-container-low py-2 text-center text-label-sm font-medium text-on-surface-variant">
+                          Visit society office to book with cash
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </section>
       )}

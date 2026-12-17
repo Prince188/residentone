@@ -51,6 +51,20 @@ class AmenityController {
     } catch (e) { next(e); }
   }
 
+  async createOrder(req, res, next) {
+    try {
+      const order = await amenityService.createPaymentOrder(req.societyId, req.params.id, req.userId, req.membership, req.body);
+      res.status(201).json({ success: true, data: order });
+    } catch (e) { next(e); }
+  }
+
+  async verifyPayment(req, res, next) {
+    try {
+      const booking = await amenityService.verifyPayment(req.societyId, req.params.id, req.userId, req.body);
+      res.json({ success: true, data: booking });
+    } catch (e) { next(e); }
+  }
+
   async cancel(req, res, next) {
     try {
       const booking = await amenityService.cancel(req.societyId, req.params.bookingId, req.userId, req.membership.role);

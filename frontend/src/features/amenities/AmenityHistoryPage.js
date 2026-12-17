@@ -32,8 +32,20 @@ function BookingCard({ b, onCancel, cancelling }) {
             <span className="material-symbols-outlined text-[13px]">{isWholeDay ? "event" : "schedule"}</span> {isWholeDay ? "Whole Day" : b.slot}
           </span>
           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-label-sm font-semibold ${b.amount ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
-            <span className="material-symbols-outlined text-[13px]">payments</span> {b.amount ? `₹${b.amount}${isWholeDay ? "/day" : ""}` : "Free"}
+            <span className="material-symbols-outlined text-[13px]">payments</span>{" "}
+            {b.amount ? `₹${b.amount}${isWholeDay ? "/day" : ""}${b.method ? ` · ${b.method}` : ""}` : "Free"}
           </span>
+          {b.unitLabel && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface-container-high px-2 py-0.5 text-label-sm font-medium text-on-surface-variant">
+              <span className="material-symbols-outlined text-[13px]">home</span>{" "}
+              {/^(house|flat)\b/i.test(b.unitLabel) ? b.unitLabel : `Flat ${b.unitLabel}`}
+            </span>
+          )}
+          {b.receiptNo && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface-container-high px-2 py-0.5 text-label-sm font-mono text-on-surface-variant">
+              {b.receiptNo}
+            </span>
+          )}
         </div>
         <p className="mt-2 flex items-center gap-1 text-label-sm text-outline">
           <span className="material-symbols-outlined text-[12px]">schedule</span>

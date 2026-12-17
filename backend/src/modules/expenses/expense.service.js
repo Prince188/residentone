@@ -141,29 +141,44 @@ class ExpenseService {
     const society = await Society.findById(societyId).lean();
     const societyName = society?.name || "Society Expenses";
 
-    const filter = { societyId, isActive: { $ne: false }, isCancelled: { $ne: true } };
+    const { from, to } = query || {};
+    const conditions = [{ societyId, isActive: { $ne: false }, isCancelled: { $ne: true } }];
     let eventTitle = "All Society Expenses";
     let eventSubtitle = "Complete Expense Ledger";
 
     if (query.eventId === "general") {
       eventTitle = "General Operations & Utilities";
       eventSubtitle = "Maintenance, Utilities, Staff & Operational Vouchers";
-      filter.eventId = null;
-      filter.$or = [{ eventTag: { $in: ["", null] } }, { eventTag: { $exists: false } }];
+      conditions.push({ eventId: null });
+      conditions.push({ $or: [{ eventTag: { $in: ["", null] } }, { eventTag: { $exists: false } }] });
     } else if (query.eventId && query.eventId !== "all") {
       const eventDoc = await SocietyEvent.findById(query.eventId).lean();
       if (eventDoc) {
         eventTitle = eventDoc.name || "Society Event";
         eventSubtitle = `${eventDoc.category ? eventDoc.category.toUpperCase() : "EVENT"} · Status: ${eventDoc.status || "active"}`;
-        filter.$or = [
-          { eventId: query.eventId },
-          { eventTag: eventDoc.name },
-          { event: eventDoc.name },
-        ];
+        conditions.push({
+          $or: [
+            { eventId: query.eventId },
+            { eventTag: eventDoc.name },
+            { event: eventDoc.name },
+          ],
+        });
       } else {
-        filter.eventId = query.eventId;
+        conditions.push({ eventId: query.eventId });
       }
     }
+
+    if (from || to) {
+      const dateCond = {};
+      if (from) dateCond.$gte = new Date(`${from}T00:00:00.000+05:30`);
+      if (to) dateCond.$lte = new Date(`${to}T23:59:59.999+05:30`);
+      conditions.push({ expenseDate: dateCond });
+      const fromStr = from ? new Date(`${from}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "Start";
+      const toStr = to ? new Date(`${to}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "Present";
+      eventSubtitle += ` · Period: ${fromStr} to ${toStr}`;
+    }
+
+    const filter = conditions.length === 1 ? conditions[0] : { $and: conditions };
 
     const expenses = await Expense.find(filter)
       .populate("createdById", "name")
@@ -302,7 +317,8 @@ class ExpenseService {
 
     const buffer = await workbook.xlsx.writeBuffer();
     const cleanFilenameTitle = eventTitle.replace(/[^a-zA-Z0-9_-]/g, "_");
-    const filename = `${cleanFilenameTitle}_Expenses_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const dateTag = from && to ? `${from}_to_${to}` : from ? `from_${from}` : to ? `to_${to}` : new Date().toISOString().slice(0, 10);
+    const filename = `${cleanFilenameTitle}_Expenses_${dateTag}.xlsx`;
 
     return { buffer, filename, eventTitle, totalSpent };
   }

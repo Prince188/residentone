@@ -1,6 +1,7 @@
 const { MaintenancePayment, MaintenanceCycle } = require("../maintenance/maintenance.model");
 const { CollectionUnitPayment, Collection } = require("../collections/collection.model");
 const { SubscriptionPayment } = require("../society/subscription-payment.model");
+const { Booking, Amenity } = require("../amenity/amenity.model");
 const { Society } = require("../society/society.model");
 const logger = require("../../config/logger");
 const socketHelper = require("../../socket");
@@ -137,6 +138,102 @@ class PaymentService {
 
       logger.info(`Society subscription marked paid via Cashfree webhook for society ${subPayment.societyId}`);
       return { handled: true, type: "subscription", paymentId: subPayment._id };
+    }
+
+    // 4. Check if order matches an Amenity Booking payment
+    const amenityBooking = await Booking.findOne({
+      $or: [
+        { orderId: orderId },
+        { cfOrderId: orderId },
+        { razorpayOrderId: orderId },
+      ],
+    });
+
+    if (amenityBooking) {
+      if (amenityBooking.status === "booked" && amenityBooking.gatewayStatus === "paid") {
+        logger.info(`Amenity booking already marked paid for order ${orderId}`);
+        return { handled: true, type: "amenity", alreadyPaid: true };
+      }
+
+      const amenity = await Amenity.findById(amenityBooking.amenityId).lean();
+      if (amenity) {
+        const bookedCount = await Booking.countDocuments({
+          societyId: amenityBooking.societyId,
+          amenityId: amenityBooking.amenityId,
+          date: amenityBooking.date,
+          slot: amenityBooking.slot,
+          status: "booked",
+          isActive: true,
+          _id: { $ne: amenityBooking._id },
+        });
+        if (bookedCount >= amenity.capacity) {
+          logger.warn(`Amenity slot capacity exceeded on webhook for booking ${amenityBooking._id}`);
+          return { handled: false, reason: "slot_capacity_exceeded" };
+        }
+      }
+
+      amenityBooking.status = "booked";
+      amenityBooking.isActive = true;
+      amenityBooking.gatewayStatus = "paid";
+      amenityBooking.paymentGateway = "cashfree";
+      amenityBooking.method = "Cashfree";
+      amenityBooking.cashfreePaymentId = cfPaymentId;
+      amenityBooking.paidOn = payment?.payment_time ? new Date(payment.payment_time) : new Date();
+      amenityBooking.receiptNo =
+        amenityBooking.receiptNo ||
+        `AMN-${String(amenityBooking.amenityId).slice(-4).toUpperCase()}-${Date.now().toString().slice(-6)}`;
+      if (!amenityBooking.residentName && !amenityBooking.ownerName) {
+        if (amenityBooking.unitId) {
+          const snap = await resolveUnitResidentSnapshot(
+            amenityBooking.societyId,
+            amenityBooking.unitId,
+            amenityBooking.userId || amenityBooking.recordedBy
+          );
+          Object.assign(amenityBooking, snap);
+        }
+        if (!amenityBooking.unitLabel && amenityBooking.unitId) {
+          const { Unit } = require("../unit/unit.model");
+          const unitDoc = await Unit.findById(amenityBooking.unitId).select("label doorNo block unitNumber").lean();
+          if (unitDoc) {
+            amenityBooking.unitLabel = unitDoc.label || unitDoc.doorNo || (unitDoc.unitNumber ? String(unitDoc.unitNumber) : null);
+            amenityBooking.unitBlock = amenityBooking.unitBlock || unitDoc.block || null;
+          }
+        }
+      }
+      await amenityBooking.save();
+
+      logger.info(`Amenity booking marked paid via Cashfree webhook: ${amenityBooking._id}`);
+
+      try {
+        socketHelper.emitToSociety(String(amenityBooking.societyId), "amenity:payment_success", {
+          bookingId: amenityBooking._id,
+          amenityId: amenityBooking.amenityId,
+          userId: amenityBooking.userId,
+          date: amenityBooking.date,
+          slot: amenityBooking.slot,
+          amount: amenityBooking.amount,
+        });
+      } catch (_) {}
+
+      try {
+        const { notificationService } = require("../notification/notification.service");
+        const slotText = amenityBooking.slot === "full_day" ? "Full Day" : amenityBooking.slot;
+        notificationService.createNotification({
+          societyId: amenityBooking.societyId,
+          userId: amenityBooking.userId,
+          title: "Amenity Booking Confirmed",
+          body: `Booking confirmed for ${amenity?.name || "Amenity"} on ${amenityBooking.date} (${slotText}). Amount ₹${amenityBooking.amount} (Cashfree).`,
+          type: "amenity",
+          link: "/amenities/history",
+          metadata: {
+            bookingId: String(amenityBooking._id),
+            amenityId: String(amenityBooking.amenityId),
+            receiptNo: amenityBooking.receiptNo,
+          },
+        }).catch(() => {});
+      } catch (_) {}
+
+      return { handled: true, type: "amenity", bookingId: amenityBooking._id };
     }
 
     logger.warn(`No pending payment found matching Cashfree orderId ${orderId}`);

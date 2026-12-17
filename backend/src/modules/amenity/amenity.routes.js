@@ -3,7 +3,13 @@ const amenityController = require("./amenity.controller");
 const { authenticate, requireSociety } = require("../../middlewares/auth.middleware");
 const { resolveSocietyContext } = require("../../middlewares/society.context.middleware");
 const { validate } = require("../../middlewares/validate.middleware");
-const { createAmenitySchema, updateAmenitySchema, bookAmenitySchema } = require("./amenity.validation");
+const {
+  createAmenitySchema,
+  updateAmenitySchema,
+  bookAmenitySchema,
+  createAmenityOrderSchema,
+  verifyAmenityPaymentSchema,
+} = require("./amenity.validation");
 const { requirePermission } = require("../../middlewares/permission.middleware");
 
 const router = express.Router();
@@ -17,8 +23,10 @@ router.get("/bookings/all", requirePermission("manage_amenities"), (req, res, ne
 router.get("/:id", (req, res, next) => amenityController.getById(req, res, next));
 router.get("/:id/slots", (req, res, next) => amenityController.slots(req, res, next));
 
-// Booking (all members)
+// Booking & Online Payment (all members)
 router.post("/:id/book", validate(bookAmenitySchema), (req, res, next) => amenityController.book(req, res, next));
+router.post("/:id/create-order", validate(createAmenityOrderSchema), (req, res, next) => amenityController.createOrder(req, res, next));
+router.post("/:id/verify-payment", validate(verifyAmenityPaymentSchema), (req, res, next) => amenityController.verifyPayment(req, res, next));
 router.post("/bookings/:bookingId/cancel", (req, res, next) => amenityController.cancel(req, res, next));
 
 // Permission-based: manage_amenities (0% difference via Manage Permissions)

@@ -28,6 +28,29 @@ const updateAmenitySchema = z.object({
 const bookAmenitySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
   slot: z.string().trim().min(1, "Slot is required").optional().default("full_day"),
+  paymentMethod: z.enum(["free", "cash", "online"]).optional(),
 });
 
-module.exports = { createAmenitySchema, updateAmenitySchema, bookAmenitySchema };
+const createAmenityOrderSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
+  slot: z.string().trim().min(1, "Slot is required").optional().default("full_day"),
+});
+
+const verifyAmenityPaymentSchema = z.object({
+  orderId: z.string().trim().optional(),
+  cfOrderId: z.string().trim().optional(),
+  razorpayOrderId: z.string().trim().optional(),
+  paymentId: z.string().trim().optional(),
+  cfPaymentId: z.string().trim().optional(),
+  razorpayPaymentId: z.string().trim().optional(),
+  signature: z.string().trim().optional(),
+  razorpaySignature: z.string().trim().optional(),
+});
+
+module.exports = {
+  createAmenitySchema,
+  updateAmenitySchema,
+  bookAmenitySchema,
+  createAmenityOrderSchema,
+  verifyAmenityPaymentSchema,
+};

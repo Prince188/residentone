@@ -4,6 +4,7 @@ const { CollectionPayment } = require("../collections/collection.model");
 const Expense = require("../expenses/expense.model");
 const { Booking } = require("../amenity/amenity.model");
 const { SocietyEvent } = require("../events/event.model");
+const { buildUnitHistoryIndex, resolveRecordDisplayResident } = require("../../shared/utils/resident-snapshot");
 
 class WalletService {
   async getSummary(societyId) {
@@ -45,8 +46,26 @@ class WalletService {
     })
       .populate("amenityId", "name")
       .populate("userId", "name phone")
-      .populate("unitId", "label unitNumber block");
+      .populate({
+        path: "unitId",
+        select: "label unitNumber block doorNo ownerId tenantId",
+        populate: [
+          { path: "ownerId", select: "name phone" },
+          { path: "tenantId", select: "name phone" },
+        ],
+      });
     const totalAmenitiesIncome = bookings.reduce((sum, b) => sum + (b.amount || 0), 0);
+
+    const bookingUnitIds = [
+      ...new Set(
+        bookings
+          .filter((b) => b.unitId && !b.residentName && !b.ownerName && !b.tenantName)
+          .map((b) => String(b.unitId._id || b.unitId))
+      ),
+    ];
+    const bookingHistoryIndex = bookingUnitIds.length
+      ? await buildUnitHistoryIndex(societyId, bookingUnitIds)
+      : new Map();
 
     // 5. Expenses Outflow
     const expenses = await Expense.find({
@@ -151,17 +170,32 @@ class WalletService {
 
     bookings.forEach((b) => {
       const amenityName = b.amenityId?.name || "Amenity";
-      const unitLabel = b.unitId ? `Flat ${b.unitId.label || b.unitId.unitNumber}` : (b.userId?.name || "Resident");
+      const display = resolveRecordDisplayResident(
+        b,
+        b.unitId,
+        b.unitId ? bookingHistoryIndex.get(String(b.unitId._id || b.unitId)) : [],
+        b.paidOn || b.createdAt
+      );
+      const flatName = b.unitLabel || b.unitId?.label || b.unitId?.unitNumber || b.unitId?.doorNo;
+      const residentDisplay = b.residentName || display.residentName || b.userId?.name || "Resident";
+      const unitLabel = flatName ? `Flat ${flatName}` : residentDisplay;
       transactions.push({
         id: b._id,
         type: "income",
         source: "Amenity",
         title: `${amenityName} Booking — ${unitLabel}`,
-        subtitle: `Date: ${b.date} (${b.slot})`,
+        subtitle: `Date: ${b.date} (${b.slot})${flatName && residentDisplay ? ` · ${residentDisplay}` : ""}`,
         amount: b.amount || 0,
-        date: b.createdAt || new Date(b.date),
-        receiptNo: "AMN-BOOK",
-        meta: { amenityName, date: b.date, slot: b.slot },
+        date: b.paidOn || b.createdAt || new Date(b.date),
+        receiptNo: b.receiptNo || "AMN-BOOK",
+        meta: {
+          amenityName,
+          date: b.date,
+          slot: b.slot,
+          method: b.method || "Cash",
+          residentName: residentDisplay,
+          ownerName: b.ownerName || display.ownerName || null,
+        },
       });
     });
 

@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { tenantPlugin } = require("../../shared/plugins/tenant.plugin");
+const { RESIDENT_SNAPSHOT_SCHEMA_FIELDS } = require("../../shared/utils/resident-snapshot");
 
 const amenitySchema = new mongoose.Schema(
   {
@@ -93,6 +94,17 @@ const bookingSchema = new mongoose.Schema(
       ref: "Unit",
       default: null,
     },
+    unitLabel: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+    unitBlock: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+    ...RESIDENT_SNAPSHOT_SCHEMA_FIELDS,
     date: {
       type: String, // YYYY-MM-DD
       required: true,
@@ -105,13 +117,79 @@ const bookingSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["booked", "cancelled"],
+      enum: ["pending_payment", "booked", "cancelled"],
       default: "booked",
     },
     // For paid amenities
     amount: {
       type: Number,
       default: 0,
+    },
+    fee: {
+      type: Number,
+      default: 0,
+    },
+    totalAmount: {
+      type: Number,
+      default: 0,
+    },
+    method: {
+      type: String,
+      default: "Free",
+    },
+    paymentGateway: {
+      type: String,
+      enum: ["free", "cash", "razorpay", "cashfree", "mock"],
+      default: "free",
+    },
+    gatewayStatus: {
+      type: String,
+      enum: ["free", "cash", "created", "paid", "failed"],
+      default: "free",
+    },
+    orderId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    cfOrderId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    paymentSessionId: {
+      type: String,
+      default: null,
+    },
+    cashfreePaymentId: {
+      type: String,
+      default: null,
+    },
+    razorpayOrderId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    razorpayPaymentId: {
+      type: String,
+      default: null,
+    },
+    razorpaySignature: {
+      type: String,
+      default: null,
+    },
+    receiptNo: {
+      type: String,
+      default: null,
+    },
+    paidOn: {
+      type: Date,
+      default: null,
+    },
+    recordedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
     isActive: {
       type: Boolean,

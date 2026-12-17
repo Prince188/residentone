@@ -1481,9 +1481,27 @@ class MaintenanceService {
   }
 
   // Excel export for a cycle - same shape as collections with separate Maintenance & Penalty
-  async generateExcelBuffer(societyId, cycle) {
+  async generateExcelBuffer(societyId, cycle, options = {}) {
+    const { from, to } = options || {};
     const unitsResult = await this.getCycleUnits(societyId, cycle, { all: true });
-    const units = Array.isArray(unitsResult) ? unitsResult : (unitsResult?.items || []);
+    const rawUnits = Array.isArray(unitsResult) ? unitsResult : (unitsResult?.items || []);
+
+    let units = rawUnits;
+    let filterPeriodLabel = "";
+    if (from || to) {
+      units = rawUnits.filter((u) => {
+        if (!u.paidOn) return false;
+        const d = new Date(u.paidOn);
+        if (Number.isNaN(d.getTime())) return false;
+        const ymd = d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        if (from && ymd < from) return false;
+        if (to && ymd > to) return false;
+        return true;
+      });
+      const fromStr = from ? new Date(`${from}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "Start";
+      const toStr = to ? new Date(`${to}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "Present";
+      filterPeriodLabel = `  •  Paid Period: ${fromStr} to ${toStr}`;
+    }
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "ResidentOne";
@@ -1533,7 +1551,7 @@ class MaintenanceService {
     const dueStr = cycle.dueDate ? new Date(cycle.dueDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-";
     const ownerStr = `Owner ₹${Number(cycle.ownerAmount || cycle.amount || 0).toLocaleString("en-IN")}`;
     const renterStr = `Renter ₹${Number(cycle.renterAmount || cycle.amount || 0).toLocaleString("en-IN")}`;
-    subCell.value = `${period}  •  ${ownerStr} / ${renterStr}  •  Due ${dueStr}`;
+    subCell.value = `${period}  •  ${ownerStr} / ${renterStr}  •  Due ${dueStr}${filterPeriodLabel}`;
     subCell.font = { size: 10, italic: true, color: { argb: "FF49454F" } };
     subCell.alignment = { horizontal: "center", vertical: "middle" };
     sheet.getRow(2).height = 20;

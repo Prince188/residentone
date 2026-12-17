@@ -13,8 +13,10 @@ class WalletController {
 
   async exportExcel(req, res, next) {
     try {
-      const buffer = await excelService.generateTreasuryReport(req.societyId);
-      const filename = `Society_Financial_Report_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const { from, to } = req.query;
+      const buffer = await excelService.generateTreasuryReport(req.societyId, { from, to });
+      const dateTag = from && to ? `${from}_to_${to}` : from ? `from_${from}` : to ? `to_${to}` : new Date().toISOString().slice(0, 10);
+      const filename = `Society_Financial_Report_${dateTag}.xlsx`;
 
       res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);

@@ -8,14 +8,31 @@ const { Booking } = require("../amenity/amenity.model");
 const Expense = require("../expenses/expense.model");
 const { SocietyEvent } = require("../events/event.model");
 const { Society } = require("../society/society.model");
+const { buildUnitHistoryIndex, resolveRecordDisplayResident } = require("../../shared/utils/resident-snapshot");
 
 class ExcelReportService {
-  async generateTreasuryReport(societyId) {
+  async generateTreasuryReport(societyId, options = {}) {
+    const { from, to } = options || {};
     const society = await Society.findById(societyId).lean();
     const societyName = society?.name || "Society Treasury";
 
+    const isInDateRange = (rawDate) => {
+      if (!from && !to) return true;
+      if (!rawDate) return false;
+      const d = new Date(rawDate);
+      if (Number.isNaN(d.getTime())) return false;
+      const ymd = d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      if (from && ymd < from) return false;
+      if (to && ymd > to) return false;
+      return true;
+    };
+
+    const periodLabel = from || to
+      ? ` · Period: ${from ? new Date(`${from}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "Start"} to ${to ? new Date(`${to}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "Present"}`
+      : "";
+
     // 1. Fetch raw data across collections
-    const [events, maintenancePayments, donations, collections, collectionPayments, bookings, expenses] = await Promise.all([
+    const [events, rawMaintenancePayments, rawDonations, collections, rawCollectionPayments, rawBookings, rawExpenses] = await Promise.all([
       SocietyEvent.find({ societyId, isActive: true }).lean(),
       MaintenancePayment.find({ societyId, isActive: { $ne: false }, isReversed: { $ne: true }, gatewayStatus: { $in: ["paid", "cash"] } })
         .populate("unitId", "label unitNumber block")
@@ -32,13 +49,26 @@ class ExcelReportService {
       Booking.find({ societyId, status: "booked", isActive: { $ne: false }, amount: { $gt: 0 } })
         .populate("amenityId", "name")
         .populate("userId", "name phone")
-        .populate("unitId", "label unitNumber block")
+        .populate({
+          path: "unitId",
+          select: "label unitNumber block doorNo ownerId tenantId",
+          populate: [
+            { path: "ownerId", select: "name phone" },
+            { path: "tenantId", select: "name phone" },
+          ],
+        })
         .lean(),
       Expense.find({ societyId, isActive: { $ne: false }, isCancelled: { $ne: true } })
         .populate("createdById", "name")
         .populate("eventId", "name")
         .lean(),
     ]);
+
+    const maintenancePayments = rawMaintenancePayments.filter((p) => isInDateRange(p.paidOn || p.createdAt));
+    const donations = rawDonations.filter((d) => isInDateRange(d.collectedAt || d.createdAt));
+    const collectionPayments = rawCollectionPayments.filter((cp) => isInDateRange(cp.paidOn || cp.createdAt));
+    const bookings = rawBookings.filter((b) => isInDateRange(b.paidOn || b.createdAt || b.date));
+    const expenses = rawExpenses.filter((e) => isInDateRange(e.expenseDate || e.createdAt));
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "ResidentOne Platform";
@@ -70,7 +100,7 @@ class ExcelReportService {
       sheet.addRow([]);
     };
 
-    applyHeader(masterSheet, "MASTER FINANCIAL TREASURY STATEMENT", "All Income & Expense Ledger");
+    applyHeader(masterSheet, "MASTER FINANCIAL TREASURY STATEMENT", `All Income & Expense Ledger${periodLabel}`);
 
     // Master Aggregations
     const totalMaintenance = maintenancePayments.reduce((s, p) => s + (p.totalAmount || p.amount || 0), 0);
@@ -145,15 +175,34 @@ class ExcelReportService {
       });
     });
 
+    const bookingUnitIds = [
+      ...new Set(
+        bookings
+          .filter((b) => b.unitId && !b.residentName && !b.ownerName && !b.tenantName)
+          .map((b) => String(b.unitId._id || b.unitId))
+      ),
+    ];
+    const bookingHistoryIndex = bookingUnitIds.length
+      ? await buildUnitHistoryIndex(societyId, bookingUnitIds)
+      : new Map();
+
     bookings.forEach((b) => {
-      const uLabel = b.unitId ? `Flat ${b.unitId.label || b.unitId.unitNumber}` : (b.userId?.name || "Resident");
+      const display = resolveRecordDisplayResident(
+        b,
+        b.unitId,
+        b.unitId ? bookingHistoryIndex.get(String(b.unitId._id || b.unitId)) : [],
+        b.paidOn || b.createdAt
+      );
+      const flatName = b.unitLabel || b.unitId?.label || b.unitId?.unitNumber || b.unitId?.doorNo;
+      const residentDisplay = b.residentName || display.residentName || b.userId?.name || "Resident";
+      const uLabel = flatName ? `Flat ${flatName} (${residentDisplay})` : residentDisplay;
       stream.push({
-        date: b.createdAt || new Date(b.date),
+        date: b.paidOn || b.createdAt || new Date(b.date),
         type: "INCOME (+)",
         source: "Amenity Booking",
         desc: `${b.amenityId?.name || "Amenity"} Booking — ${uLabel}`,
-        mode: "Online/Cash",
-        ref: "AMN-BOOK",
+        mode: b.method || "Cash",
+        ref: b.receiptNo || "AMN-BOOK",
         amount: b.amount || 0,
       });
     });
@@ -249,7 +298,7 @@ class ExcelReportService {
       const sheet = workbook.addWorksheet(cleanSheetName);
       sheet.properties.defaultRowHeight = 20;
 
-      applyHeader(sheet, `${evInfo.name.toUpperCase()} — EVENT FINANCIAL STATEMENT`, "Dedicated Inflow & Outflow Audit");
+      applyHeader(sheet, `${evInfo.name.toUpperCase()} — EVENT FINANCIAL STATEMENT`, `Dedicated Inflow & Outflow Audit${periodLabel}`);
 
       // SECTION A: SPECIAL COLLECTIONS (Per-Flat Drive)
       sheet.addRow(["SECTION A: SPECIAL COLLECTIONS (PER-FLAT DRIVE)", "", "", "", "", "", ""]);

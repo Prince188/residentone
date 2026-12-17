@@ -7,6 +7,8 @@ export const updateAmenity = (id, payload) => api.patch(`/amenities/${id}`, payl
 export const deleteAmenity = (id) => api.delete(`/amenities/${id}`);
 export const getSlots = (id, date) => api.get(`/amenities/${id}/slots`, { params: { date } });
 export const bookAmenity = (id, payload) => api.post(`/amenities/${id}/book`, payload);
+export const createAmenityOrder = (id, payload) => api.post(`/amenities/${id}/create-order`, payload);
+export const verifyAmenityPayment = (id, payload) => api.post(`/amenities/${id}/verify-payment`, payload);
 export const cancelBooking = (bookingId) => api.post(`/amenities/bookings/${bookingId}/cancel`);
 export const getMyBookings = () => api.get("/amenities/bookings/my");
 export const getAllBookings = (params) => api.get("/amenities/bookings/all", { params });
