@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
-import { BILLING_DURATIONS, calculateSocietySubscriptionAmount } from "../../lib/societies";
+import { BILLING_DURATIONS } from "../../lib/societies";
 
 export const INCLUDED_FEATURES = [
   "Full Society Management & Admin Portal",
@@ -119,7 +119,8 @@ export default function PricingPage() {
   };
 
   const selectedPlan = planDetailsMap[billing] || planDetailsMap.yearly;
-  const calc = calculateSocietySubscriptionAmount(units, billing);
+  const selectedDuration =
+    BILLING_DURATIONS.find((d) => d.id === billing) || BILLING_DURATIONS[1];
 
   return (
     <main className="flex-grow bg-surface">
@@ -266,13 +267,13 @@ export default function PricingPage() {
       <section className="py-8 md:py-14 px-4 sm:px-margin-mobile md:px-margin-desktop bg-surface">
         <div className="max-w-xl mx-auto">
           <div className="ios-card p-7 md:p-8 flex flex-col justify-between transition-all border-2 border-primary relative shadow-apple-hero ring-4 ring-primary/10">
-            {calc.meta?.badge && (
+            {selectedDuration?.badge && (
               <div
                 className={`absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-xs font-bold px-3.5 py-1 rounded-full uppercase tracking-wider shadow-sm ${
-                  calc.extraMonths > 0 ? "bg-emerald-600" : "bg-primary"
+                  selectedDuration.extraMonths > 0 ? "bg-emerald-600" : "bg-primary"
                 }`}
               >
-                {calc.meta.badge}
+                {selectedDuration.badge}
               </div>
             )}
             <div>
@@ -283,13 +284,13 @@ export default function PricingPage() {
                 {selectedPlan.desc}
               </p>
 
-              {calc.extraMonths > 0 && (
+              {selectedDuration.extraMonths > 0 && (
                 <div className="mb-5 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 flex items-center gap-2.5 text-xs font-semibold text-emerald-900">
                   <span className="material-symbols-outlined text-emerald-700 text-[20px] shrink-0">
                     celebration
                   </span>
                   <span>
-                    36 Months Special Offer: Pay for 36 months &amp; get <strong>4 months extra free</strong> ({calc.totalMonths} months total validity)!
+                    36 Months Special Offer: Choose 36 months &amp; get <strong>4 months extra free</strong> ({selectedDuration.totalMonths} months total validity)!
                   </span>
                 </div>
               )}
@@ -297,14 +298,14 @@ export default function PricingPage() {
               <div className="mb-6 pb-5 border-b border-black/[0.05]">
                 <div className="flex items-baseline gap-2 flex-wrap">
                   <span className="text-[28px] md:text-[32px] leading-tight font-bold text-on-surface font-display">
-                    ₹{calc.totalBase.toLocaleString("en-IN")}
+                    {selectedPlan.headline}
                   </span>
                   <span className="text-body-sm text-on-surface-variant font-medium">
                     · {selectedPlan.period}
                   </span>
                 </div>
                 <div className="text-xs text-primary font-bold mt-2">
-                  Configured for {units} residential units (₹{calc.ratePerUnitPeriod}/unit · ₹{calc.ratePerUnitMonth}/unit/mo)
+                  Tailored for {units} residential units
                 </div>
                 <div className="mt-3 space-y-1.5 bg-surface-container-low p-3 rounded-xl border border-black/[0.05]">
                   {selectedPlan.highlights.map((h) => (
@@ -335,7 +336,7 @@ export default function PricingPage() {
               rel="noopener noreferrer"
               className="w-full py-3.5 px-4 rounded-full text-body-sm font-semibold text-center no-underline transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 bg-primary text-white shadow-[0_2px_12px_rgba(0,105,72,0.25)] hover:bg-primary-hover"
             >
-              <span>Get Instant Quote</span>
+              <span>Get Instant Quote on WhatsApp</span>
               <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
             </a>
           </div>
