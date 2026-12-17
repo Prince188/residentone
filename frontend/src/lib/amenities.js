@@ -12,6 +12,8 @@ export const verifyAmenityPayment = (id, payload) => api.post(`/amenities/${id}/
 export const cancelBooking = (bookingId) => api.post(`/amenities/bookings/${bookingId}/cancel`);
 export const getMyBookings = () => api.get("/amenities/bookings/my");
 export const getAllBookings = (params) => api.get("/amenities/bookings/all", { params });
+export const exportAmenityBookingsExcel = (params = {}) =>
+  api.get("/amenities/bookings/export", { responseType: "blob", params });
 
 export function extractApiError(error, fallback) {
   return error?.response?.data?.error?.message || fallback;

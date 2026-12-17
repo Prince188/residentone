@@ -20,6 +20,7 @@ router.use(authenticate, resolveSocietyContext, requireSociety);
 router.get("/", (req, res, next) => amenityController.list(req, res, next));
 router.get("/bookings/my", (req, res, next) => amenityController.myBookings(req, res, next));
 router.get("/bookings/all", requirePermission("manage_amenities"), (req, res, next) => amenityController.allBookings(req, res, next));
+router.get("/bookings/export", requirePermission("manage_amenities"), (req, res, next) => amenityController.exportBookingsExcel(req, res, next));
 router.get("/:id", (req, res, next) => amenityController.getById(req, res, next));
 router.get("/:id/slots", (req, res, next) => amenityController.slots(req, res, next));
 

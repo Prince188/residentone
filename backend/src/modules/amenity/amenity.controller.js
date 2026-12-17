@@ -67,7 +67,7 @@ class AmenityController {
 
   async cancel(req, res, next) {
     try {
-      const booking = await amenityService.cancel(req.societyId, req.params.bookingId, req.userId, req.membership.role);
+      const booking = await amenityService.cancel(req.societyId, req.params.bookingId, req.userId, req.membership);
       res.json({ success: true, data: booking });
     } catch (e) { next(e); }
   }
@@ -81,8 +81,35 @@ class AmenityController {
 
   async allBookings(req, res, next) {
     try {
-      const bookings = await amenityService.allBookings(req.societyId, req.query.amenityId, req.query.date);
+      const bookings = await amenityService.allBookings(req.societyId, {
+        amenityId: req.query.amenityId,
+        date: req.query.date,
+        from: req.query.from,
+        to: req.query.to,
+        status: req.query.status,
+      });
       res.json({ success: true, data: bookings });
+    } catch (e) { next(e); }
+  }
+
+  async exportBookingsExcel(req, res, next) {
+    try {
+      const buffer = await amenityService.generateBookingsExcelBuffer(req.societyId, req.query);
+      const { from, to } = req.query;
+      const dateTag =
+        from && to
+          ? `${from}_to_${to}`
+          : from
+          ? `from_${from}`
+          : to
+          ? `to_${to}`
+          : new Date().toISOString().slice(0, 10);
+      const filename = `amenity_bookings_${dateTag}.xlsx`;
+
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.setHeader("Content-Length", buffer.length);
+      res.send(buffer);
     } catch (e) { next(e); }
   }
 }

@@ -11,6 +11,7 @@ import {
   downloadClientExpenseCsv,
 } from "../../lib/expenses";
 import { getEvent } from "../../lib/events";
+import ExcelDateRangeModal from "../../components/ui/ExcelDateRangeModal";
 
 export default function EventExpenseDetailsPage() {
   const { eventId } = useParams();
@@ -21,6 +22,7 @@ export default function EventExpenseDetailsPage() {
 
   const [search, setSearch] = useState("");
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -90,12 +92,17 @@ export default function EventExpenseDetailsPage() {
     return eventExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   }, [eventExpenses]);
 
-  const handleDownloadExcel = async () => {
+  const handleDownloadExcel = async ({ from, to } = {}) => {
+    const dateTag = from && to ? `${from}_to_${to}` : from ? `from_${from}` : to ? `to_${to}` : new Date().toISOString().slice(0, 10);
+    const params = { eventId };
+    if (from) params.from = from;
+    if (to) params.to = to;
+
     try {
       setExporting(true);
       // Try backend endpoint first
       try {
-        const res = await exportExpensesExcel({ eventId });
+        const res = await exportExpensesExcel(params);
         const blob = new Blob([res.data], {
           type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         });
@@ -103,7 +110,7 @@ export default function EventExpenseDetailsPage() {
         const link = document.createElement("a");
         const cleanName = eventName.replace(/[^a-zA-Z0-9_-]/g, "_");
         link.href = url;
-        link.setAttribute("download", `${cleanName}_Expenses_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        link.setAttribute("download", `${cleanName}_Expenses_${dateTag}.xlsx`);
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -114,8 +121,11 @@ export default function EventExpenseDetailsPage() {
           eventName,
           expenses: eventExpenses,
           societyName,
+          fromDate: from || "",
+          toDate: to || "",
         });
       }
+      setExportOpen(false);
       setToastMsg(`Downloaded Excel for ${eventName}`);
       setTimeout(() => setToastMsg(""), 3500);
     } catch (err) {
@@ -187,7 +197,7 @@ export default function EventExpenseDetailsPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <button
-            onClick={handleDownloadExcel}
+            onClick={() => setExportOpen(true)}
             disabled={exporting || eventExpenses.length === 0}
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary/95 transition-all shadow-sm active:scale-95 disabled:opacity-50"
           >
@@ -301,7 +311,7 @@ export default function EventExpenseDetailsPage() {
           </div>
 
           <button
-            onClick={handleDownloadExcel}
+            onClick={() => setExportOpen(true)}
             disabled={exporting || eventExpenses.length === 0}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
           >
@@ -453,6 +463,15 @@ export default function EventExpenseDetailsPage() {
           </div>
         </div>
       )}
+
+      <ExcelDateRangeModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        onExport={handleDownloadExcel}
+        isExporting={exporting}
+        title={`Export ${eventName} Excel`}
+        subtitle="Download all records or filter by From / To date"
+      />
     </div>
   );
 }

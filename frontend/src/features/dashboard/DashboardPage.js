@@ -31,7 +31,8 @@ const adminCards = [
   { icon: "account_balance_wallet", label: "Society Wallet", to: "/wallet" },
   { icon: "verified", label: "Verify Receipt", to: "/verify" },
   { icon: "edit_square", label: "Create Notice", to: "/notices/new" },
-  { icon: "event_available", label: "Manage Amenities", to: "/amenities/manage" },
+  { icon: "event_available", label: "Manage Amenities", to: "/amenities/manage", perm: "manage_amenities" },
+  { icon: "event_note", label: "Amenities Booking", to: "/amenities/bookings", perm: "manage_amenities" },
   { icon: "how_to_vote", label: "Create Poll", to: "/polls/new" },
   { icon: "assignment", label: "Create Survey", to: "/surveys/new" },
   { icon: "groups", label: "Manage Committee", to: "/committee" },
@@ -2201,6 +2202,7 @@ export default function DashboardPage() {
     "Create Collection": "manage_collections",
     "Create Notice": "create_notice",
     "Manage Amenities": "manage_amenities",
+    "Amenities Booking": "manage_amenities",
     "Create Poll": "create_poll",
     "Create Survey": "create_survey",
     "Manage Committee": "manage_committee",
@@ -2234,7 +2236,7 @@ export default function DashboardPage() {
       const wingDuesTo = firstWing ? `/dues?wing=${encodeURIComponent(firstWing)}` : "/dues";
       return adminCards
         .filter((card) =>
-          ["Manage Wing", "Manage Maintenance", "Create Poll", "Create Survey", "Create Notice"].includes(card.label) &&
+          ["Manage Wing", "Manage Maintenance", "Create Poll", "Create Survey", "Create Notice", "Manage Amenities", "Amenities Booking"].includes(card.label) &&
           hasPermissionForMembership(activeMembership, cardPermissionMap[card.label] || "create_poll", customPermissions)
         )
         .map((card) =>
@@ -2246,12 +2248,17 @@ export default function DashboardPage() {
     if (isCommitteeRole) {
       return adminCards.filter((card) => {
         if (card.label === "Manage Society" || card.label === "Manage Wing") return false;
-        const perm = cardPermissionMap[card.label];
+        const perm = cardPermissionMap[card.label] || card.perm;
         if (!perm) return true;
         return hasPermissionForMembership(activeMembership, perm, customPermissions);
       });
     }
-    return [];
+    return adminCards.filter((card) => {
+      if (card.label === "Manage Society" || card.label === "Manage Wing") return false;
+      const perm = cardPermissionMap[card.label] || card.perm;
+      if (!perm) return false;
+      return hasPermissionForMembership(activeMembership, perm, customPermissions);
+    });
   })();
 
   const filteredWingCards = (() => {
@@ -2659,8 +2666,8 @@ export default function DashboardPage() {
         <CardSection title="Wing Admin" cards={filteredAdminCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} isAdmin={isAdmin} />
       )}
 
-      {isCommitteeRole && roleTitle && filteredAdminCards.length > 0 && (
-        <CardSection title={roleTitle} cards={filteredAdminCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} isAdmin={isAdmin} />
+      {!isAdmin && !isWingOnly && filteredAdminCards.length > 0 && (
+        <CardSection title={roleTitle || "Management"} cards={filteredAdminCards} variant="admin" badges={badges} isLocked={isLocked} isSubscriptionUnpaid={isSubscriptionUnpaid} isAdmin={isAdmin} />
       )}
 
       {isAdmin && !isCommitteeRole && filteredAdminCards.length > 0 && (

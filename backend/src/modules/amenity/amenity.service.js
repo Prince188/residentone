@@ -4,7 +4,7 @@ const { AppError } = require("../../shared/utils/errors");
 const { Society } = require("../society/society.model");
 const { User } = require("../user/user.model");
 const { Unit } = require("../unit/unit.model");
-const { hasPermission } = require("../../shared/permissions");
+const { hasPermission, hasPermissionForMembership } = require("../../shared/permissions");
 const socketHelper = require("../../socket");
 const {
   resolveUnitResidentSnapshot,
@@ -109,10 +109,15 @@ class AmenityService {
     }));
   }
 
-  async canManageAmenities(societyId, role) {
+  async canManageAmenities(societyId, roleOrMembership) {
+    const role = typeof roleOrMembership === "string" ? roleOrMembership : roleOrMembership?.role;
+    const membership = typeof roleOrMembership === "object" && roleOrMembership ? roleOrMembership : null;
     if (["super_admin", "society_admin"].includes(role)) return true;
     try {
       const society = await Society.findById(societyId).select("rolePermissions").lean();
+      if (membership) {
+        return hasPermissionForMembership(membership, "manage_amenities", society?.rolePermissions);
+      }
       return hasPermission(role, "manage_amenities", society?.rolePermissions);
     } catch (_) {
       return false;
@@ -275,7 +280,7 @@ class AmenityService {
 
     const isPaid = amenity.type === "paid" && Number(amenity.price) > 0;
     if (isPaid) {
-      const isAdmin = await this.canManageAmenities(societyId, membership?.role);
+      const isAdmin = await this.canManageAmenities(societyId, membership || membership?.role);
       if (!isAdmin) {
         throw new AppError(
           "Online payment is required to book this paid amenity. Please pay online or visit the society office to pay in cash.",
@@ -522,16 +527,10 @@ class AmenityService {
     return pendingBooking;
   }
 
-  async cancel(societyId, bookingId, userId, role) {
+  async cancel(societyId, bookingId, userId, roleOrMembership) {
     const booking = await Booking.findOne({ _id: bookingId, societyId, isActive: true });
     if (!booking) throw new AppError("Booking not found", 404);
-    let isAdmin = ["super_admin", "society_admin"].includes(role);
-    if (!isAdmin) {
-      try {
-        const society = await Society.findById(societyId).select("rolePermissions").lean();
-        isAdmin = hasPermission(role, "manage_amenities", society?.rolePermissions);
-      } catch {}
-    }
+    const isAdmin = await this.canManageAmenities(societyId, roleOrMembership);
     if (!isAdmin && String(booking.userId) !== String(userId)) {
       throw new AppError("You can only cancel your own bookings", 403);
     }
@@ -631,10 +630,24 @@ class AmenityService {
     return this.enrichBookingsWithResidentSnapshot(societyId, bookings);
   }
 
-  async allBookings(societyId, amenityId, date) {
+  async allBookings(societyId, filtersOrAmenityId, legacyDate) {
+    const opts =
+      filtersOrAmenityId && typeof filtersOrAmenityId === "object" && !filtersOrAmenityId._bsontype
+        ? filtersOrAmenityId
+        : { amenityId: filtersOrAmenityId, date: legacyDate };
+
+    const { amenityId, date, from, to, status } = opts || {};
     const filter = { societyId, isActive: true, status: { $in: ["booked", "cancelled"] } };
-    if (amenityId) filter.amenityId = amenityId;
-    if (date) filter.date = date;
+    if (amenityId && amenityId !== "all") filter.amenityId = amenityId;
+    if (status && ["booked", "cancelled"].includes(status)) filter.status = status;
+    if (date) {
+      filter.date = date;
+    } else if (from || to) {
+      filter.date = {};
+      if (from) filter.date.$gte = String(from);
+      if (to) filter.date.$lte = String(to);
+    }
+
     const bookings = await Booking.find(filter)
       .populate("amenityId", "name type price")
       .populate("userId", "name phone")
@@ -646,9 +659,186 @@ class AmenityService {
           { path: "tenantId", select: "name phone" },
         ],
       })
-      .sort({ date: -1, slot: 1 })
+      .sort({ date: -1, createdAt: -1, slot: 1 })
       .lean();
     return this.enrichBookingsWithResidentSnapshot(societyId, bookings);
+  }
+
+  async generateBookingsExcelBuffer(societyId, options = {}) {
+    const ExcelJS = require("exceljs");
+    const { from, to, amenityId, status } = options || {};
+
+    const [society, bookings] = await Promise.all([
+      Society.findById(societyId).select("name").lean(),
+      this.allBookings(societyId, { amenityId, from, to, status }),
+    ]);
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "ResidentOne";
+    workbook.created = new Date();
+    workbook.properties.date1904 = false;
+
+    const sheet = workbook.addWorksheet("Amenity Bookings", {
+      properties: { tabColor: { argb: "FF006948" } },
+      pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    });
+
+    const totalCols = 12;
+    const widths = [8, 20, 22, 14, 16, 16, 24, 15, 14, 13, 12, 16];
+    widths.forEach((w, idx) => {
+      sheet.getColumn(idx + 1).width = w;
+    });
+
+    // Title row
+    sheet.mergeCells(1, 1, 1, totalCols);
+    const titleCell = sheet.getCell("A1");
+    titleCell.value = `${society?.name || "Society"} - Amenities Booking Report`;
+    titleCell.font = { size: 16, bold: true, color: { argb: "FF002116" } };
+    titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6F5EE" } };
+    titleCell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    titleCell.border = {
+      top: { style: "thin", color: { argb: "FF85E0BA" } },
+      left: { style: "thin", color: { argb: "FF85E0BA" } },
+      bottom: { style: "thin", color: { argb: "FF85E0BA" } },
+      right: { style: "thin", color: { argb: "FF85E0BA" } },
+    };
+    sheet.getRow(1).height = 30;
+
+    // Subtitle row
+    sheet.mergeCells(2, 1, 2, totalCols);
+    const subCell = sheet.getCell("A2");
+    let filterPeriodLabel = "All Dates";
+    if (from && to) {
+      filterPeriodLabel = `Period: ${new Date(from).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} to ${new Date(to).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`;
+    } else if (from) {
+      filterPeriodLabel = `From: ${new Date(from).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`;
+    } else if (to) {
+      filterPeriodLabel = `To: ${new Date(to).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`;
+    }
+    const bookedCount = bookings.filter((b) => b.status === "booked").length;
+    const cancelledCount = bookings.filter((b) => b.status === "cancelled").length;
+    const totalRevenue = bookings
+      .filter((b) => b.status === "booked")
+      .reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+    subCell.value = `${filterPeriodLabel}  •  Total: ${bookings.length}  •  Booked: ${bookedCount}  •  Cancelled: ${cancelledCount}  •  Collected: ₹${totalRevenue.toLocaleString("en-IN")}`;
+    subCell.font = { size: 10, italic: true, color: { argb: "FF49454F" } };
+    subCell.alignment = { horizontal: "center", vertical: "middle" };
+    sheet.getRow(2).height = 20;
+
+    // Spacer
+    sheet.mergeCells(3, 1, 3, totalCols);
+    sheet.getCell("A3").value = "";
+    sheet.getRow(3).height = 8;
+
+    // Header row
+    const headers = [
+      "Sr No",
+      "Receipt No",
+      "Amenity",
+      "Booking Date",
+      "Slot",
+      "House / Flat",
+      "Resident Name",
+      "Phone",
+      "Amount (₹)",
+      "Method",
+      "Status",
+      "Booked On",
+    ];
+    const headerRow = sheet.getRow(4);
+    headerRow.values = headers;
+    headerRow.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+    headerRow.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    headerRow.height = 24;
+    headerRow.eachCell((cell) => {
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF006948" } };
+      cell.border = {
+        top: { style: "thin", color: { argb: "FF004D34" } },
+        left: { style: "thin", color: { argb: "FF004D34" } },
+        bottom: { style: "thin", color: { argb: "FF004D34" } },
+        right: { style: "thin", color: { argb: "FF004D34" } },
+      };
+    });
+    sheet.views = [{ state: "frozen", ySplit: 4 }];
+    sheet.autoFilter = { from: "A4", to: "L4" };
+
+    bookings.forEach((b, idx) => {
+      const unitStr = b.unitLabel
+        ? /^(house|flat)\b/i.test(b.unitLabel)
+          ? b.unitLabel
+          : `Flat ${b.unitLabel}`
+        : "—";
+      const residentStr = b.residentName || b.userId?.name || "Resident";
+      const phoneStr = b.residentPhone || b.userId?.phone || "—";
+      const slotStr = b.slot === "full_day" ? "Whole Day" : b.slot || "—";
+      const amountNum = Number(b.amount) || 0;
+      const statusStr = b.status === "booked" ? "Booked" : b.status === "cancelled" ? "Cancelled" : b.status || "Booked";
+      const bookedOnStr = b.createdAt
+        ? new Date(b.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+        : "—";
+
+      const row = sheet.addRow([
+        idx + 1,
+        b.receiptNo || "—",
+        b.amenityId?.name || "Amenity",
+        b.date || "—",
+        slotStr,
+        unitStr,
+        residentStr,
+        phoneStr,
+        amountNum,
+        b.method || (amountNum > 0 ? "Cash" : "Free"),
+        statusStr,
+        bookedOnStr,
+      ]);
+      row.height = 20;
+      row.alignment = { vertical: "middle" };
+      row.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(4).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(9).numFmt = "₹#,##0";
+      row.getCell(9).alignment = { horizontal: "right", vertical: "middle" };
+      row.getCell(11).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(11).font = {
+        bold: true,
+        color: { argb: b.status === "cancelled" ? "FFDC2626" : "FF15803D" },
+      };
+      if (idx % 2 === 1) {
+        row.eachCell((cell) => {
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7FBF9" } };
+        });
+      }
+    });
+
+    if (bookings.length > 0) {
+      const totalRow = sheet.addRow([
+        "",
+        "",
+        "TOTAL (Confirmed)",
+        "",
+        "",
+        "",
+        "",
+        "",
+        totalRevenue,
+        "",
+        `${bookedCount} Booked`,
+        "",
+      ]);
+      totalRow.height = 22;
+      totalRow.font = { bold: true, color: { argb: "FF002116" } };
+      totalRow.getCell(9).numFmt = "₹#,##0";
+      totalRow.getCell(9).alignment = { horizontal: "right", vertical: "middle" };
+      totalRow.eachCell((cell) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6F5EE" } };
+        cell.border = {
+          top: { style: "medium", color: { argb: "FF006948" } },
+          bottom: { style: "thin", color: { argb: "FF006948" } },
+        };
+      });
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    return Buffer.from(buffer);
   }
 
   mapAmenity(a) {

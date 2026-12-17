@@ -13,7 +13,7 @@ import {
 } from "../../lib/amenities";
 import { openCashfreeCheckout } from "../../lib/cashfree";
 import api from "../../lib/api";
-import { hasPermission } from "../../lib/permissions";
+import { hasPermissionForMembership } from "../../lib/permissions";
 
 function SlotButton({ slot, onBook, disabled, isChosen, isPaidAmenity }) {
   const isWholeDay = slot.slot === "full_day";
@@ -138,7 +138,7 @@ export default function AmenitiesPage() {
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
     enabled: Boolean(activeSociety),
   });
-  const canManage = hasPermission(membership?.role, "manage_amenities", permissionsQuery.data);
+  const canManage = hasPermissionForMembership(membership, "manage_amenities", permissionsQuery.data);
 
   const [selected, setSelected] = useState(null);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -304,13 +304,22 @@ export default function AmenitiesPage() {
             My Bookings
           </Link>
           {canManage && (
-            <Link
-              to="/amenities/manage"
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-label-md font-semibold text-on-primary no-underline hover:opacity-90 shadow-sm transition-opacity"
-            >
-              <span className="material-symbols-outlined text-[18px]">settings</span>
-              Manage
-            </Link>
+            <>
+              <Link
+                to="/amenities/bookings"
+                className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-lowest px-4 py-2 text-label-md font-semibold text-on-surface no-underline hover:bg-surface-container-high transition-colors"
+              >
+                <span className="material-symbols-outlined text-[18px] text-primary">event_note</span>
+                All Bookings
+              </Link>
+              <Link
+                to="/amenities/manage"
+                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-label-md font-semibold text-on-primary no-underline hover:opacity-90 shadow-sm transition-opacity"
+              >
+                <span className="material-symbols-outlined text-[18px]">settings</span>
+                Manage
+              </Link>
+            </>
           )}
         </div>
       </section>

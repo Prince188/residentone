@@ -22,6 +22,7 @@ import {
 import { getEvents } from "../../lib/events";
 import { uploadSocietyLogo } from "../../lib/societies";
 import { hasPermission } from "../../lib/permissions";
+import ExcelDateRangeModal from "../../components/ui/ExcelDateRangeModal";
 
 export default function ManageExpensesPage() {
   const queryClient = useQueryClient();
@@ -48,6 +49,7 @@ export default function ManageExpensesPage() {
   const [deleteReason, setDeleteReason] = useState("");
   const [exportingAll, setExportingAll] = useState(false);
   const [exportingCardId, setExportingCardId] = useState(null);
+  const [exportModalTarget, setExportModalTarget] = useState(null); // { type: 'all' } | { type: 'card', card }
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -311,21 +313,27 @@ export default function ManageExpensesPage() {
   };
 
   // Master Export All Society Expenses
-  const handleExportAllExcel = async () => {
+  const handleExportAllExcel = async ({ from, to } = {}) => {
+    const dateTag = from && to ? `${from}_to_${to}` : from ? `from_${from}` : to ? `to_${to}` : new Date().toISOString().slice(0, 10);
+    const params = {};
+    if (from) params.from = from;
+    if (to) params.to = to;
+
     try {
       setExportingAll(true);
-      const res = await exportWalletExcel();
+      const res = await exportWalletExcel(params);
       const blob = new Blob([res.data], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.setAttribute("download", `${societyName.replace(/[^a-zA-Z0-9_-]/g, "_")}_All_Expenses_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      link.setAttribute("download", `${societyName.replace(/[^a-zA-Z0-9_-]/g, "_")}_All_Expenses_${dateTag}.xlsx`);
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
+      setExportModalTarget(null);
       setStatusMsg("All Society Expenses spreadsheet downloaded");
       setTimeout(() => setStatusMsg(""), 3500);
     } catch (err) {
@@ -334,7 +342,10 @@ export default function ManageExpensesPage() {
         eventName: "All Society Expenses",
         expenses: expenses.filter((e) => !e.isCancelled),
         societyName,
+        fromDate: from || "",
+        toDate: to || "",
       });
+      setExportModalTarget(null);
       setStatusMsg("All Society Expenses report downloaded");
       setTimeout(() => setStatusMsg(""), 3500);
     } finally {
@@ -343,11 +354,16 @@ export default function ManageExpensesPage() {
   };
 
   // Single Event Card Excel Export Handler
-  const handleDownloadCardExcel = async (card) => {
+  const handleDownloadCardExcel = async (card, { from, to } = {}) => {
+    const dateTag = from && to ? `${from}_to_${to}` : from ? `from_${from}` : to ? `to_${to}` : new Date().toISOString().slice(0, 10);
+    const params = { eventId: card.id };
+    if (from) params.from = from;
+    if (to) params.to = to;
+
     try {
       setExportingCardId(card.id);
       try {
-        const res = await exportExpensesExcel({ eventId: card.id });
+        const res = await exportExpensesExcel(params);
         const blob = new Blob([res.data], {
           type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         });
@@ -355,7 +371,7 @@ export default function ManageExpensesPage() {
         const link = document.createElement("a");
         const cleanName = card.name.replace(/[^a-zA-Z0-9_-]/g, "_");
         link.href = url;
-        link.setAttribute("download", `${cleanName}_Expenses_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        link.setAttribute("download", `${cleanName}_Expenses_${dateTag}.xlsx`);
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -366,8 +382,11 @@ export default function ManageExpensesPage() {
           eventName: card.name,
           expenses: card.expenses || [],
           societyName,
+          fromDate: from || "",
+          toDate: to || "",
         });
       }
+      setExportModalTarget(null);
       setStatusMsg(`Downloaded expenses Excel for "${card.name}"`);
       setTimeout(() => setStatusMsg(""), 3500);
     } catch (err) {
@@ -479,7 +498,7 @@ export default function ManageExpensesPage() {
           </div>
 
           <button
-            onClick={handleExportAllExcel}
+            onClick={() => setExportModalTarget({ type: "all" })}
             disabled={exportingAll}
             className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors shadow-sm disabled:opacity-50"
             title="Download full society treasury expense report"
@@ -729,7 +748,7 @@ export default function ManageExpensesPage() {
                     {/* Bottom Action Footer */}
                     <div className="mt-5 pt-3.5 border-t border-black/[0.05] flex items-center justify-between gap-2">
                       <button
-                        onClick={() => handleDownloadCardExcel(card)}
+                        onClick={() => setExportModalTarget({ type: "card", card })}
                         disabled={isCardExporting || card.count === 0}
                         title={`Download Excel spreadsheet only for ${card.name}`}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant bg-surface px-3 py-1.5 text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors disabled:opacity-40"
@@ -1220,6 +1239,25 @@ export default function ManageExpensesPage() {
           </div>
         </div>
       )}
+
+      <ExcelDateRangeModal
+        open={Boolean(exportModalTarget)}
+        onClose={() => setExportModalTarget(null)}
+        onExport={(range) => {
+          if (exportModalTarget?.type === "all") {
+            handleExportAllExcel(range);
+          } else if (exportModalTarget?.card) {
+            handleDownloadCardExcel(exportModalTarget.card, range);
+          }
+        }}
+        isExporting={exportingAll || Boolean(exportingCardId)}
+        title={
+          exportModalTarget?.type === "all"
+            ? "Export All Treasury Excel"
+            : `Export ${exportModalTarget?.card?.name || "Event"} Excel`
+        }
+        subtitle="Download all records or filter by From / To date"
+      />
     </div>
   );
 }

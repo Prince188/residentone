@@ -50,6 +50,7 @@ import CreateNoticePage from "./features/notices/CreateNoticePage";
 import AmenitiesPage from "./features/amenities/AmenitiesPage";
 import ManageAmenitiesPage from "./features/amenities/ManageAmenitiesPage";
 import AmenityHistoryPage from "./features/amenities/AmenityHistoryPage";
+import AmenityBookingsPage from "./features/amenities/AmenityBookingsPage";
 import ManageCommitteePage from "./features/committee/ManageCommitteePage";
 import ManageStaffPage from "./features/staff/ManageStaffPage";
 import FamilyMembersPage from "./features/family-members/FamilyMembersPage";
@@ -156,6 +157,7 @@ function App() {
               <Route path="/notices/new" element={<CreateNoticePage />} />
               <Route path="/amenities" element={<AmenitiesPage />} />
               <Route path="/amenities/manage" element={<ManageAmenitiesPage />} />
+              <Route path="/amenities/bookings" element={<AmenityBookingsPage />} />
               <Route path="/amenities/history" element={<AmenityHistoryPage />} />
               <Route path="/committee" element={<ManageCommitteePage />} />
               <Route path="/staff" element={<ManageStaffPage />} />

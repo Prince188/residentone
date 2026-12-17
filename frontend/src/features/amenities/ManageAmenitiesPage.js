@@ -11,7 +11,7 @@ import {
   getAmenityMeta,
 } from "../../lib/amenities";
 import api from "../../lib/api";
-import { hasPermission } from "../../lib/permissions";
+import { hasPermissionForMembership } from "../../lib/permissions";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
 function EditAmenityModal({ amenity, open, onClose, onSave, isSaving, error }) {
@@ -202,7 +202,7 @@ export default function ManageAmenitiesPage() {
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
     enabled: Boolean(activeSociety),
   });
-  const canManageAmenities = hasPermission(membership?.role, "manage_amenities", permissionsQuery.data);
+  const canManageAmenities = hasPermissionForMembership(membership, "manage_amenities", permissionsQuery.data);
   const queryClient = useQueryClient();
 
   const [showForm, setShowForm] = useState(false);
@@ -322,19 +322,28 @@ export default function ManageAmenitiesPage() {
           <p className="page-subtitle mt-0.5">{activeSociety?.name} · Configure facilities, reservation modes, and pricing</p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setError("");
-            setShowForm((v) => !v);
-          }}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-label-md font-bold text-on-primary hover:bg-primary/90 shadow-sm cursor-pointer transition-all active:scale-98"
-        >
-          <span className="material-symbols-outlined text-[20px]">
-            {showForm ? "close" : "add_circle"}
-          </span>
-          {showForm ? "Close Form" : "Add Amenity"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/amenities/bookings"
+            className="inline-flex items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-2.5 text-label-md font-semibold text-on-surface no-underline hover:bg-surface-container-low transition-colors"
+          >
+            <span className="material-symbols-outlined text-[18px] text-primary">event_note</span>
+            All Bookings
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              setShowForm((v) => !v);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-label-md font-bold text-on-primary hover:bg-primary/90 shadow-sm cursor-pointer transition-all active:scale-98"
+          >
+            <span className="material-symbols-outlined text-[20px]">
+              {showForm ? "close" : "add_circle"}
+            </span>
+            {showForm ? "Close Form" : "Add Amenity"}
+          </button>
+        </div>
       </section>
 
       {/* Add Amenity Form */}

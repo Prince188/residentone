@@ -15,6 +15,7 @@ import {
 } from "../../lib/transferFees";
 import { getHouseCards } from "../../lib/houses";
 import { hasPermission } from "../../lib/permissions";
+import ExcelDateRangeModal from "../../components/ui/ExcelDateRangeModal";
 
 export default function TransferFeesPage() {
   const queryClient = useQueryClient();
@@ -29,6 +30,7 @@ export default function TransferFeesPage() {
   const [isRecordOpen, setIsRecordOpen] = useState(false);
   const [cancelModalId, setCancelModalId] = useState(null);
   const [cancelReason, setCancelReason] = useState("");
+  const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -147,21 +149,26 @@ export default function TransferFeesPage() {
     createMutation.mutate(payload);
   };
 
-  const handleExport = async () => {
+  const handleExport = async ({ from, to } = {}) => {
     try {
       setExporting(true);
-      const res = await exportTransferFeesExcel();
+      const params = {};
+      if (from) params.from = from;
+      if (to) params.to = to;
+      const res = await exportTransferFeesExcel(params);
       const blob = new Blob([res.data], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
+      const dateTag = from && to ? `${from}_to_${to}` : from ? `from_${from}` : to ? `to_${to}` : new Date().toISOString().slice(0, 10);
       link.href = url;
-      link.setAttribute("download", `Transfer_Fees_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      link.setAttribute("download", `Transfer_Fees_${dateTag}.xlsx`);
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
+      setExportOpen(false);
       setStatusMsg("Transfer fees spreadsheet downloaded");
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (err) {
@@ -223,7 +230,7 @@ export default function TransferFeesPage() {
         <div className="flex items-center gap-3">
           {canCollect && (
             <button
-              onClick={handleExport}
+              onClick={() => setExportOpen(true)}
               disabled={exporting}
               className="inline-flex items-center gap-2 rounded-xl border border-outline-variant bg-surface px-4 py-2 text-sm font-medium text-on-surface hover:bg-surface-container disabled:opacity-50"
             >
@@ -601,6 +608,15 @@ export default function TransferFeesPage() {
           </div>
         </div>
       )}
+
+      <ExcelDateRangeModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        onExport={handleExport}
+        isExporting={exporting}
+        title="Export Transfer Fees Excel"
+        subtitle="Download all records or filter by From / To date"
+      />
     </div>
   );
 }

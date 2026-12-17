@@ -17,6 +17,7 @@ import {
 } from "../../lib/donations";
 import { getHouseCards } from "../../lib/houses";
 import { hasPermission } from "../../lib/permissions";
+import ExcelDateRangeModal from "../../components/ui/ExcelDateRangeModal";
 
 export default function DonationsPage() {
   const queryClient = useQueryClient();
@@ -29,6 +30,7 @@ export default function DonationsPage() {
   // Filter States
   const [search, setSearch] = useState("");
   const [selectedPurpose, setSelectedPurpose] = useState("all");
+  const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -118,21 +120,26 @@ export default function DonationsPage() {
     }));
   };
 
-  const handleExport = async () => {
+  const handleExport = async ({ from, to } = {}) => {
     try {
       setExporting(true);
-      const res = await exportDonationsExcel();
+      const params = {};
+      if (from) params.from = from;
+      if (to) params.to = to;
+      const res = await exportDonationsExcel(params);
       const blob = new Blob([res.data], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
+      const dateTag = from && to ? `${from}_to_${to}` : from ? `from_${from}` : to ? `to_${to}` : new Date().toISOString().slice(0, 10);
       link.href = url;
-      link.setAttribute("download", `Donations_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      link.setAttribute("download", `Donations_${dateTag}.xlsx`);
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
+      setExportOpen(false);
       setStatusMsg("Donations report downloaded successfully");
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (err) {
@@ -227,7 +234,7 @@ export default function DonationsPage() {
 
           {canCollect && (
             <button
-              onClick={handleExport}
+              onClick={() => setExportOpen(true)}
               disabled={exporting}
               className="inline-flex items-center gap-2 rounded-xl border border-outline-variant bg-surface px-4 py-2 text-sm font-medium text-on-surface hover:bg-surface-container disabled:opacity-50"
             >
@@ -590,6 +597,15 @@ export default function DonationsPage() {
           </div>
         </div>
       )}
+
+      <ExcelDateRangeModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        onExport={handleExport}
+        isExporting={exporting}
+        title="Export Donations Excel"
+        subtitle="Download all donations or filter by From / To date"
+      />
     </div>
   );
 }

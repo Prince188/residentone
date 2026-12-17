@@ -34,32 +34,46 @@ export async function getWalletSummary() {
   return r.data?.data ?? r.data;
 }
 
-export async function exportWalletExcel() {
-  return api.get("/wallet/export-excel", { responseType: "blob" });
+export async function exportWalletExcel(params = {}) {
+  return api.get("/wallet/export-excel", { params, responseType: "blob" });
 }
 
 export async function exportExpensesExcel(params = {}) {
   return api.get("/expenses/export-excel", { params, responseType: "blob" });
 }
 
-export function downloadClientExpenseCsv({ eventName = "Event", expenses = [], societyName = "Society" }) {
+export function downloadClientExpenseCsv({ eventName = "Event", expenses = [], societyName = "Society", fromDate = "", toDate = "" }) {
   const sanitize = (val) => {
     if (val == null) return '""';
     const s = String(val).replace(/"/g, '""');
     return `"${s}"`;
   };
 
+  const filtered = fromDate || toDate
+    ? expenses.filter((item) => {
+        const raw = item.date || item.expenseDate || item.createdAt;
+        if (!raw) return false;
+        const ymd = new Date(raw).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        if (fromDate && ymd < fromDate) return false;
+        if (toDate && ymd > toDate) return false;
+        return true;
+      })
+    : expenses;
+
+  const periodStr = fromDate || toDate ? `${fromDate || "Start"} to ${toDate || "Present"}` : "All Time";
+
   const rows = [
     [`RESIDENTONE - EXPENSE STATEMENT`],
     [`Society:`, societyName],
     [`Event / Fund Tag:`, eventName],
+    [`Period:`, periodStr],
     [`Generated On:`, new Date().toLocaleString("en-IN")],
     [],
     [`S.No`, `Date`, `Expense Title`, `Category`, `Vendor / Payee`, `Payment Mode`, `Amount (INR)`, `Bill Attached`, `Notes`],
   ];
 
   let totalAmount = 0;
-  expenses.forEach((item, index) => {
+  filtered.forEach((item, index) => {
     const amt = Number(item.amount) || 0;
     totalAmount += amt;
     const cat = (item.category || "others").replace(/_/g, " ").toUpperCase();
@@ -79,15 +93,16 @@ export function downloadClientExpenseCsv({ eventName = "Event", expenses = [], s
   });
 
   rows.push([]);
-  rows.push([`TOTAL`, ``, ``, ``, ``, `${expenses.length} Vouchers`, totalAmount.toFixed(2), ``, ``]);
+  rows.push([`TOTAL`, ``, ``, ``, ``, `${filtered.length} Vouchers`, totalAmount.toFixed(2), ``, ``]);
 
   const csvContent = "\uFEFF" + rows.map((r) => r.map(sanitize).join(",")).join("\r\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   const cleanName = eventName.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const dateTag = fromDate && toDate ? `${fromDate}_to_${toDate}` : fromDate ? `from_${fromDate}` : toDate ? `to_${toDate}` : new Date().toISOString().slice(0, 10);
   link.setAttribute("href", url);
-  link.setAttribute("download", `${cleanName}_Expenses_${new Date().toISOString().slice(0, 10)}.csv`);
+  link.setAttribute("download", `${cleanName}_Expenses_${dateTag}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
