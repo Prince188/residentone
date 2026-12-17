@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveSociety } from "../../stores/society.store";
-import { getMyBookings, cancelBooking, extractApiError } from "../../lib/amenities";
+import { getMyBookings, cancelBooking, getBookingReceipt, extractApiError } from "../../lib/amenities";
+import AmenityReceiptModal from "../../components/amenities/AmenityReceiptModal";
 
-function BookingCard({ b, onCancel, cancelling }) {
+function BookingCard({ b, onCancel, onReceipt, cancelling }) {
   const isBooked = b.status === "booked";
   const isWholeDay = b.slot === "full_day";
   return (
@@ -52,16 +54,26 @@ function BookingCard({ b, onCancel, cancelling }) {
           Booked {new Date(b.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
         </p>
       </div>
-      {isBooked && (
+      <div className="flex flex-wrap items-center gap-2 self-center shrink-0">
         <button
           type="button"
-          onClick={() => { if (window.confirm("Cancel this booking? Slot will be freed.")) onCancel(b._id); }}
-          disabled={cancelling}
-          className="self-center shrink-0 rounded-full border border-outline-variant bg-surface-container-lowest px-3.5 py-1.5 text-label-sm font-semibold text-on-surface transition-colors hover:border-error hover:bg-error hover:text-on-error disabled:opacity-50"
+          onClick={() => onReceipt(b._id)}
+          className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-3.5 py-1.5 text-label-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-on-primary cursor-pointer"
         >
-          Cancel
+          <span className="material-symbols-outlined text-[15px]">receipt_long</span>
+          Receipt
         </button>
-      )}
+        {isBooked && (
+          <button
+            type="button"
+            onClick={() => { if (window.confirm("Cancel this booking? Slot will be freed.")) onCancel(b._id); }}
+            disabled={cancelling}
+            className="rounded-full border border-outline-variant bg-surface-container-lowest px-3.5 py-1.5 text-label-sm font-semibold text-on-surface transition-colors hover:border-error hover:bg-error hover:text-on-error disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </article>
   );
 }
@@ -69,6 +81,25 @@ function BookingCard({ b, onCancel, cancelling }) {
 export default function AmenityHistoryPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const queryClient = useQueryClient();
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState("");
+  const [receiptData, setReceiptData] = useState(null);
+
+  const handleOpenReceipt = async (bookingId) => {
+    setReceiptOpen(true);
+    setReceiptLoading(true);
+    setReceiptError("");
+    setReceiptData(null);
+    try {
+      const res = await getBookingReceipt(bookingId);
+      setReceiptData(res.data?.data || res.data);
+    } catch (e) {
+      setReceiptError(extractApiError(e, "Failed to load booking receipt."));
+    } finally {
+      setReceiptLoading(false);
+    }
+  };
 
   const query = useQuery({
     queryKey: ["amenity-my-bookings", activeSociety?.id],
@@ -137,9 +168,23 @@ export default function AmenityHistoryPage() {
 
       <div className="space-y-3">
         {bookings.map((b) => (
-          <BookingCard key={b._id} b={b} onCancel={(id) => cancelMut.mutate(id)} cancelling={cancelMut.isPending} />
+          <BookingCard
+            key={b._id}
+            b={b}
+            onReceipt={handleOpenReceipt}
+            onCancel={(id) => cancelMut.mutate(id)}
+            cancelling={cancelMut.isPending}
+          />
         ))}
       </div>
+
+      <AmenityReceiptModal
+        open={receiptOpen}
+        receipt={receiptData}
+        loading={receiptLoading}
+        error={receiptError}
+        onClose={() => setReceiptOpen(false)}
+      />
     </div>
   );
 }

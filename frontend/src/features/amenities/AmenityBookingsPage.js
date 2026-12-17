@@ -9,6 +9,7 @@ import {
   getAmenities,
   getAllBookings,
   cancelBooking,
+  getBookingReceipt,
   exportAmenityBookingsExcel,
   extractApiError,
   getAmenityMeta,
@@ -17,6 +18,7 @@ import api from "../../lib/api";
 import { hasPermissionForMembership } from "../../lib/permissions";
 import ExcelDateRangeModal from "../../components/ui/ExcelDateRangeModal";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import AmenityReceiptModal from "../../components/amenities/AmenityReceiptModal";
 
 function formatUnitLabel(label) {
   if (!label) return "";
@@ -48,6 +50,10 @@ export default function AmenityBookingsPage() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [cancellingBooking, setCancellingBooking] = useState(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState("");
+  const [receiptData, setReceiptData] = useState(null);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -172,6 +178,21 @@ export default function AmenityBookingsPage() {
       setTimeout(() => setErrorMsg(""), 4000);
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleOpenReceipt = async (bookingId) => {
+    setReceiptOpen(true);
+    setReceiptLoading(true);
+    setReceiptError("");
+    setReceiptData(null);
+    try {
+      const res = await getBookingReceipt(bookingId);
+      setReceiptData(res.data?.data || res.data);
+    } catch (e) {
+      setReceiptError(extractApiError(e, "Failed to load booking receipt."));
+    } finally {
+      setReceiptLoading(false);
     }
   };
 
@@ -561,16 +582,26 @@ export default function AmenityBookingsPage() {
                   </p>
                 </div>
 
-                {isBooked && (
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
                   <button
                     type="button"
-                    onClick={() => setCancellingBooking(b)}
-                    disabled={cancelMut.isPending}
-                    className="self-start sm:self-center shrink-0 rounded-full border border-outline-variant bg-surface-container-lowest px-3.5 py-1.5 text-label-sm font-semibold text-on-surface transition-colors hover:border-error hover:bg-error hover:text-on-error cursor-pointer disabled:opacity-50"
+                    onClick={() => handleOpenReceipt(b._id)}
+                    className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-3.5 py-1.5 text-label-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-on-primary cursor-pointer"
                   >
-                    Cancel
+                    <span className="material-symbols-outlined text-[15px]">receipt_long</span>
+                    Receipt
                   </button>
-                )}
+                  {isBooked && (
+                    <button
+                      type="button"
+                      onClick={() => setCancellingBooking(b)}
+                      disabled={cancelMut.isPending}
+                      className="rounded-full border border-outline-variant bg-surface-container-lowest px-3.5 py-1.5 text-label-sm font-semibold text-on-surface transition-colors hover:border-error hover:bg-error hover:text-on-error cursor-pointer disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
               </article>
             );
           })}
@@ -604,6 +635,14 @@ export default function AmenityBookingsPage() {
         busy={cancelMut.isPending}
         onConfirm={() => cancelMut.mutate(cancellingBooking?._id)}
         onClose={() => setCancellingBooking(null)}
+      />
+
+      <AmenityReceiptModal
+        open={receiptOpen}
+        receipt={receiptData}
+        loading={receiptLoading}
+        error={receiptError}
+        onClose={() => setReceiptOpen(false)}
       />
     </div>
   );

@@ -72,6 +72,13 @@ class AmenityController {
     } catch (e) { next(e); }
   }
 
+  async getReceipt(req, res, next) {
+    try {
+      const receipt = await amenityService.getReceipt(req.societyId, req.params.bookingId, req.membership);
+      res.json({ success: true, data: receipt });
+    } catch (e) { next(e); }
+  }
+
   async myBookings(req, res, next) {
     try {
       const bookings = await amenityService.myBookings(req.societyId, req.userId);

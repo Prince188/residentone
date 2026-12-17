@@ -10,6 +10,7 @@ export const bookAmenity = (id, payload) => api.post(`/amenities/${id}/book`, pa
 export const createAmenityOrder = (id, payload) => api.post(`/amenities/${id}/create-order`, payload);
 export const verifyAmenityPayment = (id, payload) => api.post(`/amenities/${id}/verify-payment`, payload);
 export const cancelBooking = (bookingId) => api.post(`/amenities/bookings/${bookingId}/cancel`);
+export const getBookingReceipt = (bookingId) => api.get(`/amenities/bookings/${bookingId}/receipt`);
 export const getMyBookings = () => api.get("/amenities/bookings/my");
 export const getAllBookings = (params) => api.get("/amenities/bookings/all", { params });
 export const exportAmenityBookingsExcel = (params = {}) =>

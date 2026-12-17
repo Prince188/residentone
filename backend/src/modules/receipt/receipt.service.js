@@ -4,6 +4,7 @@ const { MaintenancePayment, MaintenanceCycle } = require("../maintenance/mainten
 const { CollectionPayment, Collection } = require("../collections/collection.model");
 const { TransferFee } = require("../transfer-fees/transferFee.model");
 const { Donation } = require("../donations/donation.model");
+const { Booking, Amenity } = require("../amenity/amenity.model");
 const { Unit } = require("../unit/unit.model");
 const { Society } = require("../society/society.model");
 const { AppError } = require("../../shared/utils/errors");
@@ -53,6 +54,9 @@ async function verifyReceipt(token, requester) {
   } else if (type === "donation" || rid.startsWith("DN-")) {
     payment = await Donation.findOne({ receiptNo: rid }).lean();
     paymentType = "donation";
+  } else if (type === "amenity" || rid.startsWith("AMN-")) {
+    payment = await Booking.findOne({ receiptNo: rid }).lean();
+    paymentType = "amenity";
   } else if (type === "collection") {
     payment = await CollectionPayment.findOne({ receiptNo: rid }).lean();
     paymentType = "collection";
@@ -73,6 +77,11 @@ async function verifyReceipt(token, requester) {
           payment = await Donation.findOne({ receiptNo: rid }).lean();
           if (payment) {
             paymentType = "donation";
+          } else {
+            payment = await Booking.findOne({ receiptNo: rid }).lean();
+            if (payment) {
+              paymentType = "amenity";
+            }
           }
         }
       }
@@ -123,6 +132,8 @@ async function verifyReceipt(token, requester) {
 
   const house = unit
     ? { label: unit.label, block: unit.block, floor: unit.floor, doorNo: unit.doorNo, id: unit._id }
+    : payment.unitLabel
+    ? { label: payment.unitLabel, block: payment.unitBlock || null }
     : null;
 
   const display = resolveRecordDisplayResident(
@@ -148,6 +159,19 @@ async function verifyReceipt(token, requester) {
     period = payment.purpose + (payment.event ? ` (${payment.event})` : "");
     dueDate = payment.collectedAt;
     status = "paid";
+  } else if (paymentType === "amenity") {
+    resident = (display.residentName || payment.residentName || unit)
+      ? {
+          name: display.residentName || payment.residentName || null,
+          phone: display.residentPhone || payment.residentPhone || null,
+        }
+      : null;
+    const amenityDoc = payment.amenityId ? await Amenity.findById(payment.amenityId).select("name").lean() : null;
+    const slotText = payment.slot === "full_day" ? "Whole Day" : payment.slot || "";
+    period = `${amenityDoc?.name || "Amenity"} · ${payment.date}${slotText ? ` (${slotText})` : ""}`;
+    dueDate = payment.date ? new Date(payment.date) : payment.createdAt;
+    paidOn = payment.paidOn || payment.createdAt;
+    status = payment.status === "cancelled" ? "voided" : "paid";
   } else if (paymentType === "maintenance") {
     resident = (display.residentName || unit)
       ? { name: display.residentName || null, phone: display.residentPhone || null }
@@ -172,7 +196,11 @@ async function verifyReceipt(token, requester) {
     }
   }
 
-  const isReversed = Boolean(payment.isReversed || payment.isActive === false);
+  const isReversed = Boolean(
+    payment.isReversed ||
+      payment.isActive === false ||
+      (paymentType === "amenity" && payment.status === "cancelled")
+  );
   if (isReversed) {
     status = "voided";
   }
@@ -187,7 +215,11 @@ async function verifyReceipt(token, requester) {
           reversedByName: payment.reversedByName || "Society Admin",
           reversedByPhone: payment.reversedByPhone || "",
           reversedByRole: payment.reversedByRole || "",
-          reason: payment.reversalReason || "Payment was cancelled or reversed by society administration",
+          reason:
+            payment.reversalReason ||
+            (paymentType === "amenity"
+              ? "Amenity booking was cancelled"
+              : "Payment was cancelled or reversed by society administration"),
         }
       : null,
     receiptNo: payment.receiptNo,
@@ -201,18 +233,18 @@ async function verifyReceipt(token, requester) {
     amount,
     fee,
     total,
-    method: payment.method || "Cash",
-    txn: payment.razorpayPaymentId || null,
+    method: payment.method || (amount > 0 ? "Cash" : "Free"),
+    txn: payment.cashfreePaymentId || payment.razorpayPaymentId || null,
     paidOn,
     society: society ? { id: society._id, name: society.name, address: society.address } : { id: payment.societyId },
     payment: {
       amount,
       fee,
       totalAmount: total,
-      method: payment.method || "Cash",
+      method: payment.method || (amount > 0 ? "Cash" : "Free"),
       paidOn,
       receiptNo: payment.receiptNo,
-      razorpayPaymentId: payment.razorpayPaymentId || null,
+      razorpayPaymentId: payment.cashfreePaymentId || payment.razorpayPaymentId || null,
       razorpayOrderId: payment.razorpayOrderId || null,
       collectedBy: payment.recordedByName || payment.collectedByName || null,
       collectedByPhone: payment.recordedByPhone || payment.collectedByPhone || null,

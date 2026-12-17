@@ -29,6 +29,7 @@ router.post("/:id/book", validate(bookAmenitySchema), (req, res, next) => amenit
 router.post("/:id/create-order", validate(createAmenityOrderSchema), (req, res, next) => amenityController.createOrder(req, res, next));
 router.post("/:id/verify-payment", validate(verifyAmenityPaymentSchema), (req, res, next) => amenityController.verifyPayment(req, res, next));
 router.post("/bookings/:bookingId/cancel", (req, res, next) => amenityController.cancel(req, res, next));
+router.get("/bookings/:bookingId/receipt", (req, res, next) => amenityController.getReceipt(req, res, next));
 
 // Permission-based: manage_amenities (0% difference via Manage Permissions)
 router.post("/", requirePermission("manage_amenities"), validate(createAmenitySchema), (req, res, next) => amenityController.create(req, res, next));

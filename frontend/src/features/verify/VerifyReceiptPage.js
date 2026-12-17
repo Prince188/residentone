@@ -201,7 +201,14 @@ export default function VerifyReceiptPage() {
               <div className="rounded-xl bg-surface-container-low p-3.5 space-y-1">
                 <span className="text-xs font-semibold uppercase text-on-surface-variant">Allocated Unit / Flat</span>
                 <p className="font-bold text-on-surface">
-                  {result.house || (result.unit ? `Flat ${result.unit.unitNumber}` : "General Society")}
+                  {typeof result.house === "object" && result.house
+                    ? `${result.house.label || result.house.doorNo || "Flat"}${
+                        result.house.block ? ` · Block ${result.house.block}` : ""
+                      }`
+                    : result.house ||
+                      (result.unit
+                        ? `Flat ${result.unit.label || result.unit.unitNumber}`
+                        : "General Society")}
                 </p>
               </div>
 

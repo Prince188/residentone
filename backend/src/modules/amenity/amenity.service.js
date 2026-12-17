@@ -307,7 +307,7 @@ class AmenityService {
       method: isPaid ? "Cash" : "Free",
       paymentGateway: isPaid ? "cash" : "free",
       gatewayStatus: isPaid ? "cash" : "free",
-      receiptNo: isPaid ? this.buildReceiptNo(amenityId) : null,
+      receiptNo: this.buildReceiptNo(amenityId),
       paidOn: isPaid ? new Date() : null,
       recordedBy: userId,
       isActive: true,
@@ -839,6 +839,196 @@ class AmenityService {
 
     const buffer = await workbook.xlsx.writeBuffer();
     return Buffer.from(buffer);
+  }
+
+  async getReceipt(societyId, bookingId, membership) {
+    const booking = await Booking.findOne({
+      _id: bookingId,
+      societyId,
+      isActive: true,
+      status: { $in: ["booked", "cancelled"] },
+    })
+      .populate("amenityId", "name type price bookingMode")
+      .populate("userId", "name phone email")
+      .populate({
+        path: "unitId",
+        select: "label block floor doorNo unitNumber ownerId tenantId",
+        populate: [
+          { path: "ownerId", select: "name phone" },
+          { path: "tenantId", select: "name phone" },
+        ],
+      })
+      .lean();
+
+    if (!booking) throw new AppError("Booking not found", 404);
+
+    const isAdmin = await this.canManageAmenities(societyId, membership);
+    const isOwnerOfBooking =
+      membership?.userId &&
+      String(booking.userId?._id || booking.userId) === String(membership.userId);
+    const myUnitIds = (membership?.units || []).map((id) => String(id));
+    const bookingUnitId = booking.unitId?._id || booking.unitId;
+    const isUnitMember = Boolean(bookingUnitId && myUnitIds.includes(String(bookingUnitId)));
+
+    if (!isAdmin && !isOwnerOfBooking && !isUnitMember) {
+      throw new AppError("This receipt is not assigned to you", 403);
+    }
+
+    let receiptNo = booking.receiptNo;
+    if (!receiptNo) {
+      const amnIdPart = String(booking.amenityId?._id || booking.amenityId || "AMEN")
+        .slice(-4)
+        .toUpperCase();
+      const bkIdPart = String(booking._id).slice(-6).toUpperCase();
+      receiptNo = `AMN-${amnIdPart}-${bkIdPart}`;
+      await Booking.updateOne(
+        { _id: booking._id, $or: [{ receiptNo: null }, { receiptNo: "" }] },
+        { $set: { receiptNo } }
+      ).catch(() => {});
+    }
+
+    const [enriched] = await this.enrichBookingsWithResidentSnapshot(societyId, [booking]);
+    const rec = enriched || booking;
+
+    const society = await Society.findById(societyId).lean();
+
+    let collectedByInfo = null;
+    if (booking.recordedBy) {
+      const { Membership } = require("../membership/membership.model");
+      const [recUser, recMembership] = await Promise.all([
+        User.findById(booking.recordedBy).select("name phone").lean(),
+        Membership.findOne({ societyId, userId: booking.recordedBy, isActive: true })
+          .populate("units", "label doorNo")
+          .lean(),
+      ]);
+      if (recUser) {
+        let adminUnits = (recMembership?.units || []).filter(Boolean);
+        if (!adminUnits.length) {
+          const ownedUnits = await Unit.find({
+            societyId,
+            $or: [{ ownerId: booking.recordedBy }, { tenantId: booking.recordedBy }],
+          })
+            .select("label doorNo")
+            .lean();
+          if (ownedUnits.length) adminUnits = ownedUnits;
+        }
+        const firstUnit = adminUnits[0];
+        const houseLabel = firstUnit?.label
+          ? /^(house|flat)\b/i.test(firstUnit.label)
+            ? firstUnit.label
+            : `House ${firstUnit.label}`
+          : firstUnit?.doorNo
+          ? `House ${firstUnit.doorNo}`
+          : "Society Office";
+        collectedByInfo = { name: recUser.name, phone: recUser.phone, houseNumber: houseLabel };
+      }
+    }
+
+    const amount = Number(booking.amount) || 0;
+    const fee = Number(booking.fee) || 0;
+    const totalAmount = Number(booking.totalAmount ?? amount + fee) || amount;
+    const paidOnDate = booking.paidOn || booking.createdAt || new Date();
+
+    let verificationToken = null;
+    let verificationUrl = null;
+    try {
+      const jwt = require("jsonwebtoken");
+      const { config } = require("../../config");
+      const secret = config.jwt.receiptSecret || config.jwt.accessSecret;
+      const payload = {
+        rid: receiptNo,
+        sid: String(societyId),
+        a: amount,
+        t: totalAmount,
+        ts: Math.floor(new Date(paidOnDate).getTime() / 1000),
+        pid: String(booking._id),
+        type: "amenity",
+      };
+      verificationToken = jwt.sign(payload, secret, { expiresIn: "10y" });
+      verificationUrl = `residentone://verify?t=${verificationToken}`;
+    } catch (e) {
+      console.warn("Failed to generate amenity verificationToken", e?.message);
+    }
+
+    const isVoided = booking.status === "cancelled";
+    const unitObj = booking.unitId && typeof booking.unitId === "object" ? booking.unitId : null;
+    const slotLabel = booking.slot === "full_day" ? "Whole Day" : booking.slot || "—";
+    const amenityName = booking.amenityId?.name || "Amenity";
+    const residentName = rec.residentName || booking.userId?.name || "Resident";
+    const residentPhone = rec.residentPhone || booking.userId?.phone || "";
+    const methodDisplay = booking.method || (amount > 0 ? "Cash" : "Free");
+    const txnId = booking.cashfreePaymentId || booking.razorpayPaymentId || null;
+
+    return {
+      receiptNo,
+      verificationToken,
+      verificationUrl,
+      token: verificationToken,
+      society: {
+        id: society?._id || societyId,
+        _id: society?._id || societyId,
+        name: society?.name || "Society",
+        address: society
+          ? [society.address, society.city, society.state, society.pincode].filter(Boolean).join(", ")
+          : "",
+        logoUrl: society?.logoUrl || null,
+      },
+      unit: {
+        id: unitObj?._id || bookingUnitId || null,
+        label: rec.unitLabel || unitObj?.label || unitObj?.doorNo || "",
+        block: rec.unitBlock || unitObj?.block || "",
+        floor: unitObj?.floor || null,
+        doorNo: unitObj?.doorNo || null,
+        ownerName: rec.ownerName || residentName,
+        ownerPhone: rec.ownerPhone || residentPhone,
+        renterName: rec.tenantName || null,
+        renterPhone: rec.tenantPhone || "",
+      },
+      amenityBooking: {
+        id: booking._id,
+        amenityId: booking.amenityId?._id || booking.amenityId,
+        amenityName,
+        bookingMode: booking.amenityId?.bookingMode || (booking.slot === "full_day" ? "full_day" : "slot"),
+        date: booking.date,
+        slot: booking.slot,
+        slotLabel,
+        amount,
+        fee,
+        totalAmount,
+        method: methodDisplay,
+        paymentGateway: booking.paymentGateway || "free",
+        txnId,
+        status: booking.status,
+        receiptNo,
+        bookedAt: booking.createdAt,
+        paidOn: paidOnDate,
+        residentName,
+        residentPhone,
+        unitLabel: rec.unitLabel || "",
+      },
+      payment: {
+        amount,
+        fee,
+        totalAmount,
+        method: methodDisplay,
+        paidOn: paidOnDate,
+        receiptNo,
+        razorpayPaymentId: txnId,
+        collectedBy: collectedByInfo,
+        isReversed: isVoided,
+      },
+      collectedBy: collectedByInfo,
+      isVoided,
+      status: isVoided ? "voided" : "paid",
+      reversal: isVoided
+        ? {
+            isReversed: true,
+            reversedAt: booking.updatedAt,
+            reversedByName: "Society Administration",
+            reason: "Amenity booking was cancelled",
+          }
+        : null,
+    };
   }
 
   mapAmenity(a) {
