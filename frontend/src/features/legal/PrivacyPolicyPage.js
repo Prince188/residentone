@@ -101,10 +101,10 @@ export default function PrivacyPolicyPage() {
                   </div>
                   <p className="text-xs text-gray-600 mb-2">Have questions about your data or wish to exercise your DPDP rights?</p>
                   <a
-                    href="mailto:residentone188@gmail.com"
+                    href="mailto:support@residentone.in"
                     className="text-xs font-bold text-emerald-700 hover:text-emerald-800 underline flex items-center gap-1"
                   >
-                    residentone188@gmail.com
+                    support@residentone.in
                   </a>
                 </div>
               </div>
@@ -436,14 +436,14 @@ export default function PrivacyPolicyPage() {
                   </div>
                   <div>
                     <span className="text-emerald-300 font-semibold uppercase text-[10px] tracking-wider block mb-1">Direct Privacy Helpline</span>
-                    <a href="mailto:residentone188@gmail.com" className="font-bold text-emerald-300 hover:text-white underline block">
-                      residentone188@gmail.com
+                    <a href="mailto:support@residentone.in" className="font-bold text-emerald-300 hover:text-white underline block">
+                      support@residentone.in
                     </a>
                     <span className="text-emerald-100/70 text-[11px]">Expected Response: Within 48-72 hours</span>
                   </div>
                 </div>
                 <div className="mt-4 pt-4 border-t border-emerald-800 text-[11px] text-emerald-200/70">
-                  Corporate Office: ResidentOne Technologies, Tech Hub District, Bengaluru, Karnataka, India - 560103.
+                  Corporate Office: ResidentOne Technologies, Surat, Gujarat, India.
                 </div>
               </div>
             </section>

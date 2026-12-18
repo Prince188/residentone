@@ -14,7 +14,7 @@ const contactSchema = {
   mainEntity: {
     "@type": "Organization",
     name: "ResidentOne",
-    email: "residentone188@gmail.com",
+    email: "support@residentone.in",
     telephone: "+91 91062 69655",
     address: {
       "@type": "PostalAddress",
@@ -287,10 +287,10 @@ export default function ContactPage() {
                   Email Us
                 </h3>
                 <a
-                  href="mailto:residentone188@gmail.com"
+                  href="mailto:support@residentone.in"
                   className="text-body-sm text-on-surface font-semibold mt-0.5 hover:text-primary transition-colors block underline decoration-primary/30"
                 >
-                  residentone188@gmail.com
+                  support@residentone.in
                 </a>
               </div>
             </div>

@@ -82,6 +82,21 @@ const expenseSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    isRecurring: {
+      type: Boolean,
+      default: false,
+    },
+    recurringExpenseId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "RecurringExpense",
+      default: null,
+      index: true,
+    },
+    recurringPeriodKey: {
+      type: String,
+      default: null,
+      trim: true,
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -129,5 +144,15 @@ expenseSchema.index({ societyId: 1, expenseDate: -1 });
 expenseSchema.index({ societyId: 1, isCancelled: 1, expenseDate: -1 });
 expenseSchema.index({ societyId: 1, category: 1, expenseDate: -1 });
 expenseSchema.index({ societyId: 1, eventId: 1, expenseDate: -1 });
+expenseSchema.index(
+  { recurringExpenseId: 1, recurringPeriodKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      recurringExpenseId: { $type: "objectId" },
+      recurringPeriodKey: { $type: "string" },
+    },
+  }
+);
 
 module.exports = mongoose.model("Expense", expenseSchema);

@@ -8,6 +8,11 @@ const { buildUnitHistoryIndex, resolveRecordDisplayResident } = require("../../s
 
 class WalletService {
   async getSummary(societyId) {
+    try {
+      const { recurringExpenseService } = require("../expenses/recurring-expense.service");
+      await recurringExpenseService.processDueForSocietyIfNeeded(societyId);
+    } catch (_) {}
+
     // 1. Maintenance Income
     const maintenancePayments = await MaintenancePayment.find({
       societyId,
@@ -201,16 +206,30 @@ class WalletService {
 
     expenses.forEach((e) => {
       const eventName = e.eventId?.name || e.eventTag;
+      const isRecurring = Boolean(e.isRecurring || e.recurringExpenseId);
+      const categoryLabel = e.category ? e.category.replace("_", " ").toUpperCase() : "Expense";
       transactions.push({
         id: e._id,
         type: "expense",
-        source: "Expense",
+        source: isRecurring ? "Recurring Expense" : "Expense",
         title: e.title,
-        subtitle: eventName ? `Event: ${eventName}` : (e.category ? e.category.replace("_", " ").toUpperCase() : "Expense"),
+        subtitle: eventName
+          ? `Event: ${eventName}`
+          : isRecurring
+          ? `Monthly Fixed · ${categoryLabel}`
+          : categoryLabel,
         amount: e.amount || 0,
         date: e.expenseDate || e.createdAt,
-        receiptNo: e.vendorName ? `Paid to: ${e.vendorName}` : "EXPENSE",
-        meta: { category: e.category, paymentMode: e.paymentMode, vendorName: e.vendorName, billUrl: e.billUrl, eventName },
+        receiptNo: e.vendorName ? `Paid to: ${e.vendorName}` : isRecurring ? "MONTHLY FIXED" : "EXPENSE",
+        meta: {
+          category: e.category,
+          paymentMode: e.paymentMode,
+          vendorName: e.vendorName,
+          billUrl: e.billUrl,
+          eventName,
+          isRecurring,
+          recurringPeriodKey: e.recurringPeriodKey || null,
+        },
       });
     });
 

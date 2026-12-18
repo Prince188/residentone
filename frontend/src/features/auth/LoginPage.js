@@ -387,33 +387,6 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              {/* Demo helper */}
-              <div className="mt-5 bg-primary-fixed/40 border border-primary-fixed-dim/20 rounded-2xl p-4 flex items-start gap-3">
-                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0">
-                  <span className="material-symbols-outlined text-white text-[16px]">
-                    lightbulb
-                  </span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-on-primary-fixed text-xs font-bold uppercase tracking-widest">
-                    Try demo account
-                  </p>
-                  <p className="text-on-primary-fixed-variant text-xs mt-1 font-mono break-all">
-                    demo@residentone.com / demo123
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail("demo@residentone.com");
-                    setPassword("demo123");
-                  }}
-                  className="shrink-0 text-xs font-bold bg-white text-primary px-4 py-2 rounded-full border border-outline-variant/30 hover:bg-surface-container shadow-sm hover:shadow transition-all"
-                >
-                  Fill
-                </button>
-              </div>
-
               <p className="text-center text-[11px] text-on-surface-variant/60 mt-4">
                 By signing in you agree to our Terms and acknowledge our Privacy
                 Policy.

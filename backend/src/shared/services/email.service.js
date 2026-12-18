@@ -120,7 +120,7 @@ class EmailService {
   }
 
   async sendContactInquiryEmail({ name, email, phone, societyName, subject, message }) {
-    const toEmail = config.resend.contactToEmail || "residentone188@gmail.com";
+    const toEmail = config.resend.contactToEmail || "support@residentone.in";
     const fromEmail = config.resend.fromEmail;
 
     const subjectLabels = {

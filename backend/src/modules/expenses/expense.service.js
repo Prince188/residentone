@@ -27,6 +27,11 @@ class ExpenseService {
   }
 
   async list(societyId, query = {}) {
+    try {
+      const { recurringExpenseService } = require("./recurring-expense.service");
+      await recurringExpenseService.processDueForSocietyIfNeeded(societyId);
+    } catch (_) {}
+
     const filter = { societyId };
     if (query.category && query.category !== "all") {
       filter.category = query.category;

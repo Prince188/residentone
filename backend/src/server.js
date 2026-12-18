@@ -36,6 +36,7 @@ const { initSocket } = require("./socket");
 const logger = require("./config/logger");
 const { initKeepAlive } = require("./shared/utils/keepAlive");
 const { initBirthdayScheduler } = require("./modules/notification/birthday.service");
+const { initRecurringExpenseScheduler } = require("./modules/expenses/recurring-expense.service");
 
 async function cleanupOrphanedUnitReferences() {
   try {
@@ -126,6 +127,7 @@ async function startServer() {
     logger.info(`ResidentOne API running on port ${config.port}`);
     initKeepAlive();
     initBirthdayScheduler();
+    initRecurringExpenseScheduler();
   });
 }
 

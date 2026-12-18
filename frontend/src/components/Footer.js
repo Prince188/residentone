@@ -33,9 +33,9 @@ export default function Footer() {
               <span className="material-symbols-outlined text-[14px] text-primary">call</span>
               +91 91062 69655
             </a>
-            <a href="mailto:residentone188@gmail.com" className="text-on-surface-variant hover:text-primary transition-colors flex items-center gap-1.5 no-underline">
+            <a href="mailto:support@residentone.in" className="text-on-surface-variant hover:text-primary transition-colors flex items-center gap-1.5 no-underline">
               <span className="material-symbols-outlined text-[14px] text-primary">mail</span>
-              residentone188@gmail.com
+              support@residentone.in
             </a>
           </div>
         </div>
