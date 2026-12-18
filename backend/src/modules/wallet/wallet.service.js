@@ -35,7 +35,7 @@ class WalletService {
     })
       .populate("unitId", "label unitNumber block")
       .populate({ path: "collectionId", populate: { path: "eventId", select: "name" } });
-    const totalCollectionsIncome = collectionPayments.reduce((sum, cp) => sum + (cp.totalAmount || cp.amount || 0), 0);
+    const totalCollectionsIncome = collectionPayments.reduce((sum, cp) => sum + (cp.amount || 0), 0);
 
     // 4. Paid Amenity Bookings Income
     const bookings = await Booking.find({
@@ -97,7 +97,7 @@ class WalletService {
       const evId = cp.collectionId?.eventId?._id ? String(cp.collectionId.eventId._id) : null;
       if (evId && eventBreakdownMap.has(evId)) {
         const item = eventBreakdownMap.get(evId);
-        item.income += cp.totalAmount || cp.amount || 0;
+        item.income += cp.amount || 0;
       }
     });
 
@@ -161,7 +161,7 @@ class WalletService {
         source: "Collection",
         title: `Special Collection — ${unitLabel}`,
         subtitle: cp.collectionId?.title ? `${cp.collectionId.title}${eventName ? ` (${eventName})` : ''}` : "Collection",
-        amount: cp.totalAmount || cp.amount || 0,
+        amount: cp.amount || 0,
         date: cp.paidOn || cp.createdAt,
         receiptNo: cp.receiptNo || "COL-REC",
         meta: { method: cp.method || "Cash", unitLabel },

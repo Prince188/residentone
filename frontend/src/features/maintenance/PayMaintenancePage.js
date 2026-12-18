@@ -79,9 +79,7 @@ export default function PayMaintenancePage() {
             razorpaySignature: fakeSignature,
             months: 1,
           });
-          setSuccess(
-            `Payment successful (mock) — ₹${order.total} (₹${order.baseAmount} + ₹${order.fee} fee). Receipt generated.`
-          );
+          setSuccess(`Payment successful (mock) — ₹${order.total}. Receipt generated.`);
           queryClient.invalidateQueries({ queryKey: ["maintenance"] });
           setTimeout(() => navigate(`/maintenance/${unitId}?cycle=${cycleId}`), 1500);
         } catch (e) {

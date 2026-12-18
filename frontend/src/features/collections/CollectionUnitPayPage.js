@@ -337,7 +337,7 @@ export default function CollectionUnitPayPage() {
               <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-headline-md font-extrabold text-white tracking-tight">
-                    {formatAmount(r.totalAmount || r.amount || base)}
+                    {formatAmount(r.amount || base)}
                   </p>
                   <p className="mt-1 text-body-sm text-white/80">
                     Paid on {formatDate(r.paidOn)} via {r.method || "Online"}
@@ -425,16 +425,10 @@ export default function CollectionUnitPayPage() {
                 <span className="text-on-surface-variant">Base Contribution</span>
                 <span className="font-semibold text-on-surface">{formatAmount(base)}</span>
               </div>
-              {r.fee > 0 && (
-                <div className="flex justify-between py-2.5 text-body-sm">
-                  <span className="text-on-surface-variant">Gateway Fee (2% + GST)</span>
-                  <span className="font-semibold text-on-surface">+{formatAmount(r.fee)}</span>
-                </div>
-              )}
               <div className="flex justify-between py-3 text-body-md font-bold">
                 <span className="text-on-surface">Total Amount Paid</span>
                 <span className="text-emerald-700 dark:text-emerald-400 font-extrabold text-title-sm">
-                  {formatAmount(r.totalAmount || r.amount || base)}
+                  {formatAmount(r.amount || base)}
                 </span>
               </div>
               <div className="flex justify-between py-2.5 text-body-sm">

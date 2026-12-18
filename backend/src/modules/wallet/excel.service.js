@@ -105,7 +105,7 @@ class ExcelReportService {
     // Master Aggregations
     const totalMaintenance = maintenancePayments.reduce((s, p) => s + (p.totalAmount || p.amount || 0), 0);
     const totalDonations = donations.reduce((s, d) => s + (d.amount || 0), 0);
-    const totalCollections = collectionPayments.reduce((s, cp) => s + (cp.totalAmount || cp.amount || 0), 0);
+    const totalCollections = collectionPayments.reduce((s, cp) => s + (cp.amount || 0), 0);
     const totalAmenities = bookings.reduce((s, b) => s + (b.amount || 0), 0);
     const totalExpenses = expenses.reduce((s, e) => s + (e.amount || 0), 0);
     const totalIncome = totalMaintenance + totalDonations + totalCollections + totalAmenities;
@@ -171,7 +171,7 @@ class ExcelReportService {
         desc: `${colTitle} — ${uLabel}`,
         mode: cp.method || "Cash",
         ref: cp.receiptNo || "COL-REC",
-        amount: cp.totalAmount || cp.amount || 0,
+        amount: cp.amount || 0,
       });
     });
 
@@ -313,7 +313,7 @@ class ExcelReportService {
 
       let colSubtotal = 0;
       evCollections.forEach((cp) => {
-        const amt = cp.totalAmount || cp.amount || 0;
+        const amt = cp.amount || 0;
         colSubtotal += amt;
         const uLabel = cp.unitId ? `Flat ${cp.unitId.label || cp.unitId.unitNumber}` : "Resident";
         const row = sheet.addRow([

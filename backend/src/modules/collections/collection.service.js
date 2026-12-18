@@ -109,7 +109,7 @@ class CollectionService {
     for (const p of payments) {
       const colIdStr = String(p.collectionId);
       const existing = paymentStatsMap.get(colIdStr) || { totalCollected: 0, paidCount: 0 };
-      existing.totalCollected += Number(p.totalAmount || p.amount || 0);
+      existing.totalCollected += Number(p.amount || 0);
       existing.paidCount += 1;
       paymentStatsMap.set(colIdStr, existing);
     }
@@ -156,7 +156,7 @@ class CollectionService {
     let totalCollected = 0;
     let paidCount = 0;
     for (const p of payments) {
-      totalCollected += Number(p.totalAmount || p.amount || 0);
+      totalCollected += Number(p.amount || 0);
       paidCount += 1;
     }
 
@@ -315,8 +315,7 @@ class CollectionService {
         paidOn: payment?.paidOn || null,
         method: payment?.method || null,
         receiptNo: payment?.receiptNo || null,
-        fee: payment?.fee || 0,
-        totalAmount: payment?.totalAmount || collection.amount,
+        totalAmount: payment?.amount || collection.amount,
         gatewayStatus: payment?.gatewayStatus || "cash",
         receivedBy: receivedBy || "—",
         recordedByName,
@@ -334,7 +333,7 @@ class CollectionService {
     result.forEach((u) => {
       if (["paid", "late_paid"].includes(u.status)) {
         paidUnitsCount += 1;
-        paidAmountTotal += Number(u.totalAmount || u.amount || collection.amount || 0);
+        paidAmountTotal += Number(u.amount || collection.amount || 0);
       } else {
         pendingUnitsCount += 1;
       }
@@ -502,8 +501,7 @@ class CollectionService {
       paidOn: payment?.paidOn || null,
       method: payment?.method || null,
       receiptNo: payment?.receiptNo || null,
-      fee: payment?.fee || 0,
-      totalAmount: payment?.totalAmount || collection.amount,
+      totalAmount: payment?.amount || collection.amount,
       gatewayStatus: payment?.gatewayStatus || "cash",
       recordedByName: payment?.recordedByName || null,
       recordedByPhone: payment?.recordedByPhone || null,
@@ -518,7 +516,7 @@ class CollectionService {
             reversedByRole: reversedPayment.reversedByRole,
             reason: reversedPayment.reversalReason || "Payment cancelled or reversed by admin",
             previousReceiptNo: reversedPayment.receiptNo,
-            previousAmount: reversedPayment.totalAmount || reversedPayment.amount,
+            previousAmount: reversedPayment.amount,
             previousPaidOn: reversedPayment.paidOn,
             previousMethod: reversedPayment.method,
           }
@@ -766,7 +764,7 @@ class CollectionService {
         societyId,
         userId,
         title: "Collection Contribution Received",
-        body: `Payment of ₹${updated.totalAmount || updated.amount} for "${collection.title}" confirmed. Receipt: ${receiptNo}.`,
+        body: `Payment of ₹${updated.amount || collection.amount} for "${collection.title}" confirmed. Receipt: ${receiptNo}.`,
         type: "collection",
         link: `/collections/${collection._id}`,
         metadata: { collectionId: String(collection._id), receiptNo },

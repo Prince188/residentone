@@ -132,7 +132,7 @@ class CollectionController {
           unitId: req.params.unitId,
           collectionTitle: collection?.title,
           receiptNo: result?.receiptNo,
-          amount: result?.totalAmount || result?.amount,
+          amount: result?.amount,
           reason,
         },
       });
@@ -148,7 +148,7 @@ class CollectionController {
 
         if (recipientUserIds.length > 0) {
           const adminName = req.user?.name || req.membership?.user?.name || "Society Admin";
-          const amt = Number(result?.totalAmount || result?.amount || 0).toLocaleString("en-IN");
+          const amt = Number(result?.amount || 0).toLocaleString("en-IN");
           const fundTitle = collection?.title || "Community Fund";
           const houseLabel = `House ${unitDoc?.label || "Unit"}${unitDoc?.block ? ` · Block ${unitDoc.block}` : ""}`;
           const title = "⚠️ Collection Payment Marked Pending";

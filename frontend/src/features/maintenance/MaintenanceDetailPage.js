@@ -269,7 +269,6 @@ export default function MaintenanceDetailPage() {
               value={formatAmount(record.cycle.lateCharge)}
             />
           )}
-          {record.fee > 0 && <DetailRow label="Gateway Fee (2% + GST)" value={formatAmount(record.fee)} />}
           <DetailRow
             label={["paid", "late_paid"].includes(record.status) ? "Total Paid" : "Total Due"}
             value={formatAmount(record.totalAmount || record.amount)}

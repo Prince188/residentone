@@ -148,8 +148,6 @@ export default function AdminCollectionsAnalyticsPage() {
       "Resident Name",
       "Phone",
       "Amount (₹)",
-      "Fee (₹)",
-      "Total (₹)",
       "Payment Mode",
       "Gateway",
       "Date",
@@ -167,8 +165,6 @@ export default function AdminCollectionsAnalyticsPage() {
       `"${tx.residentName || ""}"`,
       `"${tx.residentPhone || ""}"`,
       tx.amount || 0,
-      tx.fee || 0,
-      tx.totalAmount || tx.amount || 0,
       `"${tx.method || ""}"`,
       `"${tx.paymentGateway || ""}"`,
       `"${formatDate(tx.paidOn)} ${formatTime(tx.paidOn)}"`,
@@ -795,11 +791,6 @@ export default function AdminCollectionsAnalyticsPage() {
                     </td>
                     <td className="py-3.5 px-4 text-right font-black text-on-surface">
                       {formatCurrency(tx.amount)}
-                      {tx.fee > 0 && (
-                        <div className="text-[10px] text-outline font-normal">
-                          + ₹{tx.fee} fee
-                        </div>
-                      )}
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {tx.isOnline ? (
