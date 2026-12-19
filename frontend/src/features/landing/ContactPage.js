@@ -141,7 +141,7 @@ export default function ContactPage() {
                         id="emailAddress"
                         name="email"
                         type="email"
-                        placeholder="rahul@example.com"
+                        placeholder="Enter your email"
                         value={form.email}
                         onChange={handleChange}
                         required
@@ -158,7 +158,7 @@ export default function ContactPage() {
                         id="phoneNumber"
                         name="phone"
                         type="tel"
-                        placeholder="+91 98765 43210"
+                        placeholder="Enter your number"
                         value={form.phone}
                         onChange={handleChange}
                       />

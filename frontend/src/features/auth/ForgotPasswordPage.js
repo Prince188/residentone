@@ -109,7 +109,7 @@ export default function ForgotPasswordPage() {
                           type="tel"
                           inputMode="numeric"
                           maxLength={10}
-                          placeholder="98765 43210"
+                          placeholder="Enter your number"
                           value={phone}
                           onChange={(e) => {
                             setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));

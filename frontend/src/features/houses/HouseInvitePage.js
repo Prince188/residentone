@@ -271,6 +271,7 @@ export default function HouseInvitePage() {
                   id="invite-phone"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
+                  placeholder="Enter your number"
                   required
                   showDigitCounter={true}
                 />
@@ -286,7 +287,7 @@ export default function HouseInvitePage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="rahul@example.com"
+                  placeholder="Enter your email"
                   className={inputClass}
                   required
                 />

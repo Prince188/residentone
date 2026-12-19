@@ -628,7 +628,7 @@ export default function EmergencyContactsPage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 9876543210 or 020-27654321"
+                  placeholder="Enter security guard phone"
                   value={form.securityPhone}
                   onChange={(e) => setForm({ ...form, securityPhone: e.target.value })}
                   className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
@@ -641,7 +641,7 @@ export default function EmergencyContactsPage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 9876543211 or 020-27654322"
+                  placeholder="Enter society manager phone"
                   value={form.managerPhone}
                   onChange={(e) => setForm({ ...form, managerPhone: e.target.value })}
                   className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
@@ -654,7 +654,7 @@ export default function EmergencyContactsPage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 1800-209-5438"
+                  placeholder="Enter lift helpline number"
                   value={form.liftHelpline}
                   onChange={(e) => setForm({ ...form, liftHelpline: e.target.value })}
                   className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"

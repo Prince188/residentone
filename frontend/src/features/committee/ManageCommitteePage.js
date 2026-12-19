@@ -244,7 +244,7 @@ export default function ManageCommitteePage() {
                   type="text"
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setSelected(null); }}
-                  placeholder="Type name or phone, e.g. Rahul or 98765"
+                  placeholder="Search by name or mobile number"
                   className="w-full rounded-lg border border-outline-variant px-3 py-2 text-body-sm focus:border-primary focus:outline-none"
                 />
             <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-outline-variant bg-surface-container-low">

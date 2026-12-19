@@ -1435,7 +1435,7 @@ export default function ProfilePage() {
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    placeholder="name@example.com"
+                    placeholder="Enter your email"
                     className="w-full rounded-xl border border-outline-variant bg-surface py-2.5 px-3.5 text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
@@ -1446,6 +1446,7 @@ export default function ProfilePage() {
                   <PhoneInput
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    placeholder="Enter your number"
                     showDigitCounter={true}
                   />
                 </div>

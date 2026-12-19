@@ -810,7 +810,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="rahul@example.com"
+                    placeholder="Enter email address"
                     className={inputClass}
                     required
                   />

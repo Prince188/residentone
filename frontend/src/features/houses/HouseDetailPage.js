@@ -214,7 +214,7 @@ function OwnerForm({ house }) {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. rahul@example.com"
+              placeholder="Enter email address"
               className={inputClass}
               disabled={assignMutation.isPending}
               required

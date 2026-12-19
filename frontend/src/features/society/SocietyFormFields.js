@@ -490,6 +490,7 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
             id="contactMobile"
             value={values.contactMobile}
             onChange={(e) => onChange("contactMobile", e.target.value)}
+            placeholder="Enter mobile number"
             disabled={disabled}
             showDigitCounter={true}
           />
@@ -504,7 +505,7 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
             id="contactEmail"
             type="email"
             className={inputClass}
-            placeholder="priya@example.com"
+            placeholder="Enter email address"
             value={values.contactEmail}
             onChange={set("contactEmail")}
             disabled={disabled}

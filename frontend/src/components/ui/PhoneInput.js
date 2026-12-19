@@ -319,7 +319,7 @@ export default function PhoneInput({
             onChange={handleInputChange}
             onPaste={handlePaste}
             maxLength={selectedCountry.max}
-            placeholder={placeholder || selectedCountry.placeholder || `${selectedCountry.max}-digit number`}
+            placeholder={placeholder || "Enter mobile number"}
             className={`w-full bg-transparent border-0 py-2.5 pl-2.5 pr-8 text-body-sm font-medium text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-0 ${
               size === "sm" ? "py-1.5 text-body-xs" : size === "lg" ? "py-3 text-[15px]" : "py-2.5 text-body-sm"
             }`}

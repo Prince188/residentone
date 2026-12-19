@@ -313,7 +313,7 @@ export default function RegisterPage() {
                           name="email"
                           type="email"
                           autoComplete="email"
-                          placeholder="rahul@example.com"
+                          placeholder="Enter your email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           required
@@ -337,6 +337,7 @@ export default function RegisterPage() {
                         name="phone"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
+                        placeholder="Enter your number"
                         size="lg"
                         showDigitCounter={true}
                         inputClassName="bg-surface-container-low border-outline-variant/40 py-3.5 text-[15px] focus:bg-white focus:ring-4 focus:ring-primary/10"
