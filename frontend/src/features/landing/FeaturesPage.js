@@ -9,14 +9,15 @@
  *   and an `ItemList` JSON-LD schema (`featuresSchema`) indexing each module.
  *
  * State & User Flows:
- * - Stateless marketing page with alternating two-column feature deep-dives.
+ * - Stateless marketing page: contained glass hero with a module tile preview,
+ *   a 2x2 bento grid of feature deep-dives, and a deep-emerald conversion panel.
  * - Directs visitors to create an account (`/register`) or review subscription
  *   tiers (`/pricing`).
  */
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 
-// Feature pillar definitions rendered as alternating horizontal cards.
+// Feature pillar definitions rendered as cards in the bento grid.
 // `tint` pairs background and icon colors for each module's visual badge.
 const featureDetails = [
   {
@@ -101,80 +102,128 @@ export default function FeaturesPage() {
         schema={featuresSchema}
       />
 
-      {/* Hero Section: headline overview with primary signup and pricing comparison CTAs */}
-      <section className="pt-28 pb-16 md:pt-36 md:pb-24 max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop text-center">
-        <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block mb-3">
-          Platform Architecture
-        </span>
-        <h1 className="text-[34px] md:text-[46px] lg:text-[56px] leading-[1.08] tracking-tight font-bold text-on-surface max-w-3xl mx-auto mb-5 font-display">
-          Powerful Modules for Modern Societies
-        </h1>
-        <p className="text-body-md md:text-body-lg text-on-surface-variant max-w-2xl mx-auto mb-8 leading-relaxed">
-          From the entrance gate to the treasurer's balance sheet, ResidentOne is built to streamline every aspect of residential living with effortless precision.
-        </p>
-        <div className="flex justify-center gap-3.5">
-          <Link
-            to="/register"
-            className="ios-btn-primary px-8 py-3.5 text-body-sm no-underline shadow-[0_4px_16px_rgba(0,105,72,0.25)]"
-          >
-            Get Started Free
-          </Link>
-          <Link
-            to="/pricing"
-            className="ios-btn-secondary px-7 py-3.5 text-body-sm no-underline"
-          >
-            Compare Plans
-          </Link>
+      {/* Hero: contained frosted panel, left-aligned copy beside a 2x2 module tile preview */}
+      <section className="relative overflow-hidden pt-28 pb-14 md:pt-36 md:pb-20">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-16 right-[12%] h-80 w-80 rounded-full bg-primary/[0.07] blur-[90px]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-emerald-300/[0.12] blur-[100px]" />
+
+        <div className="relative mx-auto max-w-container px-4 sm:px-margin-mobile md:px-margin-desktop">
+          <div className="grid items-center gap-10 rounded-[28px] border border-black/[0.06] bg-white/70 px-5 py-10 shadow-[0_24px_60px_rgba(0,35,22,0.08)] backdrop-blur-xl sm:px-8 md:px-12 md:py-14 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block mb-4">
+                Platform Architecture
+              </span>
+              <h1 className="text-[34px] md:text-[46px] lg:text-[52px] leading-[1.08] tracking-tight font-bold text-on-surface mb-5 font-display">
+                Powerful Modules for <span className="text-gradient-emerald">Modern Societies</span>
+              </h1>
+              <p className="text-body-md md:text-body-lg text-on-surface-variant max-w-xl mb-8 leading-relaxed">
+                From the entrance gate to the treasurer's balance sheet, ResidentOne is built to streamline every aspect of residential living with effortless precision.
+              </p>
+              <div className="flex flex-wrap gap-3.5">
+                <Link
+                  to="/register"
+                  className="ios-btn-primary group px-8 py-3.5 text-body-sm no-underline shadow-[0_4px_16px_rgba(0,105,72,0.25)]"
+                >
+                  <span>Get Started Free</span>
+                  <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-1">
+                    arrow_forward
+                  </span>
+                </Link>
+                <Link
+                  to="/pricing"
+                  className="ios-btn-secondary px-7 py-3.5 text-body-sm no-underline"
+                >
+                  Compare Plans
+                </Link>
+              </div>
+            </div>
+
+            {/* Module tile preview: the four pillars at a glance */}
+            <div className="grid grid-cols-2 gap-3 lg:col-span-5">
+              {featureDetails.map((f, i) => (
+                <div
+                  key={f.tag}
+                  style={{ animationDelay: `${i * 0.7}s` }}
+                  className="animate-float-slow rounded-2xl border border-black/[0.06] bg-white p-4 shadow-[0_12px_30px_rgba(0,35,22,0.06)]"
+                >
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${f.tint}`}>
+                    <span className="material-symbols-outlined text-[20px]">{f.icon}</span>
+                  </div>
+                  <p className="mt-3 text-xs font-bold leading-snug text-on-surface">{f.tag}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Feature Deep Dives: alternating left/right layout on desktop using odd-index flex ordering */}
-      <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop pb-20 space-y-10">
-        {featureDetails.map((f, i) => (
-          <section
-            key={f.title}
-            className="ios-card p-8 md:p-12 flex flex-col md:flex-row items-center gap-8 md:gap-14"
-          >
-            {/* Flip copy and visual panel order on odd rows for a zigzag reading rhythm */}
-            <div className={`md:w-1/2 space-y-4 ${i % 2 === 1 ? "md:order-2" : ""}`}>
-              <div className="inline-flex items-center gap-2 bg-primary-light text-primary px-3.5 py-1 rounded-full text-xs font-bold">
-                <span>{f.tag}</span>
+      {/* Feature deep-dives: 2x2 bento grid with a visual panel atop each card */}
+      <div className="mx-auto max-w-container px-4 sm:px-margin-mobile md:px-margin-desktop pb-20">
+        <div className="grid gap-6 md:grid-cols-2">
+          {featureDetails.map((f, i) => (
+            <section
+              key={f.title}
+              className="group rounded-[28px] border border-black/[0.06] bg-white p-5 shadow-[0_16px_40px_rgba(0,35,22,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_60px_rgba(0,35,22,0.10)] sm:p-7"
+            >
+              {/* Visual panel: module icon tile over a ghost watermark icon, with ghost index */}
+              <div className="relative flex h-44 items-center justify-center overflow-hidden rounded-2xl border border-black/[0.04] bg-surface-container-low">
+                <span className="absolute right-4 top-3 font-display text-4xl font-bold leading-none text-black/[0.07]">
+                  {`0${i + 1}`}
+                </span>
+                <span aria-hidden="true" className="material-symbols-outlined absolute -bottom-8 -right-5 rotate-12 text-[150px] text-primary opacity-[0.07]">
+                  {f.icon}
+                </span>
+                <div className={`flex h-16 w-16 items-center justify-center rounded-[22px] shadow-xs transition-transform duration-300 group-hover:scale-110 ${f.tint}`}>
+                  <span className="material-symbols-outlined text-[32px]">{f.icon}</span>
+                </div>
               </div>
-              <h2 className="text-[24px] md:text-[30px] font-bold text-on-surface font-display">{f.title}</h2>
-              <p className="text-body-md text-on-surface-variant leading-relaxed">{f.desc}</p>
-              <ul className="space-y-2.5 pt-2">
-                {f.items.map((item) => (
-                  <li key={item} className="flex items-center gap-2.5 text-body-sm text-on-surface">
-                    <span className="w-5 h-5 rounded-full bg-primary-light text-primary flex items-center justify-center shrink-0 text-xs font-bold">✓</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className={`md:w-1/2 w-full h-[240px] md:h-[280px] rounded-2xl bg-surface-container flex items-center justify-center border border-black/[0.04] ${i % 2 === 1 ? "md:order-1" : ""}`}>
-              <div className={`w-20 h-20 rounded-3xl flex items-center justify-center ${f.tint} shadow-xs`}>
-                <span className="material-symbols-outlined text-[40px]">{f.icon}</span>
+
+              <div className="mt-6">
+                <span className="inline-flex items-center gap-2 bg-primary-light text-primary px-3.5 py-1 rounded-full text-xs font-bold">
+                  {f.tag}
+                </span>
+                <h2 className="mt-3 text-[22px] md:text-[26px] font-bold leading-snug text-on-surface font-display">{f.title}</h2>
+                <p className="mt-2.5 text-body-sm leading-relaxed text-on-surface-variant">{f.desc}</p>
+                <ul className="mt-5 space-y-2.5">
+                  {f.items.map((item) => (
+                    <li key={item} className="flex items-center gap-2.5 text-body-sm text-on-surface">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary">
+                        <span className="material-symbols-outlined text-[14px]">check</span>
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          </section>
-        ))}
+            </section>
+          ))}
+        </div>
       </div>
 
-      {/* Bottom Conversion CTA: encourages societies to begin onboarding on /register */}
-      <section className="py-16 md:py-24 text-center px-4 sm:px-margin-mobile md:px-margin-desktop bg-white border-t border-black/[0.06]">
-        <div className="max-w-3xl mx-auto ios-card p-10 md:p-14 bg-surface-container">
-          <h2 className="text-[28px] md:text-[36px] font-bold text-on-surface font-display mb-3">
-            Ready to Transform Your Community?
-          </h2>
-          <p className="text-body-md text-on-surface-variant max-w-xl mx-auto mb-8 leading-relaxed">
-            Join hundreds of modern societies utilizing ResidentOne to enhance transparency and resident satisfaction.
-          </p>
-          <Link
-            to="/register"
-            className="ios-btn-primary px-8 py-3.5 text-body-sm no-underline shadow-[0_4px_16px_rgba(0,105,72,0.25)]"
-          >
-            Get Started Today
-          </Link>
+      {/* Bottom Conversion CTA: deep-emerald floating panel, matching the footer panel language */}
+      <section className="px-3 pb-20 sm:px-6 md:pb-24">
+        <div className="relative mx-auto max-w-container overflow-hidden rounded-[28px] bg-gradient-to-br from-primary-deep via-[#043C29] to-primary-deep px-6 py-14 text-center text-white shadow-[0_24px_60px_rgba(0,35,22,0.18)] md:py-16">
+          <div aria-hidden="true" className="pointer-events-none absolute -top-24 right-[10%] h-64 w-64 rounded-full bg-emerald-400/15 blur-3xl" />
+          <div className="relative mx-auto max-w-2xl">
+            <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-300">
+              <span className="material-symbols-outlined text-[28px]">apartment</span>
+            </div>
+            <h2 className="text-[28px] md:text-[36px] font-bold font-display text-white mb-3">
+              Ready to Transform Your Community?
+            </h2>
+            <p className="text-body-md leading-relaxed text-white/70 max-w-xl mx-auto mb-8">
+              Join hundreds of modern societies utilizing ResidentOne to enhance transparency and resident satisfaction.
+            </p>
+            <Link
+              to="/register"
+              className="group inline-flex items-center gap-2 rounded-full bg-white px-8 py-3.5 text-body-sm font-semibold text-primary-deep no-underline shadow-[0_12px_30px_rgba(0,0,0,0.25)] transition-all duration-150 hover:bg-emerald-50 active:scale-[0.97]"
+            >
+              <span>Get Started Today</span>
+              <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-1">
+                arrow_forward
+              </span>
+            </Link>
+          </div>
         </div>
       </section>
     </main>
