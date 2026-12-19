@@ -691,7 +691,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
               onClose={() => setConfirmUnassign(false)}
             />
           </div>
-        {/* Vacant unit: choose whether to register an Owner or a Renter */}
+        /* Vacant unit: choose whether to register an Owner or a Renter */
         ) : screen === "choice" ? (
           <ResidentChoice
             house={house}
@@ -701,7 +701,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
               setStep(1);
             }}
           />
-        {/* Post-assignment confirmation with newly created login credentials when applicable */}
+        /* Post-assignment confirmation with newly created login credentials when applicable */
         ) : screen === "success" ? (
           <div className="mt-4 rounded-xl border border-outline-variant bg-secondary-fixed p-5">
             <span className="material-symbols-outlined text-[34px] text-success">
@@ -732,7 +732,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
               Done
             </button>
           </div>
-        {/* Multi-step assignment wizard: Personal → Vehicles → Additional */}
+        /* Multi-step assignment wizard: Personal → Vehicles → Additional */
         ) : (
           <form
             onSubmit={(e) => {

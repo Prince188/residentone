@@ -69,13 +69,23 @@ export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
 
-  // Track vertical scroll position (passively) so the bar transitions into a floating pill past 20px.
+  // Track vertical scroll position (passively, rAF-throttled) so the bar transitions into a floating pill past 20px.
+  // The initial call syncs state when the page (re)loads already scrolled, avoiding a snap on first scroll.
   useEffect(() => {
+    let frameId = null;
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      if (frameId !== null) return;
+      frameId = requestAnimationFrame(() => {
+        frameId = null;
+        setIsScrolled(window.scrollY > 20);
+      });
     };
+    handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (frameId !== null) cancelAnimationFrame(frameId);
+    };
   }, []);
 
   // Automatically collapse the mobile drawer and desktop mega-menu whenever the route changes.
@@ -101,16 +111,18 @@ export default function Navbar() {
     <>
       {/* Fixed outer header wrapper uses pointer-events-none so surrounding padding never blocks page clicks */}
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 pointer-events-none ${
+        className={`fixed top-0 left-0 right-0 z-50 transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none ${
           isScrolled ? "py-2.5 sm:py-3.5 px-3 sm:px-6" : "py-0 px-0"
         }`}
       >
-        {/* Interactive navbar shell that morphs between full-width header and floating pill on scroll */}
+        {/* Interactive navbar shell that morphs between full-width header and floating pill on scroll.
+            Both states declare the same properties (max-width as a length, full border, explicit radius)
+            so every value interpolates instead of snapping between `none`/`w-full`/`border-b` and the pill. */}
         <nav
-          className={`pointer-events-auto transition-all duration-300 mx-auto ${
+          className={`pointer-events-auto transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] mx-auto w-full ${
             isScrolled
               ? "max-w-6xl bg-white/95 backdrop-blur-2xl rounded-full border border-black/[0.08] shadow-[0_12px_36px_rgba(0,33,22,0.08)] px-4 sm:px-6 h-14 md:h-16"
-              : "w-full bg-white/85 backdrop-blur-xl border-b border-black/[0.05] shadow-[0_2px_12px_rgba(0,33,22,0.03)] px-4 sm:px-margin-mobile md:px-margin-desktop h-16 md:h-20"
+              : "max-w-[100vw] bg-white/85 backdrop-blur-xl rounded-none border border-x-transparent border-t-transparent border-b-black/[0.05] shadow-[0_2px_12px_rgba(0,33,22,0.03)] px-4 sm:px-margin-mobile md:px-margin-desktop h-16 md:h-20"
           } flex items-center justify-between`}
         >
           {/* Logo */}
