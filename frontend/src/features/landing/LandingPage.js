@@ -455,33 +455,37 @@ export default function LandingPage() {
             </p>
           </div>
 
-          {/* Interactive Module Tabs */}
-          <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-4 sm:pb-0 mb-10 no-scrollbar">
-            {PRODUCT_MODULES.map((m, idx) => {
-              const isActive = activeTab === idx;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setActiveTab(idx)}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-body-sm font-semibold transition-all shrink-0 cursor-pointer ${
-                    isActive
-                      ? "bg-primary text-white shadow-[0_4px_14px_rgba(0,105,72,0.28)] scale-[1.02]"
-                      : "bg-surface-container/70 text-on-surface-variant hover:text-on-surface hover:bg-surface-container border border-black/[0.05]"
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[18px]">{m.icon}</span>
-                  <span>{m.navLabel}</span>
-                </button>
-              );
-            })}
-          </div>
+          {/* Left tab rail (sticky on desktop, horizontal scroll on mobile) + tab content card */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
+            <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar lg:col-span-3 lg:flex-col lg:overflow-visible lg:pb-0 lg:sticky lg:top-28 lg:self-start">
+              {PRODUCT_MODULES.map((m, idx) => {
+                const isActive = activeTab === idx;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setActiveTab(idx)}
+                    className={`inline-flex items-center gap-2.5 px-4 py-3 rounded-2xl text-left text-xs sm:text-body-sm font-semibold transition-all shrink-0 cursor-pointer lg:w-full ${
+                      isActive
+                        ? "bg-primary text-white shadow-[0_8px_20px_rgba(0,105,72,0.30)]"
+                        : "bg-white text-on-surface-variant hover:text-on-surface border border-black/[0.06] shadow-2xs hover:border-primary/25"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[19px]">{m.icon}</span>
+                    <span>{m.navLabel}</span>
+                    <span className={`material-symbols-outlined ml-auto hidden text-[18px] lg:block ${isActive ? "opacity-90" : "opacity-40"}`}>
+                      chevron_right
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* Tab Content Display */}
-          <div className="rounded-3xl bg-surface-container/40 border border-black/[0.06] p-6 sm:p-8 md:p-12 transition-all">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              {/* Left Column: Deep Dive Copy */}
-              <div className="lg:col-span-6 flex flex-col justify-between">
+            {/* Tab Content Display */}
+            <div className="rounded-[28px] bg-white border border-black/[0.06] shadow-[0_20px_50px_rgba(0,35,22,0.08)] p-6 sm:p-8 md:p-10 transition-all lg:col-span-9">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                {/* Left Column: Deep Dive Copy */}
+                <div className="lg:col-span-5 flex flex-col justify-between">
                 <div>
                   <div className="inline-flex items-center gap-2 bg-primary/10 text-primary text-xs font-bold px-3 py-1 rounded-full mb-3">
                     <span className="material-symbols-outlined text-[15px]">{activeModule.icon}</span>
@@ -522,7 +526,7 @@ export default function LandingPage() {
               </div>
 
               {/* Right Column: Interactive Real-World UI Canvas */}
-              <div className="lg:col-span-6 relative">
+              <div className="lg:col-span-7 relative">
                 {/* Module 0: Maintenance & UPI */}
                 {activeModule.id === "finance" && (
                   <div className="rounded-2xl bg-slate-900 text-white p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,35,22,0.18)] border border-slate-800 animate-fade-slide-up">
@@ -765,6 +769,7 @@ export default function LandingPage() {
                     </div>
                   </div>
                 )}
+              </div>
               </div>
             </div>
           </div>
