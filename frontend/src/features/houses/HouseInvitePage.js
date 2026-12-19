@@ -1,3 +1,23 @@
+/**
+ * @file HouseInvitePage.js
+ * Public self-registration page opened via a shareable house invite link.
+ * Allows an invited Owner or Renter to claim a specific unit through a 3-step
+ * wizard (Personal → Vehicles → Additional) without admin involvement.
+ *
+ * Route params:
+ * - `token` {string} Signed invite token from the URL used for preview and submit.
+ *
+ * API & store usage:
+ * - `getHouseInvitePreview(token)` via TanStack Query loads society, house, and role metadata.
+ * - `submitHouseInvite(token, payload)` registers/links the resident account.
+ * - `useAuthStore` (`login`, `isAuthenticated`) performs best-effort auto-login
+ *   immediately after successful registration so the user can jump straight to `/dashboard`.
+ *
+ * User flows:
+ * - Loading / invalid or expired token fallback state.
+ * - Multi-step form with per-step client validation and optional vehicle rows.
+ * - Confirmation screen displaying created credentials and Dashboard/Login navigation.
+ */
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -13,12 +33,16 @@ import PhoneInput from "../../components/ui/PhoneInput";
 const inputClass =
   "w-full bg-white border border-outline-variant rounded-lg px-4 py-2 text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-shadow";
 
+// Step definitions for the 3-stage invite claim wizard.
 const STEPS = [
   { id: 1, label: "Personal" },
   { id: 2, label: "Vehicles" },
   { id: 3, label: "Additional" },
 ];
 
+/**
+ * Horizontal progress indicator showing completed, active, and upcoming wizard steps.
+ */
 function StepIndicator({ current }) {
   return (
     <div className="mb-5 flex items-center gap-2">
@@ -61,6 +85,7 @@ function StepIndicator({ current }) {
 
 export default function HouseInvitePage() {
   const { token } = useParams();
+  // Wizard field states across all three steps (Personal, Vehicles, Additional).
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -74,6 +99,8 @@ export default function HouseInvitePage() {
   const login = useAuthStore((state) => state.login);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
+  // Fetch invite metadata (society name, house number, pre-assigned resident role).
+  // Retries are disabled so expired or invalid tokens fail fast into the fallback UI.
   const previewQuery = useQuery({
     queryKey: ["house-invite", token],
     queryFn: async () => (await getHouseInvitePreview(token)).data.data,
@@ -84,6 +111,8 @@ export default function HouseInvitePage() {
   const isRenter = preview?.residentType === "renter";
   const roleLabel = isRenter ? "Renter" : "Owner";
 
+  // Validates the current wizard step before advancing; step 1 requires name, a 10+ digit
+  // phone number, and a valid email, while step 2 checks for malformed vehicle rows.
   const goNext = () => {
     setError("");
     if (step === 1) {
@@ -114,6 +143,8 @@ export default function HouseInvitePage() {
     setStep((s) => Math.min(3, s + 1));
   };
 
+  // Submits the completed registration payload for the invite token, stores the response
+  // to show credentials, and attempts an automatic sign-in using phone credentials.
   const handleSubmit = async () => {
     setError("");
     setSubmitting(true);
@@ -141,6 +172,7 @@ export default function HouseInvitePage() {
     }
   };
 
+  // Guard: loading state while verifying the invite token with the server.
   if (previewQuery.isLoading) {
     return (
       <div className="flex-grow flex items-center justify-center p-10 text-body-md text-on-surface-variant">
@@ -149,6 +181,7 @@ export default function HouseInvitePage() {
     );
   }
 
+  // Guard: invalid, revoked, or expired invite link fallback card.
   if (previewQuery.isError || !preview) {
     return (
       <div className="flex-grow flex items-center justify-center p-10">
@@ -167,6 +200,8 @@ export default function HouseInvitePage() {
     );
   }
 
+  // Completion state: displays confirmation, generated credentials (if new user),
+  // and routes directly to Dashboard when auto-login succeeded or to Login otherwise.
   if (result) {
     return (
       <div className="flex-grow flex items-center justify-center p-margin-mobile md:p-margin-desktop py-16">
@@ -203,6 +238,7 @@ export default function HouseInvitePage() {
   return (
     <div className="flex-grow flex items-start justify-center p-margin-mobile md:p-margin-desktop py-16">
       <div className="w-full max-w-md">
+        {/* Page heading explaining the pre-assigned resident role */}
         <div className="mb-stack-lg text-center">
           <h1 className="text-headline-lg text-on-surface">Claim Your House</h1>
           <p className="mt-2 text-body-md text-on-surface-variant">
@@ -211,6 +247,7 @@ export default function HouseInvitePage() {
           </p>
         </div>
 
+        {/* Summary cards showing the target society, unit number, and role locked to this token */}
         <div className="mb-6 grid grid-cols-3 gap-3">
           <div className="rounded-xl bg-surface-container-low p-4 text-center">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-outline">
@@ -236,6 +273,7 @@ export default function HouseInvitePage() {
           </div>
         </div>
 
+        {/* Multi-step registration form; Enter/submit advances steps 1-2 and submits on step 3 */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -248,6 +286,7 @@ export default function HouseInvitePage() {
 
           {error && <p className="text-body-sm text-error">{error}</p>}
 
+          {/* Step 1: Required personal details and phone number (used as login credential) */}
           {step === 1 && (
             <>
               <FormField id="invite-name" label="Full Name" required>
@@ -295,6 +334,7 @@ export default function HouseInvitePage() {
             </>
           )}
 
+          {/* Step 2: Optional dynamic list of uppercase vehicle registration numbers (max 10) */}
           {step === 2 && (
             <>
               <p className="text-body-sm text-on-surface-variant">
@@ -341,6 +381,7 @@ export default function HouseInvitePage() {
             </>
           )}
 
+          {/* Step 3: Optional occupation and household headcount */}
           {step === 3 && (
             <>
               <p className="text-body-sm text-on-surface-variant">
@@ -376,6 +417,7 @@ export default function HouseInvitePage() {
             </>
           )}
 
+          {/* Wizard navigation buttons (Back / Next or final Register action) */}
           <div className="flex items-center gap-3 pt-1">
             {step > 1 && (
               <button

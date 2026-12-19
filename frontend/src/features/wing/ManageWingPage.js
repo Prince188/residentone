@@ -1,3 +1,21 @@
+/**
+ * ManageWingPage — Wing-scoped house and resident directory for Wing Admins.
+ *
+ * Store & API usage:
+ * - Reads `activeSociety` and `activeMembership` from `useSocietyStore`.
+ * - Fetches society permission overrides via `GET /societies/permissions`.
+ * - Fetches house cards (`getHouseCards`) and society-wide family members
+ *   (`getFamilyMembers`) to enrich cards with occupancy, vehicle, and family counts.
+ *
+ * User flows:
+ * - Restricts Wing Admins to their `assignedWings` (even when also a Society Admin)
+ *   and displays a permission gate if the user lacks `manage_houses` / `wing_admin`.
+ * - Supports search (house, resident, family, wing, floor) and status filtering
+ *   (`all`, `owner`, `renter`, `vacant`).
+ * - Groups apartment-style units by wing and floor (or flat grid for row houses),
+ *   links directly to wing-filtered maintenance dues (`/dues?wing=...`), and opens
+ *   `AssignHouseModal` when a house card is selected.
+ */
 /* eslint-disable */
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -9,6 +27,7 @@ import AssignHouseModal from "../houses/AssignHouseModal";
 import api from "../../lib/api";
 import { hasPermissionForMembership, getMembershipRoles, isWingAdmin } from "../../lib/permissions";
 
+// Quick occupancy filter pills rendered beside the search input on wider screens.
 const STATUS_FILTERS = [
   { id: "all", label: "All" },
   { id: "owner", label: "Owned" },
@@ -16,6 +35,8 @@ const STATUS_FILTERS = [
   { id: "vacant", label: "Vacant" },
 ];
 
+// Compact clickable card displaying unit occupancy badge, primary resident,
+// vehicle summary, and family member or pending-invite count.
 function HouseCard({ house, familyMembers = [], onClick }) {
   const status = house.isRented ? "Rented" : house.isAssigned ? "Owned" : "Vacant";
   const vehicles = (house.tenant || house.owner)?.vehicles || [];
@@ -48,12 +69,14 @@ export default function ManageWingPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedHouse, setSelectedHouse] = useState(null);
 
+  // Derive role flags and baseline access check for wing-scoped vs society-wide admins.
   const roles = getMembershipRoles(activeMembership);
   const isSocietyAdmin = roles.includes("society_admin") || roles.includes("super_admin");
   const isWingAdminAny = roles.includes("wing_admin");
   const isPureWingAdmin = isWingAdminAny && !isSocietyAdmin;
   const canAccess = hasPermissionForMembership(activeMembership, "manage_houses", null) || isWingAdminAny;
 
+  // Fetch dynamic society permission configuration to verify `manage_houses` access.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -61,6 +84,7 @@ export default function ManageWingPage() {
   });
   const canManageHouses = hasPermissionForMembership(activeMembership, "manage_houses", permissionsQuery.data) || isWingAdmin(activeMembership);
 
+  // Fetch all house cards once access is confirmed; wing scoping is applied client-side.
   const housesQuery = useQuery({
     queryKey: ["house-cards", activeSociety?.id],
     queryFn: async () => (await getHouseCards()).data.data,
@@ -68,6 +92,8 @@ export default function ManageWingPage() {
   });
   const houses = housesQuery.data || [];
 
+  // Fetch family members and index them per house (matching by primary resident ID when
+  // occupied, or falling back to `unitId` for unassigned/invited units).
   const familyQuery = useQuery({
     queryKey: ["family-members", activeSociety?.id],
     queryFn: async () => (await getFamilyMembers({ all: true, scope: "society" })).data.data,
@@ -106,11 +132,14 @@ export default function ManageWingPage() {
     return result;
   }, [houses, search, statusFilter, familyByHouse, isPureWingAdmin, activeMembership]);
 
+  // Detect apartment vs row-house layout so units can be grouped into wing/floor sections.
   const isApartmentStructure = useMemo(() => {
     if (activeSociety?.societyType === "row_house") return false;
     return houses.some((h) => Boolean(h.block));
   }, [houses, activeSociety]);
 
+  // Group filtered houses by wing and floor with natural sorting (ground floor "G" first,
+  // numeric floors ascending, and numeric-aware house label ordering within each floor).
   const groupedWings = useMemo(() => {
     if (!isApartmentStructure) return null;
     const wingMap = {};
@@ -141,6 +170,7 @@ export default function ManageWingPage() {
   const displayedCount = filtered.length;
   const totalWingCount = houses.filter((h)=> isWingAdminAny ? assignedWings.map((w)=>String(w).toUpperCase()).includes(String(h.block||"").toUpperCase()) : true).length;
 
+  // Permission fallback shown to members who are neither Wing Admin nor permitted to manage houses.
   if (!canManageHouses) {
     return (
       <div className="mx-auto max-w-6xl">
@@ -156,6 +186,7 @@ export default function ManageWingPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
+      {/* Page header with assigned wing summary, maintenance shortcut, and role badges */}
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link to="/dashboard" className="mb-1 inline-flex items-center gap-1 text-label-md text-on-surface-variant no-underline hover:text-primary"><span className="material-symbols-outlined text-[16px]">arrow_back</span> Dashboard</Link>
@@ -179,6 +210,7 @@ export default function ManageWingPage() {
         </div>
       </section>
 
+      {/* Search bar and desktop occupancy status filter chips */}
       <div className="flex flex-wrap gap-2">
         <div className="relative flex-1 max-w-md">
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-outline">search</span>
@@ -194,6 +226,7 @@ export default function ManageWingPage() {
       {housesQuery.isError && <div className="rounded-xl border bg-surface-container-low p-6 text-center text-error">{extractApiError(housesQuery.error, "Failed to load")}</div>}
       {housesQuery.isLoading && <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{Array.from({length:8}).map((_,i)=><div key={i} className="h-32 animate-pulse bg-surface-container-high rounded-xl"/> )}</div>}
 
+      {/* Houses listing: grouped by wing/floor for apartments, flat responsive grid for row houses */}
       {housesQuery.isSuccess && (
         <>
           {filtered.length===0 ? <div className="rounded-xl border p-10 text-center text-on-surface-variant">{isWingAdminAny ? `No houses in your wing(s) ${assignedWings.join(", ")} match filter.` : "No houses found."}</div> : isApartmentStructure ? (
@@ -237,6 +270,7 @@ export default function ManageWingPage() {
         </>
       )}
 
+      {/* House assignment & resident management drawer/modal for the selected unit card */}
       {selectedHouse && <AssignHouseModal key={selectedHouse.id} house={selectedHouse} onClose={()=>setSelectedHouse(null)} />}
     </div>
   );

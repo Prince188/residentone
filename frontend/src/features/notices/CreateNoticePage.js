@@ -1,3 +1,19 @@
+/**
+ * @file CreateNoticePage.js
+ * @description Form page allowing authorized society admins/committee members to publish
+ * a new announcement to the society notice board.
+ *
+ * Route: `/notices/new` (no route params).
+ * APIs / Stores:
+ *   - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`) for active society and role.
+ *   - `GET /societies/permissions` (`["society-permissions", societyId]`) to evaluate
+ *     the `create_notice` permission dynamically via `hasPermission`.
+ *   - `createNotice` mutation which invalidates `["notices"]` and redirects to `/notices`.
+ * User Flows:
+ *   1. Non-authorized users see a permission-denied screen with a link back to `/notices`.
+ *   2. Authorized users enter a title (3–150 chars) and message (5–2000 chars).
+ *   3. Client-side validation runs before submitting; API errors render in an inline banner.
+ */
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +32,8 @@ export default function CreateNoticePage() {
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
 
+  // Fetch the active society's role-permission matrix to verify whether the current
+  // user's role is allowed to publish notices.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -23,6 +41,8 @@ export default function CreateNoticePage() {
   });
   const canCreateNotice = hasPermission(activeMembership?.role, "create_notice", permissionsQuery.data);
 
+  // Publish mutation: on success, invalidate the cached notices list so the new
+  // announcement appears immediately on `/notices` and navigate there.
   const mutation = useMutation({
     mutationFn: (payload) => createNotice(payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -33,6 +53,7 @@ export default function CreateNoticePage() {
       setError(extractApiError(err, "Failed to publish notice. Please try again.")),
   });
 
+  // Guard the page against direct URL access when the user lacks `create_notice`.
   if (!canCreateNotice) {
     return (
       <div className="mx-auto max-w-6xl">
@@ -53,6 +74,8 @@ export default function CreateNoticePage() {
     );
   }
 
+  // Validate trimmed title and body lengths client-side before sending the request,
+  // avoiding unnecessary round-trips for clearly incomplete submissions.
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!title.trim() || title.trim().length < 3) {
@@ -69,6 +92,7 @@ export default function CreateNoticePage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Page header and back navigation */}
       <section>
         <Link
           to="/dashboard"
@@ -83,6 +107,7 @@ export default function CreateNoticePage() {
         </p>
       </section>
 
+      {/* Notice composition form with character-limited title/body inputs and error banner */}
       <form onSubmit={handleSubmit} className="space-y-4">
         <FormField id="notice-title" label="Title" required error="">
           <input
@@ -119,6 +144,7 @@ export default function CreateNoticePage() {
           </p>
         )}
 
+        {/* Submit and cancel actions; submit button is disabled while publishing */}
         <div className="flex items-center gap-3">
           <button
             type="submit"

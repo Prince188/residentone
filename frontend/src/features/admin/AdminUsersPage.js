@@ -1,3 +1,22 @@
+/**
+ * @file AdminUsersPage.js
+ * @description Super Admin platform-wide user management page for searching,
+ * filtering, editing profiles, overriding passwords, managing roles, freezing
+ * or unfreezing accounts, and permanently deleting user accounts.
+ *
+ * Route: /admin/users (Super Admin only, no route params)
+ * API usage (via `../../lib/userManagement`):
+ *   - `getAllUsersAdmin` — fetches users matching search, status, and role filters
+ *   - `updateUserAdmin` — updates profile info, roles, active flag, and optional password
+ *   - `freezeUserAdmin` — toggles a user's `isActive` status
+ *   - `deleteUserAdmin` — permanently removes a user and their memberships
+ *
+ * Primary user flows:
+ *   1. Filter accounts by status pills (All/Active/Frozen), role dropdown, or search.
+ *   2. Open Edit User modal to change details, assign roles, or generate/set password.
+ *   3. Freeze/unfreeze accounts directly from row actions.
+ *   4. Permanently delete an account after confirmation modal.
+ */
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -17,6 +36,7 @@ function formatDate(value) {
   });
 }
 
+// Generates a 10-character alphanumeric + symbol password for manual admin resets.
 function generateRandomPassword() {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&*";
   let pass = "";
@@ -46,6 +66,7 @@ export default function AdminUsersPage() {
   const [formIsActive, setFormIsActive] = useState(true);
   const [formRoles, setFormRoles] = useState([]);
 
+  // Query platform users filtered by submitted search text, status, and role.
   const usersQuery = useQuery({
     queryKey: ["admin-users", search, statusFilter, roleFilter],
     queryFn: async () => {
@@ -61,6 +82,7 @@ export default function AdminUsersPage() {
   const usersData = usersQuery.data?.users || [];
   const totalCount = usersQuery.data?.total || 0;
 
+  // Saves edited profile, roles, active toggle, and optional password override.
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }) => updateUserAdmin(id, payload),
     onSuccess: () => {
@@ -73,6 +95,7 @@ export default function AdminUsersPage() {
     },
   });
 
+  // Toggles account freeze state on the server and displays resulting status.
   const freezeMutation = useMutation({
     mutationFn: (id) => freezeUserAdmin(id),
     onSuccess: (res) => {
@@ -85,6 +108,7 @@ export default function AdminUsersPage() {
     },
   });
 
+  // Permanently deletes the selected user account and refreshes the user list.
   const deleteMutation = useMutation({
     mutationFn: (id) => deleteUserAdmin(id),
     onSuccess: () => {
@@ -102,6 +126,8 @@ export default function AdminUsersPage() {
     setSearch(searchInput.trim());
   };
 
+  // Hydrates Edit modal fields from the clicked row; password always starts blank
+  // so existing credentials remain untouched unless explicitly overridden.
   const openEditModal = (user) => {
     setEditingUser(user);
     setFormName(user.name || "");
@@ -114,6 +140,8 @@ export default function AdminUsersPage() {
     setFormRoles(Array.isArray(user.role) ? [...user.role] : [user.role || "resident"]);
   };
 
+  // Builds the update payload, omitting `password` when left blank so the
+  // backend keeps the user's current password hash unchanged.
   const handleSaveEdit = (e) => {
     e.preventDefault();
     if (!editingUser) return;
@@ -131,6 +159,7 @@ export default function AdminUsersPage() {
     updateMutation.mutate({ id: editingUser._id || editingUser.id, payload });
   };
 
+  // Toggles a role chip while ensuring every user keeps at least one role.
   const toggleRole = (roleKey) => {
     if (formRoles.includes(roleKey)) {
       if (formRoles.length > 1) {
@@ -141,6 +170,7 @@ export default function AdminUsersPage() {
     }
   };
 
+  // Summary card counts computed from the currently loaded `usersData` array.
   const activeCount = usersData.filter((u) => u.isActive !== false).length;
   const frozenCount = usersData.filter((u) => u.isActive === false).length;
   const superAdminCount = usersData.filter((u) => (u.role || []).includes("super_admin")).length;
@@ -446,7 +476,7 @@ export default function AdminUsersPage() {
         )}
       </section>
 
-      {/* Edit User Modal */}
+      {/* Edit User Modal: profile fields, password override/generator, role chips, and active toggle */}
       {editingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl border border-outline-variant space-y-4 max-h-[90vh] overflow-y-auto">
@@ -644,7 +674,7 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* Delete Confirmation Modal: irreversible account & membership removal */}
       {deletingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-outline-variant space-y-4">

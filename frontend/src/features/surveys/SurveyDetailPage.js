@@ -1,3 +1,19 @@
+/**
+ * SurveyDetailPage
+ *
+ * Displays a single survey with two modes: resident response submission
+ * (one submission per flat while active) and aggregated results breakdown
+ * (shown after the flat responds or once the survey closes).
+ *
+ * Route: /surveys/:id (reads `id` via `useParams`).
+ * Store: `useSocietyStore` (active society and membership role).
+ * API: GET `/societies/permissions`, `getSurvey`, `submitSurvey`,
+ * `updateSurvey`, `closeSurvey`, and `deleteSurvey`.
+ *
+ * User flows:
+ * - Residents answer single-choice, multiple-choice, 1–5 rating, or text questions.
+ * - Users with `create_survey` permission can edit metadata, close early, or delete.
+ */
 import { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +23,11 @@ import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
+/**
+ * Modal for editing a survey's title, description, and closing date.
+ * Questions remain locked on the backend once responses exist; the UI displays
+ * an informational notice when `responseCount > 0`.
+ */
 function EditSurveyModal({ survey, open, onClose, onSave, isSaving, error }) {
   const [title, setTitle] = useState(survey?.title || "");
   const [description, setDescription] = useState(survey?.description || "");
@@ -16,6 +37,7 @@ function EditSurveyModal({ survey, open, onClose, onSave, isSaving, error }) {
 
   const hasResponses = (survey?.responseCount || 0) > 0;
 
+  // Re-sync local form fields whenever the modal opens or survey data updates.
   useEffect(() => {
     if (survey) {
       setTitle(survey.title || "");
@@ -116,6 +138,7 @@ export default function SurveyDetailPage() {
   const [deletingSurvey, setDeletingSurvey] = useState(false);
   const [actionError, setActionError] = useState("");
 
+  // Resolve dynamic role permissions to gate Edit / Close / Delete admin actions.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -123,16 +146,20 @@ export default function SurveyDetailPage() {
   });
   const canCreateSurvey = hasPermission(membership?.role, "create_survey", permissionsQuery.data);
 
+  // Load the survey definition, response status (`hasResponded`), and results if visible.
   const q = useQuery({ queryKey: ["survey", id], queryFn: async () => (await getSurvey(id)).data.data, enabled: Boolean(id) });
   const survey = q.data;
 
+  // Map of questionId -> { selectedOptions, textAnswer, rating? } for in-progress answers.
   const [answers, setAnswers] = useState({});
 
+  // Submit flat responses and refresh both detail and list caches to reveal results.
   const submitMut = useMutation({
     mutationFn: (payload) => submitSurvey(id, payload).then((r) => r.data.data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["survey", id] }); queryClient.invalidateQueries({ queryKey: ["surveys"] }); },
   });
 
+  // Update editable survey metadata (title, description, closing date).
   const updateMut = useMutation({
     mutationFn: (payload) => updateSurvey(id, payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -144,6 +171,7 @@ export default function SurveyDetailPage() {
     onError: (err) => setActionError(extractApiError(err, "Failed to update survey")),
   });
 
+  // Manually close an active survey early so no further flat responses are accepted.
   const closeMut = useMutation({
     mutationFn: () => closeSurvey(id).then((r) => r.data.data),
     onSuccess: () => {
@@ -153,6 +181,7 @@ export default function SurveyDetailPage() {
     },
   });
 
+  // Permanently remove the survey and its responses, then return to the list page.
   const deleteMut = useMutation({
     mutationFn: () => deleteSurvey(id).then((r) => r.data.data),
     onSuccess: () => {
@@ -165,6 +194,7 @@ export default function SurveyDetailPage() {
   if (q.isError) return <div className="mx-auto max-w-6xl p-6 text-center text-error">{extractApiError(q.error,"Failed to load")}</div>;
   if (!survey) return null;
 
+  // Answer handlers per question type; rating stores both 0-based option index and numeric star.
   const handleSingle = (qid, idx) => setAnswers((prev) => ({ ...prev, [qid]: { selectedOptions: [idx], textAnswer: "" } }));
   const handleMultiple = (qid, idx) => setAnswers((prev) => {
     const cur = prev[qid]?.selectedOptions || [];
@@ -174,6 +204,7 @@ export default function SurveyDetailPage() {
   const handleText = (qid, val) => setAnswers((prev) => ({ ...prev, [qid]: { selectedOptions: [], textAnswer: val } }));
   const handleRating = (qid, star) => setAnswers((prev) => ({ ...prev, [qid]: { selectedOptions: [star-1], textAnswer: String(star), rating: star } }));
 
+  // Normalize local answer state into the array shape expected by POST submitSurvey.
   const handleSubmit = () => {
     const payload = survey.questions.map((qq) => {
       const a = answers[qq.id] || { selectedOptions: [], textAnswer: "", rating: undefined };
@@ -192,6 +223,7 @@ export default function SurveyDetailPage() {
       
       {actionError && <p className="rounded-lg bg-error-container p-3 text-body-sm text-on-error-container">{actionError}</p>}
 
+      {/* Survey Header Card: title, active/closed badge, metadata, and admin actions */}
       <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6">
         <div className="flex items-start justify-between gap-2">
           <h1 className="text-headline-sm font-semibold text-on-surface">{survey.title}</h1>
@@ -228,16 +260,19 @@ export default function SurveyDetailPage() {
         )}
       </div>
 
+      {/* Status & submission feedback banners */}
       {survey.hasResponded && <div className="rounded-lg bg-primary-fixed p-3 text-body-sm text-on-primary-fixed">Your flat has already submitted. One response per flat. Results below.</div>}
       {survey.isClosed && !survey.hasResponded && <div className="rounded-lg bg-outline-variant p-3 text-body-sm">Survey closed - no more submissions.</div>}
       {submitMut.isError && <p className="rounded-lg bg-error/10 p-3 text-body-sm text-error">{extractApiError(submitMut.error,"Failed to submit")}</p>}
 
+      {/* Question Cards: interactive inputs while open, or aggregated results when closed/answered */}
       <div className="space-y-4">
         {survey.questions.map((qq, idx) => (
           <div key={qq.id} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
             <p className="font-semibold text-on-surface">Q{idx+1}. {qq.text}</p>
             <p className="text-label-sm text-outline">{qq.type === "single" ? "Pick one" : qq.type === "multiple" ? "Pick many" : qq.type === "rating" ? "Rate 1-5 stars" : "Text answer"}</p>
 
+            {/* Input controls for unanswered, active surveys */}
             {!showResults ? (
               <div className="mt-3 space-y-2">
                 {qq.type === "single" && qq.options.map((opt, oIdx) => (
@@ -264,6 +299,7 @@ export default function SurveyDetailPage() {
                 {qq.type === "text" && <textarea value={answers[qq.id]?.textAnswer || ""} onChange={(e)=>handleText(qq.id, e.target.value)} placeholder="Your answer" maxLength={500} rows={3} className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-sm" />}
               </div>
             ) : (
+              /* Aggregated results view: text list, star rating average + distribution, or option bars */
               <div className="mt-3">
                 {survey.results ? (() => {
                   const res = survey.results.questions.find((r)=>String(r.questionId)===String(qq.id));
@@ -284,6 +320,7 @@ export default function SurveyDetailPage() {
 
       {canSubmit && <button onClick={handleSubmit} disabled={submitMut.isPending} className="w-full rounded-full bg-primary py-3 text-label-md font-semibold text-on-primary disabled:opacity-50 cursor-pointer">{submitMut.isPending ? "Submitting..." : "Submit Survey (one per flat)"}</button>}
 
+      {/* Admin management modal and destructive action confirmation dialogs */}
       <EditSurveyModal
         survey={survey}
         open={editingSurvey}

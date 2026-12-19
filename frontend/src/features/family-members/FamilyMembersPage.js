@@ -1,3 +1,22 @@
+/**
+ * @file FamilyMembersPage.js
+ * @description Resident household directory page for adding, editing, and removing
+ * family members linked to the user's account across all units in the active society.
+ *
+ * Route params: None (uses `useAuthStore` for current user and `useSocietyStore` for society/units).
+ *
+ * API & Store usage:
+ * - Stores: `useAuthStore` (`user`), `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`).
+ * - Query: `getFamilyMembers({ mine: true })` — loads the logged-in user's household members.
+ * - Mutations: `addFamilyMember()`, `updateFamilyMember()`, `removeFamilyMember()` — each
+ *   invalidates `family-members`, `directory`, `profile`, `house`, `house-cards`, and `units`
+ *   queries so occupations/contacts stay in sync across the community directory.
+ *
+ * Key user flows:
+ * - Add a new family member with name, relation, optional phone, and optional occupation.
+ * - Edit an existing family member's details via `EditFamilyMemberModal`.
+ * - Remove a family member after confirmation via `ConfirmDialog`.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,8 +26,13 @@ import { getFamilyMembers, addFamilyMember, updateFamilyMember, removeFamilyMemb
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import PhoneInput from "../../components/ui/PhoneInput";
 
+// Supported relationship options shown in both the add form and edit modal.
 const RELATIONS = ["spouse", "child", "parent", "sibling", "relative", "other"];
 
+/**
+ * Modal dialog for editing an existing family member's name, relation, phone,
+ * and occupation. Returns null when closed or when no member is selected.
+ */
 function EditFamilyMemberModal({ member, open, onClose, onSave, isSaving, error }) {
   const [form, setForm] = useState({
     name: member?.name || "",
@@ -19,6 +43,7 @@ function EditFamilyMemberModal({ member, open, onClose, onSave, isSaving, error 
 
   if (!open || !member) return null;
 
+  // Validates minimum name length and forwards trimmed values to the update mutation handler.
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!form.name.trim() || form.name.trim().length < 2) return;
@@ -119,18 +144,22 @@ export default function FamilyMembersPage() {
   const myHouses = membership?.units || [];
   const user = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
+  // Controlled state for the add-member form, active modal targets, and inline feedback banners.
   const [form, setForm] = useState({ name: "", relation: "other", phone: "", occupation: "" });
   const [editingMember, setEditingMember] = useState(null);
   const [deletingMember, setDeletingMember] = useState(null);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
+  // Loads family members owned by the currently authenticated resident.
   const listQuery = useQuery({
     queryKey: ["family-members", "mine", user?.id || user?._id],
     queryFn: async () => (await getFamilyMembers({ mine: true })).data.data,
     enabled: Boolean(user),
   });
 
+  // Creates a household member and invalidates related queries (including the society
+  // directory and unit cards) so newly added professions/phones appear everywhere.
   const addMut = useMutation({
     mutationFn: (payload) => addFamilyMember(payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -148,6 +177,7 @@ export default function FamilyMembersPage() {
     onError: (e) => setErr(extractApiError(e, "Failed to add")),
   });
 
+  // Updates an existing family member's details and synchronizes dependent cached views.
   const updateMut = useMutation({
     mutationFn: ({ id, payload }) => updateFamilyMember(id, payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -165,6 +195,7 @@ export default function FamilyMembersPage() {
     onError: (e) => setErr(extractApiError(e, "Failed to update")),
   });
 
+  // Removes a family member from the household and refreshes directory/unit caches.
   const removeMut = useMutation({
     mutationFn: (id) => removeFamilyMember(id).then((r) => r.data.data),
     onSuccess: () => {
@@ -183,6 +214,7 @@ export default function FamilyMembersPage() {
 
   const members = listQuery.data || [];
 
+  // Validates the member name length before submitting trimmed add-member form fields.
   const handleAdd = (e) => {
     e.preventDefault();
     if (!form.name.trim() || form.name.trim().length < 2) { setErr("Enter valid name (min 2 chars)"); return; }
@@ -200,14 +232,17 @@ export default function FamilyMembersPage() {
       <Link to="/dashboard" className="inline-flex items-center gap-1 text-label-md text-on-surface-variant no-underline hover:text-primary">
         <span className="material-symbols-outlined text-[16px]">arrow_back</span> Dashboard
       </Link>
+      {/* Page header showing the active society and how many units share this household list */}
       <div>
         <h1 className="page-title">Add Family Members</h1>
         <p className="page-subtitle">{activeSociety?.name} · General for all your houses{myHouses.length > 1 ? ` (${myHouses.length} houses)` : ""}</p>
       </div>
 
+      {/* Inline status and error feedback banners */}
       {msg && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-label-md text-emerald-800">{msg}</p>}
       {err && <p className="rounded-lg bg-error-container px-3 py-2 text-label-md text-on-error-container">{err}</p>}
 
+      {/* Add-member form: name, relation, optional phone, and optional profession for directory discovery */}
       <form onSubmit={handleAdd} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 space-y-4 shadow-sm">
         <div>
           <label className="text-label-md font-medium text-on-surface">Family Member Name *</label>
@@ -251,6 +286,7 @@ export default function FamilyMembersPage() {
         </button>
       </form>
 
+      {/* Household members list with loading skeletons, empty state, and edit/remove actions */}
       <section className="space-y-3">
         <h3 className="text-body-lg font-semibold text-on-surface">Your Family Members ({members.length})</h3>
         {listQuery.isLoading && <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-surface-container-high" />)}</div>}
@@ -303,6 +339,7 @@ export default function FamilyMembersPage() {
         ))}
       </section>
 
+      {/* Edit modal for updating an existing family member's details */}
       <EditFamilyMemberModal
         member={editingMember}
         open={Boolean(editingMember)}
@@ -312,6 +349,7 @@ export default function FamilyMembersPage() {
         error={err}
       />
 
+      {/* Confirmation dialog guarding destructive family member removal */}
       <ConfirmDialog
         open={Boolean(deletingMember)}
         title={`Remove ${deletingMember?.name}?`}

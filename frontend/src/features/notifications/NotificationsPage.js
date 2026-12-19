@@ -1,3 +1,26 @@
+/**
+ * @file NotificationsPage.js
+ * @description Full-page Notification Center allowing residents to browse, search, filter,
+ * paginate, mark as read, delete, and clear society notifications, plus act directly on
+ * visitor-entry approval requests.
+ *
+ * Route: `/notifications` (no route params).
+ * APIs / Stores:
+ *   - `useSocietyStore` (`selectActiveSociety`) to scope queries per society.
+ *   - `getNotifications` (`["notifications-list", societyId, type, unreadOnly, search, page]`)
+ *     with 2-minute `staleTime` and `placeholderData` to avoid flicker while paginating/filtering.
+ *   - `markNotificationAsRead`, `markAllNotificationsAsRead`, `deleteNotification`,
+ *     `clearAllNotifications`: each invalidates list, unread badge count, and header dropdown queries
+ *     so read-state stays synchronized across the app.
+ *   - `respondVisitorApproval` for 1-tap Approve / Leave at Gate / Deny actions on visitor alerts;
+ *     also invalidates `["visitors"]` and `["visitor-stats"]` and plays sound/toast feedback.
+ *   - No WebSocket subscription here; updates rely on React Query cache invalidation.
+ * User Flows:
+ *   1. Filter by category pill, search query, or "Unread only" toggle (each resets to page 1).
+ *   2. Click a card to mark it read and navigate to `notification.link` if provided.
+ *   3. Respond directly to visitor gate-approval notifications without leaving the feed.
+ *   4. Mark all as read, delete individual items, or confirm clearing all notifications.
+ */
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +40,7 @@ import sound from "../../lib/sound";
 import toast from "../../lib/toast";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
+// Category filter pills mapped to backend notification `type` values and Material icon names.
 const CATEGORIES = [
   { value: "all", label: "All Updates", icon: "all_inbox" },
   { value: "notice", label: "Notices", icon: "campaign" },
@@ -41,6 +65,8 @@ export default function NotificationsPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const activeSocietyId = activeSociety?.id;
 
+  // Paginated, filtered notifications query. Uses `placeholderData` to keep the previous
+  // page visible while new filter/page results load, reducing layout jump.
   const { data, isLoading, isError, error } = useQuery({
     queryKey: [
       "notifications-list",
@@ -69,7 +95,8 @@ export default function NotificationsPage() {
   const meta = data?.meta || { page: 1, limit: 15, total: 0, totalPages: 1 };
   const unreadCount = data?.unreadCount || 0;
 
-  // Mutations
+  // Read-state and cleanup mutations: all four invalidate the list, navbar unread badge,
+  // and header dropdown caches together so counts and items stay in sync everywhere.
   const markReadMutation = useMutation({
     mutationFn: (id) => markNotificationAsRead(id),
     onSuccess: () => {
@@ -107,6 +134,8 @@ export default function NotificationsPage() {
     },
   });
 
+  // Marks an unread notification as read immediately upon click, then navigates to its
+  // deep link (if present) so the user lands directly on the relevant feature screen.
   const handleCardClick = (notification) => {
     if (!notification.isRead) {
       markReadMutation.mutate(notification.id);
@@ -116,6 +145,9 @@ export default function NotificationsPage() {
     }
   };
 
+  // Handles 1-tap visitor entry decisions ("approved", "leave_at_gate", or "rejected")
+  // directly from a notification card. Stops propagation so the card click doesn't navigate,
+  // marks the notification read, plays audio/toast feedback, and refreshes visitor queries.
   const handleVisitorAction = async (e, notification, visitorId, action) => {
     e.stopPropagation();
     if (!notification.isRead) {
@@ -336,7 +368,9 @@ export default function NotificationsPage() {
                     {n.body}
                   </p>
 
-                  {/* 1-Tap Quick Action Buttons for Visitor Requests */}
+                  {/* 1-Tap Quick Action Buttons for Visitor Requests: looks for `visitorId`
+                      across known payload shapes (`metadata`, `data`, or top-level) and lets
+                      the resident approve, leave at gate, or deny directly from the feed. */}
                   {(() => {
                     const visitorId = n.metadata?.visitorId || n.data?.visitorId || n.visitorId;
                     if (!visitorId) return null;
@@ -382,7 +416,7 @@ export default function NotificationsPage() {
                   )}
                 </div>
 
-                {/* Actions */}
+                {/* Per-item read/delete controls (stopPropagation prevents card navigation) */}
                 <div className="flex flex-col items-center gap-2 shrink-0">
                   <button
                     type="button"

@@ -1,3 +1,17 @@
+/**
+ * MaintenanceDetailPage
+ *
+ * Resident-facing detail page (`/maintenance/:unitId?cycle=...`) showing the
+ * billing status, amount breakdown, payment metadata, printable receipt export,
+ * and collapsible multi-cycle payment history for a single house.
+ *
+ * - Route/query params: `:unitId` path param and `?cycle=<cycleId>` query param.
+ * - API usage: `getCycleUnitDetail`, `getUnitHistory`, and `getReceipt` from
+ *   `lib/maintenance`, plus `printReceiptHtml` from `lib/pdfHelper`.
+ * - User flows: inspect dues and late charge breakdown, navigate to
+ *   `/maintenance/:unitId/pay?cycle=...` when unpaid, download/print PDF receipt
+ *   when settled, and expand historical billing cycles for the unit.
+ */
 import { useState } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +27,16 @@ import {
 } from "../../lib/maintenance";
 import { printReceiptHtml } from "../../lib/pdfHelper";
 
+/**
+ * renderMaintenanceReceiptHtml
+ *
+ * Builds a standalone printable HTML receipt document (with society header,
+ * optional logo, diagonal watermark, unit/resident info, payment breakdown,
+ * gateway fee/penalty lines, and receipt footer) passed to `printReceiptHtml`.
+ */
 function renderMaintenanceReceiptHtml(data) {
+  // Normalize the receiver label: extract only the primary house number when
+  // `acceptedBy` contains comma-separated values or parenthetical annotations.
   let houseStr = data.payment?.acceptedBy?.houseNumber || data.payment?.acceptedBy?.house || (typeof data.payment?.acceptedBy === "string" ? data.payment.acceptedBy : null);
   if (typeof houseStr === "string") {
     if (houseStr.includes(",")) houseStr = houseStr.split(",")[0].trim();
@@ -65,6 +88,12 @@ function renderMaintenanceReceiptHtml(data) {
   `;
 }
 
+/**
+ * DetailRow
+ *
+ * Key-value line item used inside the Payment Details card, gracefully
+ * displaying an em dash when a field is empty or not yet recorded.
+ */
 function DetailRow({ label, value }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-outline-variant py-2.5 last:border-b-0">
@@ -83,18 +112,22 @@ export default function MaintenanceDetailPage() {
   const cycleId = searchParams.get("cycle");
   const [showHistory, setShowHistory] = useState(false);
 
+  // Fetch the unit's billing record for the requested maintenance cycle.
   const detailQuery = useQuery({
     queryKey: ["maintenance", "unit-detail", cycleId, unitId],
     queryFn: async () => (await getCycleUnitDetail(cycleId, unitId)).data.data,
     enabled: Boolean(cycleId && unitId),
   });
 
+  // Fetch all past/current cycles for this unit to populate the collapsible
+  // Payment History section below the breakdown card.
   const historyQuery = useQuery({
     queryKey: ["maintenance", "unit-history", unitId],
     queryFn: async () => (await getUnitHistory(unitId)).data.data,
     enabled: Boolean(unitId),
   });
 
+  // Guard against direct navigation without the required `?cycle=` query param.
   if (!cycleId) {
     return (
       <div className="mx-auto max-w-6xl">
@@ -134,6 +167,8 @@ export default function MaintenanceDetailPage() {
     );
   }
 
+  // Treat both on-time and late-paid records as settled to hide the Pay CTA
+  // and enable receipt download actions.
   const record = detailQuery.data;
   const status = STATUS_UI[record.status];
   const isSettled = ["paid", "late_paid"].includes(record.status);
@@ -141,6 +176,7 @@ export default function MaintenanceDetailPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Header with back link, unit title, status pill, and role-based rate summary */}
       <section>
         <Link
           to="/maintenance"
@@ -161,6 +197,7 @@ export default function MaintenanceDetailPage() {
         <p className="page-subtitle">{record.isOwner ? "Owner" : record.isTenant ? "Renter" : record.houseRole === "owner" ? "Owner" : "Renter"} · {formatAmount(record.amount || record.dueAmount || record.cycle.amount)} {record.isOwner ? "(Owner rate)" : record.isTenant ? "(Renter rate)" : ""}</p>
       </section>
 
+      {/* Hero summary card: status-colored banner with Pay Now or Download Receipt CTA */}
       <section className="overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest">
         <div
           className={`p-4 sm:p-6 ${
@@ -192,6 +229,7 @@ export default function MaintenanceDetailPage() {
                 Pay Now
               </button>
             ) : (
+              // Fetch authoritative receipt payload from the API and open printable view.
               <button
                 type="button"
                 onClick={async () => {
@@ -212,6 +250,7 @@ export default function MaintenanceDetailPage() {
           </div>
         </div>
 
+        {/* Quick-glance 3-column metrics strip: status, resident role, and rate */}
         <div className="grid grid-cols-3 divide-x divide-outline-variant border-t border-outline-variant">
           <div className="p-4">
             <p className="text-label-sm uppercase tracking-[0.1em] text-on-surface-variant">Status</p>
@@ -232,6 +271,7 @@ export default function MaintenanceDetailPage() {
         </div>
       </section>
 
+      {/* Payment Details breakdown card with period, base/penalty math, and receipt metadata */}
       <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-body-lg font-semibold text-on-surface">Payment Details</h2>
@@ -261,6 +301,7 @@ export default function MaintenanceDetailPage() {
           />
           <DetailRow
             label="Base Amount"
+            // Back out late charge when overdue/late_paid so base and penalty display separately.
             value={formatAmount(record.amount - (["overdue", "late_paid"].includes(record.status) ? (record.cycle.lateCharge || 0) : 0))}
           />
           {record.cycle.lateCharge > 0 && (
@@ -280,6 +321,7 @@ export default function MaintenanceDetailPage() {
         </div>
       </section>
 
+      {/* Collapsible Payment History list spanning all billing cycles for this unit */}
       <section>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-body-lg font-semibold text-on-surface">Payment History</h2>

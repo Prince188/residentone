@@ -1,3 +1,18 @@
+/**
+ * SocietyWalletPage — Society treasury overview, revenue breakdown, and cashflow ledger.
+ *
+ * Store & API usage:
+ * - Reads the active society from `useSocietyStore` (`selectActiveSociety`).
+ * - Fetches aggregated treasury totals, recent transactions, and event summaries via
+ *   `getWalletSummary()` (`["wallet-summary", societyId]`).
+ * - Downloads multi-sheet Excel financial reports via `exportWalletExcel({ from, to })`.
+ *
+ * User flows:
+ * - View real-time net operating balance, total inflows/outflows, and revenue stream cards.
+ * - Inspect per-event spending cards linking to `/expenses/events/:eventId`.
+ * - Filter the chronological cashflow ledger by All, Inflow (+), or Outflow (-).
+ * - Export date-filtered Excel statements through `ExcelDateRangeModal`.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -9,18 +24,22 @@ export default function SocietyWalletPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const societyId = activeSociety?.id || activeSociety?._id;
 
+  // Ledger filter ('all' | 'income' | 'expense'), Excel modal state, and inline feedback banners.
   const [txFilter, setTxFilter] = useState("all"); // 'all', 'income', 'expense'
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
+  // Fetches the consolidated society wallet summary, including balance breakdowns,
+  // recent unified transactions, and per-event spending rollups.
   const { data: walletSummary, isLoading } = useQuery({
     queryKey: ["wallet-summary", societyId],
     queryFn: () => getWalletSummary(),
     enabled: Boolean(societyId),
   });
 
+  // Normalize numeric summary fields and default arrays so UI math stays safe on empty responses.
   const wallet = walletSummary?.wallet || {};
   const transactions = Array.isArray(walletSummary?.recentTransactions) ? walletSummary.recentTransactions : [];
   const eventSummaries = Array.isArray(walletSummary?.eventSummaries) ? walletSummary.eventSummaries : [];
@@ -30,12 +49,15 @@ export default function SocietyWalletPage() {
   const totalExpenses = Number(wallet.totalExpenses || 0);
   const breakdown = wallet.breakdown || {};
 
+  // Client-side filter over the fetched recent transactions stream by direction.
   const filteredTransactions = useMemo(() => {
     if (txFilter === "income") return transactions.filter((t) => t.type === "income");
     if (txFilter === "expense") return transactions.filter((t) => t.type === "expense");
     return transactions;
   }, [transactions, txFilter]);
 
+  // Requests a binary `.xlsx` financial report for the optional date range, triggers a
+  // browser download via an object URL, and cleans up the temporary link afterwards.
   const handleExport = async ({ from, to } = {}) => {
     try {
       setExporting(true);
@@ -114,7 +136,7 @@ export default function SocietyWalletPage() {
         </div>
       </div>
 
-      {/* Main Treasury Balance Banner */}
+      {/* Main Treasury Balance Banner: net balance alongside total inflow/outflow summary */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-800 via-emerald-900 to-slate-900 p-6 md:p-8 text-white shadow-lg">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div>
@@ -146,7 +168,7 @@ export default function SocietyWalletPage() {
         </div>
       </div>
 
-      {/* Revenue Stream Breakdown Cards */}
+      {/* Revenue Stream Breakdown Cards: maintenance, collections, donations, transfer fees */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
           <div className="flex items-center justify-between">
@@ -220,7 +242,7 @@ export default function SocietyWalletPage() {
         </div>
       )}
 
-      {/* Unified Transaction Stream */}
+      {/* Unified Transaction Stream: filterable table of recent income and expense entries */}
       <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest shadow-sm overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-outline-variant bg-surface-container-low px-5 py-3.5 gap-3">
           <div>
@@ -324,6 +346,7 @@ export default function SocietyWalletPage() {
         )}
       </div>
 
+      {/* Date-range dialog that drives the multi-sheet Excel financial report download */}
       <ExcelDateRangeModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}

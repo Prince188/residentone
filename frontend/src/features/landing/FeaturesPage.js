@@ -1,6 +1,23 @@
+/**
+ * @file FeaturesPage.js
+ * @description Detailed product overview page showcasing ResidentOne's four
+ * core functional pillars: maintenance billing, gate security, community
+ * governance, and amenity reservations.
+ *
+ * SEO & Schema:
+ * - Renders `<SEO>` with canonical path `/features`, feature-focused keywords,
+ *   and an `ItemList` JSON-LD schema (`featuresSchema`) indexing each module.
+ *
+ * State & User Flows:
+ * - Stateless marketing page with alternating two-column feature deep-dives.
+ * - Directs visitors to create an account (`/register`) or review subscription
+ *   tiers (`/pricing`).
+ */
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 
+// Feature pillar definitions rendered as alternating horizontal cards.
+// `tint` pairs background and icon colors for each module's visual badge.
 const featureDetails = [
   {
     tag: "Maintenance & Ledgers",
@@ -52,6 +69,7 @@ const featureDetails = [
   },
 ];
 
+// JSON-LD ItemList schema surfacing the core feature modules in search results.
 const featuresSchema = {
   "@context": "https://schema.org",
   "@type": "ItemList",
@@ -83,7 +101,7 @@ export default function FeaturesPage() {
         schema={featuresSchema}
       />
 
-      {/* 🍏 Hero */}
+      {/* Hero Section: headline overview with primary signup and pricing comparison CTAs */}
       <section className="pt-28 pb-16 md:pt-36 md:pb-24 max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop text-center">
         <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block mb-3">
           Platform Architecture
@@ -110,13 +128,14 @@ export default function FeaturesPage() {
         </div>
       </section>
 
-      {/* 🍏 Feature Deep Dives */}
+      {/* Feature Deep Dives: alternating left/right layout on desktop using odd-index flex ordering */}
       <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop pb-20 space-y-10">
         {featureDetails.map((f, i) => (
           <section
             key={f.title}
             className="ios-card p-8 md:p-12 flex flex-col md:flex-row items-center gap-8 md:gap-14"
           >
+            {/* Flip copy and visual panel order on odd rows for a zigzag reading rhythm */}
             <div className={`md:w-1/2 space-y-4 ${i % 2 === 1 ? "md:order-2" : ""}`}>
               <div className="inline-flex items-center gap-2 bg-primary-light text-primary px-3.5 py-1 rounded-full text-xs font-bold">
                 <span>{f.tag}</span>
@@ -141,7 +160,7 @@ export default function FeaturesPage() {
         ))}
       </div>
 
-      {/* 🍏 CTA */}
+      {/* Bottom Conversion CTA: encourages societies to begin onboarding on /register */}
       <section className="py-16 md:py-24 text-center px-4 sm:px-margin-mobile md:px-margin-desktop bg-white border-t border-black/[0.06]">
         <div className="max-w-3xl mx-auto ios-card p-10 md:p-14 bg-surface-container">
           <h2 className="text-[28px] md:text-[36px] font-bold text-on-surface font-display mb-3">

@@ -1,7 +1,24 @@
+/**
+ * @file TermsOfServicePage.js
+ * @description Legal agreement page presenting ResidentOne's Terms of Service
+ * and End User License Agreement for societies, administrators, residents, and
+ * security guards operating in India.
+ *
+ * SEO & Schema:
+ * - Renders `<SEO>` with canonical path `/terms` and terms/EULA keywords
+ *   (no JSON-LD `schema` prop is passed on this page).
+ *
+ * Interactive State & User Flows:
+ * - `activeSection` tracks which clause is highlighted in the sticky sidebar.
+ * - Clicking a sidebar link triggers `scrollTo(id)` for smooth navigation
+ *   offset below the fixed header, and a cross-link routes users to `/privacy`.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 
+// Ordered table-of-contents items rendered in the sticky sidebar navigation.
+// Each `id` maps directly to a `<section id="...">` anchor in the main article.
 const sections = [
   { id: "acceptance", label: "1. Acceptance of Terms" },
   { id: "accounts", label: "2. User Accounts & Society Roles" },
@@ -17,6 +34,8 @@ const sections = [
 export default function TermsOfServicePage() {
   const [activeSection, setActiveSection] = useState("acceptance");
 
+  // Smoothly scroll to the chosen terms clause while applying a `-90px` offset
+  // so the sticky top navigation bar does not cover the section header.
   const scrollTo = (id) => {
     setActiveSection(id);
     const element = document.getElementById(id);
@@ -42,7 +61,7 @@ export default function TermsOfServicePage() {
         canonicalPath="/terms"
       />
 
-      {/* Header Banner */}
+      {/* Header Banner: dark hero displaying agreement badge, title, and jurisdiction metadata */}
       <header className="relative bg-[#002117] text-white py-16 md:py-20 border-b border-emerald-950 overflow-hidden">
         <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#006948_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none" />
         <div className="relative z-10 max-w-container mx-auto px-margin-mobile md:px-margin-desktop text-center">
@@ -66,7 +85,7 @@ export default function TermsOfServicePage() {
         </div>
       </header>
 
-      {/* Main Content Layout */}
+      {/* Main Content Layout: sticky section index (left) paired with numbered legal clauses (right) */}
       <div className="max-w-container mx-auto px-margin-mobile md:px-margin-desktop py-12 md:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
 
@@ -108,7 +127,7 @@ export default function TermsOfServicePage() {
             </div>
           </aside>
 
-          {/* Detailed Terms Content */}
+          {/* Detailed Terms Content: 9 numbered clauses covering roles, gate security, billing, conduct, ads, liability, and law */}
           <article className="lg:col-span-8 space-y-12 text-gray-700 text-sm md:text-base leading-relaxed">
 
             {/* Section 1 */}

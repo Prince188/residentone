@@ -1,3 +1,14 @@
+/**
+ * CreateCollectionPage
+ *
+ * Admin form at `/collections/new` for launching a one-time per-house collection fund
+ * (e.g., Navratri, Diwali, building repairs, or welfare drives). Performs client-side
+ * field validation, creates the fund via API, invalidates the collections list cache,
+ * and redirects back to `/collections/manage`.
+ *
+ * Route params: none.
+ * API/store usage: `createCollection`, `COLLECTION_CATEGORIES`, and React Query cache invalidation.
+ */
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +26,8 @@ export default function CreateCollectionPage() {
   });
   const [error, setError] = useState("");
 
+  // Create the new collection fund on the server, refresh cached collection lists,
+  // and navigate back to the Manage Collections overview upon success.
   const mutation = useMutation({
     mutationFn: (payload) => createCollection(payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -24,6 +37,8 @@ export default function CreateCollectionPage() {
     onError: (e) => setError(extractApiError(e, "Failed to create collection")),
   });
 
+  // Validate required inputs client-side (min 3-char title, amount >= ₹1, due date)
+  // before sending a trimmed payload with a numeric `amount` value.
   const handleSubmit = (e) => {
     e.preventDefault();
     setError("");
@@ -41,6 +56,7 @@ export default function CreateCollectionPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      {/* Page Header: navigation back to Manage Collections and title */}
       <section>
         <Link to="/collections/manage" className="mb-1 inline-flex items-center gap-1 text-label-md text-on-surface-variant no-underline hover:text-primary">
           <span className="material-symbols-outlined text-[16px]">arrow_back</span> Manage Collections
@@ -52,6 +68,7 @@ export default function CreateCollectionPage() {
         <p className="page-subtitle">One-time collection for festivals (Navratri, Diwali), events, repairs, welfare — per house amount</p>
       </section>
 
+      {/* Creation Form: title, optional description, category, amount per house, and due date */}
       <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-6 shadow-sm">
         {error && <p className="rounded-lg bg-error-container px-3 py-2 text-body-sm text-on-error-container">{error}</p>}
 

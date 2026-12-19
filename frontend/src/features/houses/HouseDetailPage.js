@@ -1,3 +1,24 @@
+/**
+ * @file HouseDetailPage.js
+ * Detailed view for a single residential/commercial unit, reachable from `/houses/:unitId`.
+ * Displays unit specifications, current owner/tenant profile and family members,
+ * and allows authorized admins to edit unit metadata, delete the unit, unassign
+ * residents, or assign an owner directly / via a self-registration invite link.
+ *
+ * Route params:
+ * - `unitId` {string} ID of the unit fetched via `getHouse(unitId)`.
+ *
+ * API & store usage:
+ * - `useSocietyStore` provides `activeSociety` and `membership` for permission checks.
+ * - Queries: `["society-permissions", activeSociety?.id]`, `["house", unitId]`, and
+ *   (inside `OwnerForm`) `["owner-search", debouncedQuery]`.
+ * - Mutations: `assignOwnerToHouse`, `unassignOwnerFromHouse`, `createHouseInviteLink`,
+ *   `updateUnit`, and `deleteUnit`.
+ *
+ * Access control:
+ * - Users with `manage_houses` permission see Edit/Delete controls, Remove Resident,
+ *   and the `OwnerForm` on vacant units. Read-only users see a locked notice on vacant units.
+ */
 import { useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -22,6 +43,11 @@ import { hasPermission } from "../../lib/permissions";
 const inputClass =
   "w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-4 py-2 text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-shadow disabled:bg-surface-container-high disabled:text-on-surface-variant";
 
+/**
+ * Inline assignment & self-registration panel shown on vacant units for users with
+ * `manage_houses` permission. Supports looking up an existing resident by exact
+ * 10-digit phone number (with a 300ms debounce) or generating a shareable invite link.
+ */
 function OwnerForm({ house }) {
   const queryClient = useQueryClient();
   const [phone, setPhone] = useState("");
@@ -33,12 +59,14 @@ function OwnerForm({ house }) {
   const [assignedResult, setAssignedResult] = useState(null);
   const [invite, setInvite] = useState(null);
 
+  // Refresh the house detail view, directory cards, and society summary counts after changes.
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["house", house.id] });
     queryClient.invalidateQueries({ queryKey: ["house-cards"] });
     queryClient.invalidateQueries({ queryKey: ["my-societies"] });
   };
 
+  // Debounce phone input so search requests fire only after typing pauses for 300ms.
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(phone.trim()), 300);
     return () => clearTimeout(timer);
@@ -49,12 +77,15 @@ function OwnerForm({ house }) {
   // DPDP Privacy Guard: Only search when the full 10-digit number is typed
   const isSearching = debouncedDigits.length >= 10;
 
+  // Look up existing user records matching the full 10-digit phone number for autofill.
   const searchQuery = useQuery({
     queryKey: ["owner-search", debouncedQuery],
     queryFn: async () => (await searchUsersByQuery(debouncedQuery)).data.data,
     enabled: isSearching,
   });
 
+  // Restrict dropdown suggestions to an exact last-10-digit match (or a single returned hit)
+  // to avoid exposing unrelated accounts while keeping quick selection convenient.
   const rawMatches = pickedUser ? [] : searchQuery.data || [];
   const exactMatch = isSearching
     ? rawMatches.find((u) => {
@@ -68,6 +99,7 @@ function OwnerForm({ house }) {
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const canSubmit = name.trim().length > 0 && digitsTyped.length >= 10 && emailValid;
 
+  // Direct owner assignment mutation; displays generated credentials if a new account is created.
   const assignMutation = useMutation({
     mutationFn: (payload) => assignOwnerToHouse(house.id, payload),
     onSuccess: (response) => {
@@ -79,6 +111,7 @@ function OwnerForm({ house }) {
       setFormError(extractApiError(error, "Failed to assign owner.")),
   });
 
+  // Generates a time-limited invite URL allowing the owner to complete registration themselves.
   const inviteMutation = useMutation({
     mutationFn: () => createHouseInviteLink(house.id),
     onSuccess: (response) => {
@@ -89,6 +122,8 @@ function OwnerForm({ house }) {
       setFormError(extractApiError(error, "Could not generate invite link.")),
   });
 
+  // Autofill form inputs from a matched user while stripping synthetic `@residentone.local` emails
+  // so the admin is prompted to confirm a real contact email address.
   const handleSelectUser = (user) => {
     setPhone(user.phone);
     setName(user.name || "");
@@ -110,6 +145,7 @@ function OwnerForm({ house }) {
     });
   };
 
+  // Post-assignment confirmation state with optional newly generated login credentials.
   if (assignedResult) {
     return (
       <div className="rounded-xl border border-success/30 bg-success-container/20 p-6">
@@ -150,6 +186,7 @@ function OwnerForm({ house }) {
 
   return (
     <div className="space-y-6">
+      {/* Card 1: Direct owner assignment form with phone-based resident lookup */}
       <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm">
         <h3 className="text-headline-sm text-on-surface">Assign Owner Directly</h3>
         <p className="mt-1 text-body-sm text-on-surface-variant">
@@ -234,6 +271,7 @@ function OwnerForm({ house }) {
         </form>
       </div>
 
+      {/* Card 2: Self-registration invite link generator and clipboard copy UI */}
       <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm">
         <h3 className="text-headline-sm text-on-surface">Share Self-Registration Link</h3>
         <p className="mt-1 text-body-sm text-on-surface-variant">
@@ -294,6 +332,7 @@ export default function HouseDetailPage() {
   const [deletingHouse, setDeletingHouse] = useState(false);
   const [actionError, setActionError] = useState("");
 
+  // Fetch role permissions for the active society to gate edit, delete, and assign actions.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -301,11 +340,13 @@ export default function HouseDetailPage() {
   });
   const canManageHouses = hasPermission(membership?.role, "manage_houses", permissionsQuery.data);
 
+  // Load full details for the requested unit (metadata, resident profile, family members).
   const houseQuery = useQuery({
     queryKey: ["house", unitId],
     queryFn: async () => (await getHouse(unitId)).data.data,
   });
 
+  // Unassign the current resident from the unit and refresh both detail and directory queries.
   const unassignMutation = useMutation({
     mutationFn: () => unassignOwnerFromHouse(unitId),
     onSuccess: () => {
@@ -317,6 +358,7 @@ export default function HouseDetailPage() {
       setUnassignError(extractApiError(error, "Failed to remove owner.")),
   });
 
+  // Persist structural unit changes submitted from `EditHouseModal`.
   const updateMutation = useMutation({
     mutationFn: (payload) => updateUnit(unitId, payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -328,6 +370,7 @@ export default function HouseDetailPage() {
     onError: (err) => setActionError(extractApiError(err, "Failed to update house")),
   });
 
+  // Permanently delete the unit, invalidate directory cards, and redirect back to `/houses`.
   const deleteMutation = useMutation({
     mutationFn: () => deleteUnit(unitId).then((r) => r.data.data),
     onSuccess: () => {
@@ -340,6 +383,7 @@ export default function HouseDetailPage() {
 
   const house = houseQuery.data;
 
+  // Loading and not-found / API error guards before rendering the unit detail layout.
   if (houseQuery.isLoading) {
     return (
       <div className="mx-auto max-w-6xl p-10 text-center text-body-sm text-on-surface-variant">
@@ -363,6 +407,7 @@ export default function HouseDetailPage() {
     );
   }
 
+  // Derived occupancy flags used for status badge styling and conditional sections.
   const isRented = Boolean(house.isRented);
   const isAssigned = Boolean(house.isAssigned && !isRented);
   const isVacant = !house.isAssigned && !house.isRented;
@@ -637,6 +682,7 @@ export default function HouseDetailPage() {
         </div>
       )}
 
+      {/* Edit unit metadata modal and destructive delete confirmation dialog */}
       <EditHouseModal
         house={house}
         open={editingHouse}

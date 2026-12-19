@@ -1,7 +1,25 @@
+/**
+ * @file PrivacyPolicyPage.js
+ * @description Legal compliance page detailing ResidentOne's Privacy Policy and
+ * data-handling practices aligned with India's Digital Personal Data Protection
+ * Act, 2023 (DPDP Act 2023).
+ *
+ * SEO & Schema:
+ * - Renders `<SEO>` with canonical path `/privacy` and DPDP/privacy keywords
+ *   (no JSON-LD `schema` prop is passed on this page).
+ *
+ * Interactive State & User Flows:
+ * - `activeSection` highlights the currently selected clause in the sticky left
+ *   navigation sidebar.
+ * - Clicking a sidebar item calls `scrollTo(id)`, updating `activeSection` and
+ *   smoothly scrolling to that section with a fixed-header vertical offset.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 
+// Ordered table-of-contents metadata shared by the sticky sidebar navigation.
+// Each `id` must match the corresponding `<section id="...">` in the article.
 const sections = [
   { id: "overview", label: "1. Overview & DPDP Scope" },
   { id: "collection", label: "2. Data We Collect" },
@@ -16,6 +34,8 @@ const sections = [
 export default function PrivacyPolicyPage() {
   const [activeSection, setActiveSection] = useState("overview");
 
+  // Smoothly scroll to the target policy section while compensating for the
+  // sticky top navbar height (`-90px`) so the heading isn't obscured.
   const scrollTo = (id) => {
     setActiveSection(id);
     const element = document.getElementById(id);
@@ -42,7 +62,7 @@ export default function PrivacyPolicyPage() {
         canonicalPath="/privacy"
       />
 
-      {/* Header Banner */}
+      {/* Header Banner: dark hero with DPDP compliance pill, title, and version/date metadata */}
       <header className="relative bg-[#002117] text-white py-16 md:py-20 border-b border-emerald-950 overflow-hidden">
         <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#006948_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none" />
         <div className="relative z-10 max-w-container mx-auto px-margin-mobile md:px-margin-desktop text-center">
@@ -66,7 +86,7 @@ export default function PrivacyPolicyPage() {
         </div>
       </header>
 
-      {/* Main Content Layout */}
+      {/* Main Content Layout: sticky section index (left) paired with numbered policy clauses (right) */}
       <div className="max-w-container mx-auto px-margin-mobile md:px-margin-desktop py-12 md:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
           
@@ -111,7 +131,7 @@ export default function PrivacyPolicyPage() {
             </div>
           </aside>
 
-          {/* Detailed Policy Text */}
+          {/* Detailed Policy Text: 8 structured clauses covering DPDP scope, retention, processors, rights, and grievance redressal */}
           <article className="lg:col-span-8 space-y-12 text-gray-700 text-sm md:text-base leading-relaxed">
 
             {/* Section 1 */}

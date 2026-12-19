@@ -12,6 +12,22 @@ import UserMenu from "./UserMenu";
 import NotificationBell from "../notifications/NotificationBell";
 import sound from "../../lib/sound";
 
+/**
+ * Sticky top bar rendered inside `AppLayout` above the main portal `<Outlet />`.
+ *
+ * Layout role:
+ * - Left: mobile drawer hamburger button (`md:hidden`) and brand logo linking to `/dashboard`.
+ * - Center: adapts between three states — `SocietySelector` + plan badge/upgrade CTA for regular
+ *   users, a "Platform Center" label for idle super admins, or a highlighted "Management Mode"
+ *   pill with plan info and Exit button when a super admin is managing a specific society.
+ * - Right: desktop audio alerts mute toggle (`lg+`), `NotificationBell` (`lg+`), and `UserMenu`
+ *   (which absorbs audio/notifications controls on smaller viewports).
+ *
+ * Props:
+ * - `onMenuClick` (function): Opens the mobile slide-over `Sidebar` drawer.
+ *
+ * Consumers: `src/components/app/AppLayout.js`.
+ */
 export default function Header({ onMenuClick }) {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
@@ -22,6 +38,7 @@ export default function Header({ onMenuClick }) {
   const exitSuperAdminSocietyMode = useSocietyStore((state) => state.exitSuperAdminSocietyMode);
   const openUpgradeModal = useSocietyStore((state) => state.openUpgradeModal);
 
+  // Derive admin visibility for subscription badges and map the stored plan ID to a display label.
   const activeRoles = getMembershipRoles(activeMembership);
   const isAdmin =
     activeRoles.includes("society_admin") ||
@@ -32,10 +49,12 @@ export default function Header({ onMenuClick }) {
 
   const [isMuted, setIsMuted] = useState(sound.isMuted());
 
+  // Keep the mute icon synchronized with global sound state (e.g., when toggled from `UserMenu`).
   useEffect(() => {
     return sound.subscribeMute((muted) => setIsMuted(muted));
   }, []);
 
+  // Toggle global audio alerts and play a preview chime when re-enabling sound.
   const handleToggleSound = () => {
     const next = sound.toggleMute();
     if (!next) {
@@ -43,6 +62,7 @@ export default function Header({ onMenuClick }) {
     }
   };
 
+  // Leave super-admin impersonation/management mode and return to the platform dashboard.
   const handleExitSocietyMode = () => {
     exitSuperAdminSocietyMode();
     navigate("/dashboard");
@@ -50,6 +70,7 @@ export default function Header({ onMenuClick }) {
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-2 md:gap-4 border-b border-black/[0.06] bg-[#F8FAF9]/80 backdrop-blur-xl px-margin-mobile md:px-margin-desktop shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+      {/* Mobile drawer menu trigger */}
       <button
         type="button"
         onClick={onMenuClick}
@@ -59,6 +80,7 @@ export default function Header({ onMenuClick }) {
         <span className="material-symbols-outlined text-[24px]">menu</span>
       </button>
 
+      {/* Responsive brand mark: compact icon on narrow phones, full wordmark on `sm+` */}
       <Link
         to="/dashboard"
         className="shrink-0 flex items-center gap-2 no-underline active:scale-95 transition-transform"
@@ -75,6 +97,7 @@ export default function Header({ onMenuClick }) {
         />
       </Link>
 
+      {/* Center context slot: super-admin management pill, platform banner, or society switcher */}
       <div className="min-w-0 flex-1 flex justify-start md:justify-center">
         {isPlatformAdmin ? (
           isSuperAdminManaging && activeSociety ? (
@@ -159,6 +182,7 @@ export default function Header({ onMenuClick }) {
         )}
       </div>
 
+      {/* Right utility cluster: desktop sound/notifications controls plus always-visible user menu */}
       <div className="shrink-0 flex items-center gap-1 md:gap-2">
         {/* Audio Alerts Toggle */}
         <button

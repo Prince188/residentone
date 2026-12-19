@@ -1,9 +1,13 @@
 /**
- * Reserved Home Screen Ad Slot (16:9 landscape aspect ratio).
+ * HomeAdSlot
  *
+ * Reserved Home Screen Ad Slot (16:9 landscape aspect ratio).
  * Renders nothing when there are no active ads (`ads.length === 0`).
- * When ads are provided, each ad is displayed in a 16:9
- * landscape container (horizontal scroll on mobile, clean row/grid on larger screens).
+ * When ads are provided, each ad is displayed in a 16:9 landscape container
+ * (horizontal snap-scroll strip on mobile, responsive multi-column grid on desktop).
+ *
+ * Data source:
+ * - Receives `homeAds` items loaded from `/app-config` (via `DashboardPage`).
  *
  * Expected ad item shape:
  * {
@@ -33,6 +37,7 @@ export default function HomeAdSlot({ ads = [] }) {
         </span>
       </div>
 
+      {/* Responsive strip: horizontal snap scroll on mobile, 2–4 column grid on larger screens */}
       <div className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 sm:overflow-visible">
         {ads.map((ad, index) => {
           const cardContent = (
@@ -66,6 +71,7 @@ export default function HomeAdSlot({ ads = [] }) {
             </div>
           );
 
+          // Wrap the card in an external anchor when `targetUrl` is configured; otherwise render static.
           const key = ad.id || ad._id || index;
           if (ad.targetUrl) {
             return (

@@ -1,11 +1,26 @@
 import { useState } from "react";
 import useAuthStore from "../stores/auth.store";
 
+/**
+ * Blocking full-screen modal that forces newly provisioned or default-credential users
+ * to replace their temporary password before interacting with the rest of the app.
+ *
+ * Layout role:
+ * - Mounted globally as an overlay (`z-[9999]`) so it covers both layout chrome and page content.
+ * - Renders `null` unless the authenticated user record has `requiresPasswordChange` set to true.
+ * - Intentionally omits backdrop click and Escape dismissal; the user must either set a valid
+ *   password or sign out.
+ *
+ * Props: None (reads `user`, `setInitialPassword`, and `logout` directly from `useAuthStore`).
+ * Consumers: App root / authenticated shell where forced password rotation is enforced.
+ */
 export default function ForceChangePasswordModal() {
+  // Pull current user flag and auth store actions needed to persist the password or sign out.
   const user = useAuthStore((s) => s.user);
   const setInitialPassword = useAuthStore((s) => s.setInitialPassword);
   const logout = useAuthStore((s) => s.logout);
 
+  // Controlled form values, per-field visibility toggles, inline validation error, and submit state.
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -16,6 +31,8 @@ export default function ForceChangePasswordModal() {
   // Only display if user is logged in and requires password change
   if (!user || !user.requiresPasswordChange) return null;
 
+  // Validates trimmed password inputs client-side (non-empty, >= 6 chars, confirmation match,
+  // and not equal to the user's phone number), then submits via the auth store.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -36,6 +53,8 @@ export default function ForceChangePasswordModal() {
       return;
     }
 
+    // Block default-style passwords that reuse the user's own phone number (ignoring formatting).
+    // Compares the trailing 10 digits so country code prefixes like "+91" cannot bypass the check.
     const cleanPhone = (user.phone || "").replace(/[^0-9]/g, "");
     const cleanPass = pass.replace(/[^0-9]/g, "");
     const isPhoneFormat = /^[0-9+\-\s()]+$/.test(pass);
@@ -49,6 +68,7 @@ export default function ForceChangePasswordModal() {
       return;
     }
 
+    // Submit the new password and surface backend validation/network error messages if the call fails.
     setLoading(true);
     try {
       await setInitialPassword(pass);
@@ -63,12 +83,13 @@ export default function ForceChangePasswordModal() {
     }
   };
 
+  // Controls the green checkmark indicator on the confirm-password field for immediate match feedback.
   const passwordsMatch = newPassword.length >= 6 && newPassword === confirmPassword;
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4 animate-fade-in">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden">
-        {/* Header decoration */}
+        {/* Modal hero header with security shield badge and context message */}
         <div className="bg-gradient-to-r from-emerald-500 to-teal-600 px-6 py-6 text-white text-center">
           <div className="mx-auto w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-md mb-3">
             <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -81,8 +102,9 @@ export default function ForceChangePasswordModal() {
           </p>
         </div>
 
-        {/* Form Body */}
+        {/* Password setup form: error alert, password/confirm fields with visibility toggles, and actions */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {/* Inline validation or API error banner */}
           {error && (
             <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl p-3 flex items-start gap-2">
               <svg className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -92,6 +114,7 @@ export default function ForceChangePasswordModal() {
             </div>
           )}
 
+          {/* New password input with show/hide toggle */}
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
               New Password
@@ -127,6 +150,7 @@ export default function ForceChangePasswordModal() {
             </div>
           </div>
 
+          {/* Confirmation password input with match checkmark and show/hide toggle */}
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
               Confirm New Password
@@ -169,6 +193,7 @@ export default function ForceChangePasswordModal() {
             </div>
           </div>
 
+          {/* Primary submit action and escape-hatch sign-out button */}
           <div className="pt-2 space-y-2">
             <button
               type="submit"

@@ -1,18 +1,36 @@
+/**
+ * @file AboutPage.js
+ * @description Public marketing page introducing ResidentOne's story, mission,
+ * vision, headline traction metrics, company timeline, and core values.
+ *
+ * SEO & Schema:
+ * - Renders `<SEO>` with canonical path `/about`, targeted marketing keywords,
+ *   and an `AboutPage` JSON-LD schema (`aboutSchema`) for search indexing.
+ *
+ * State & User Flows:
+ * - Purely static presentational page (no local state or API calls).
+ * - Guides prospective committee members and residents to explore platform
+ *   modules (`/features`) or start onboarding via registration (`/register`).
+ */
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 
+// Core guiding principles rendered in the "Our Values" three-column card grid.
+// Icon strings map to emoji fallbacks inline when the cards are rendered.
 const values = [
   { icon: "touch_app", title: "Intuitive Simplicity", desc: "We believe managing a society shouldn't require complex training. Every screen is intuitive, accessible, and delight to use." },
   { icon: "diversity_3", title: "Community First", desc: "Every tool is designed to eliminate neighborhood friction, build trust, and bring families together in harmonious living." },
   { icon: "security", title: "Bank-Grade Security", desc: "Role-based permissions, 256-bit encrypted visitor records, and strict data masking keep your community safe and private." },
 ];
 
+// Chronological product milestones displayed in the "Our Journey" timeline cards.
 const milestones = [
   { icon: "lightbulb", year: "2024", title: "The Vision", desc: "Frustrated by fragmented WhatsApp chats and manual billing books, we set out to build an all-in-one residential society OS." },
   { icon: "rocket_launch", year: "2025", title: "Pilot Launch", desc: "Rolled out core automated billing, gate security passes, and complaint tracking across 50 pilot residential societies." },
   { icon: "domain", year: "2026", title: "Full Platform", desc: "Expanded to amenity bookings, digital ballot polling, society expense ledgers, and multi-society administration." },
 ];
 
+// Headline traction metrics rendered inside the dark emerald ambient stats strip.
 const stats = [
   { num: "500+", label: "Societies Onboarded" },
   { num: "50k+", label: "Connected Residents" },
@@ -20,6 +38,7 @@ const stats = [
   { num: "4.9/5", label: "App Store Rating" },
 ];
 
+// JSON-LD structured data describing the About page for search engines.
 const aboutSchema = {
   "@context": "https://schema.org",
   "@type": "AboutPage",
@@ -43,7 +62,7 @@ export default function AboutPage() {
         canonicalPath="/about"
         schema={aboutSchema}
       />
-      {/* 🍏 Hero */}
+      {/* Hero Section: brand story headline and introductory positioning statement */}
       <header className="relative bg-gradient-to-b from-[#E8FDF2]/50 via-surface to-surface overflow-hidden pt-28 pb-16 md:pt-36 md:pb-24 flex items-center">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop w-full text-center relative z-10">
           <span className="inline-block py-1 px-3.5 rounded-full bg-primary-light text-primary text-xs font-bold mb-4 border border-primary/15 uppercase tracking-widest">
@@ -58,7 +77,7 @@ export default function AboutPage() {
         </div>
       </header>
 
-      {/* 🍏 Mission & Vision */}
+      {/* Mission & Vision: two-column split pairing purpose copy and /features CTA with a scale highlight card */}
       <section className="py-14 md:py-20 bg-white border-y border-black/[0.05]">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-14 items-center">
@@ -94,7 +113,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* 🍏 Ambient Stats Strip */}
+      {/* Ambient Stats Strip: dark-gradient band highlighting adoption, uptime, and rating metrics */}
       <section className="py-12 md:py-16 bg-surface">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
           <div className="rounded-3xl bg-gradient-to-br from-[#004730] via-[#006948] to-[#002117] text-white p-8 md:p-12 shadow-apple-hero">
@@ -110,7 +129,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* 🍏 Timeline */}
+      {/* Journey Timeline: year-by-year cards mapping ResidentOne's evolution from vision to full platform */}
       <section className="py-16 md:py-24 bg-surface">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
           <div className="text-center max-w-2xl mx-auto mb-12 md:mb-16">
@@ -141,7 +160,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* 🍏 Values */}
+      {/* Core Values: three-column grid presenting simplicity, community focus, and security principles */}
       <section className="py-16 md:py-24 bg-white border-t border-black/[0.05]">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
           <div className="text-center max-w-2xl mx-auto mb-12 md:mb-16">
@@ -168,7 +187,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* 🍏 CTA */}
+      {/* Final Conversion CTA: directs admins, treasurers, and residents to free registration */}
       <section className="py-16 md:py-24 bg-surface text-center">
         <div className="max-w-3xl mx-auto ios-card p-10 md:p-14 bg-surface-container">
           <h2 className="text-[26px] md:text-[34px] font-bold text-on-surface mb-3 font-display">

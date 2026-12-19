@@ -1,3 +1,21 @@
+/**
+ * @file MyUnitPage.js
+ * @description Displays the housing units/flats linked to the currently authenticated
+ * resident within the active society, along with quick links to dues and family management.
+ *
+ * Route: No route params; relies on the active society and membership from Zustand stores.
+ * APIs / Stores:
+ *   - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`) for active society
+ *     metadata and the user's linked `units` list.
+ *   - `useAuthStore` for fallback owner name and vehicle info when house cards are unavailable.
+ *   - `getHouseCards` (`["house-cards", societyId]`) for rich unit metadata (wing, floor, vehicles).
+ *   - `getFamilyMembers` (`["family-members", societyId]`) to show household members per unit.
+ *   - `getHouse` (`["house-detail", selectedHouseId]`) loaded lazily when opening the modal.
+ * User Flows:
+ *   1. Review all linked units as cards (with fallback rendering while full card data loads).
+ *   2. Jump directly to Pay Dues (`/maintenance`) or Add Family (`/family-members`).
+ *   3. Click a unit card to fetch full house details and open `AssignHouseModal` (renters/residents).
+ */
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -15,32 +33,38 @@ export default function MyUnitPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const activeMembership = useSocietyStore(selectActiveMembership);
   const user = useAuthStore((state) => state.user);
+  // Tracks which unit is currently opened in the house management modal (null when closed).
   const [selectedHouseId, setSelectedHouseId] = useState(null);
 
   const units = activeMembership?.units || [];
 
-  // Query house cards to get the full rich information (wing, floor, vehicles, etc.)
+  // Fetch all house cards for the active society so the user's linked units can be
+  // enriched with wing, floor, assignment, and vehicle metadata.
   const housesQuery = useQuery({
     queryKey: ["house-cards", activeSociety?.id],
     queryFn: async () => (await getHouseCards()).data.data,
     enabled: Boolean(activeSociety),
   });
 
-  // Query family members
+  // Fetch family members registered in the active society so we can group them under
+  // each corresponding unit card below.
   const familyQuery = useQuery({
     queryKey: ["family-members", activeSociety?.id],
     queryFn: async () => (await getFamilyMembers()).data.data,
     enabled: Boolean(activeSociety),
   });
 
-  // Single house detail query when a house is selected for modal
+  // Lazily fetch detailed data for the clicked unit before mounting `AssignHouseModal`.
+  // Stays disabled until a card is selected (`selectedHouseId` is truthy).
   const houseQuery = useQuery({
     queryKey: ["house-detail", selectedHouseId],
     queryFn: async () => (await getHouse(selectedHouseId)).data.data,
     enabled: Boolean(selectedHouseId),
   });
 
-  // Map user's units to rich house card objects
+  // Merge membership unit references with full house-card records from the server.
+  // Falls back to lightweight objects built from membership + auth store data while
+  // the house-cards query is still loading or returns empty.
   const myHouseCards = useMemo(() => {
     const allHouses = housesQuery.data || [];
     const unitMap = new Map();
@@ -76,7 +100,8 @@ export default function MyUnitPage() {
     }));
   }, [units, housesQuery.data, user]);
 
-  // Family members by house
+  // Group society family members by unit ID (normalizing populated objects vs raw IDs)
+  // so each `HouseCard` receives only the household members belonging to that flat.
   const familyByHouse = useMemo(() => {
     const map = {};
     const familyMembersList = familyQuery.data || [];
@@ -132,7 +157,7 @@ export default function MyUnitPage() {
         </div>
       </section>
 
-      {/* Content Grid */}
+      {/* Empty state if no unit is linked yet, otherwise responsive grid of unit cards */}
       {units.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-outline-variant bg-surface-container-low p-10 text-center text-body-md text-on-surface-variant">
           No unit is linked to your account yet. Contact your society admin.
@@ -151,7 +176,8 @@ export default function MyUnitPage() {
         </div>
       )}
 
-      {/* House Manage Modal (Renters / Residents) */}
+      {/* House management modal: shows a centered spinner while fetching unit details,
+          then mounts `AssignHouseModal` for managing renters/residents once resolved. */}
       {selectedHouseId && (
         houseQuery.isLoading ? (
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">

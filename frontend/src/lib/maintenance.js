@@ -1,42 +1,85 @@
+/**
+ * @fileoverview API client helpers, billing period formatters, IST due-date checks,
+ * and shared status UI tokens for recurring society maintenance cycles under `/maintenance`.
+ */
+
 import api from "./api";
 
+/** Short month labels indexed by `month - 1` (1 = Jan, 12 = Dec). */
 export const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+/** Fetches all maintenance billing cycles for the active society. */
 export const getCycles = (config = {}) => api.get("/maintenance/cycles", config);
+
+/** Fetches the most recent maintenance billing cycle. */
 export const getLatestCycle = (config = {}) => api.get("/maintenance/cycles/latest", config);
+
+/** Fetches per-unit payment rows belonging to a maintenance cycle. */
 export const getCycleUnits = (cycleId, config = {}) =>
   api.get(`/maintenance/cycles/${cycleId}/units`, config);
+
+/** Fetches detailed payment information for a single unit inside a billing cycle. */
 export const getCycleUnitDetail = (cycleId, unitId) =>
   api.get(`/maintenance/cycles/${cycleId}/units/${unitId}`);
+
+/** Downloads a maintenance cycle's collection report as a binary Excel blob. */
 export const exportMaintenanceExcel = (cycleId) =>
   api.get(`/maintenance/cycles/${cycleId}/export`, { responseType: "blob" });
+
+/** Fetches maintenance billing/payment history across cycles for a single unit. */
 export const getUnitHistory = (unitId) =>
   api.get(`/maintenance/units/${unitId}/history`);
+
+/** Creates a new maintenance billing cycle. */
 export const createCycle = (payload) => api.post("/maintenance/cycles", payload);
+
+/** Updates mutable fields on an existing maintenance cycle. */
 export const updateCycle = (cycleId, payload) => api.patch(`/maintenance/cycles/${cycleId}`, payload);
+
+/** Permanently deletes a maintenance cycle by ID. */
 export const deleteCycle = (cycleId) => api.delete(`/maintenance/cycles/${cycleId}`);
+
+/** Records a manual/offline maintenance payment for a unit in a cycle. */
 export const recordPayment = (cycleId, unitId, payload) =>
   api.post(`/maintenance/cycles/${cycleId}/units/${unitId}/pay`, payload);
+
+/** Reverses/removes a recorded maintenance payment for a unit in a cycle. */
 export const removePayment = (cycleId, unitId) =>
   api.post(`/maintenance/cycles/${cycleId}/units/${unitId}/unpay`);
+
+/** Creates a Razorpay order for paying `months` (default 1) of maintenance online. */
 export const createRazorpayOrder = (cycleId, unitId, months = 1) =>
   api.post(`/maintenance/cycles/${cycleId}/units/${unitId}/create-order`, { months });
+
+/** Verifies a completed Razorpay payment signature/payload and settles the cycle entry. */
 export const verifyRazorpayPayment = (cycleId, unitId, payload) =>
   api.post(`/maintenance/cycles/${cycleId}/units/${unitId}/verify`, payload);
+
+/** Fetches structured receipt data for a unit's paid maintenance entry. */
 export const getReceipt = (cycleId, unitId) =>
   api.get(`/maintenance/cycles/${cycleId}/units/${unitId}/receipt`);
 
+/**
+ * Extracts a displayable error message from `{ error: { message } }`,
+ * falling back to `fallback` when missing.
+ */
 export function extractApiError(error, fallback) {
   return error?.response?.data?.error?.message || fallback;
 }
 
+/** Formats a numeric rupee amount with Indian digit grouping (e.g., `₹2,500`). */
 export function formatAmount(value) {
   return `₹${Number(value || 0).toLocaleString("en-IN")}`;
 }
 
+/**
+ * Returns `true` when `date` (defaulting to today) falls strictly after `dueDate`
+ * as calendar days (`YYYY-MM-DD`) in `Asia/Kolkata`, ignoring time-of-day offsets.
+ * Falls back to UTC ISO date slicing if `Intl.DateTimeFormat` throws.
+ */
 export function isAfterDueDay(date, dueDate) {
   if (!dueDate) return false;
   const toDayStr = (d) => {
@@ -49,6 +92,7 @@ export function isAfterDueDay(date, dueDate) {
   return toDayStr(date || new Date()) > toDayStr(dueDate);
 }
 
+/** Formats a date value as `en-IN` short date (e.g., "12 Apr 2026"), or `"—"` when empty. */
 export function formatDate(value) {
   if (!value) return "—";
   return new Date(value).toLocaleDateString("en-IN", {
@@ -102,6 +146,11 @@ export const STATUS_UI = {
   },
 };
 
+/**
+ * Formats a billing cycle start (`month` 1-12, `year`) and span (`durationMonths`)
+ * into a human label such as `"Apr 2026"` or `"Apr 2026 - Jun 2026"`, rolling over
+ * year boundaries when `durationMonths` extends past December.
+ */
 export function periodLabel(month, year, durationMonths = 1) {
   if (!month || !year) return "—";
   if (durationMonths <= 1) {

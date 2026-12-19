@@ -1,3 +1,10 @@
+/**
+ * @fileoverview Web Audio API synthesizer and desktop notification helper.
+ * Generates UI chimes, looping intercom ring tones, and urgent alert tones
+ * without bundling audio asset files. Also persists global mute state in
+ * `localStorage` and wraps the browser Notification API for desktop alerts.
+ */
+
 // Web Audio API Sound Engine for ResidentOne
 
 let audioCtx = null;
@@ -10,10 +17,16 @@ let isMutedState = typeof window !== "undefined" ? localStorage.getItem(MUTE_STO
 
 const soundListeners = new Set();
 
+/** Broadcasts mute-state changes to all registered subscribers. */
 function notifyMuteChange() {
   soundListeners.forEach((listener) => listener(isMutedState));
 }
 
+/**
+ * Lazily retrieves or creates the singleton `AudioContext`.
+ * Only instantiates or resumes when `userInitiated` is true to satisfy browser
+ * autoplay policies; returns `null` during SSR or if Web Audio is unavailable.
+ */
 function getAudioContext(userInitiated = false) {
   if (typeof window === "undefined") return null;
   if (!audioCtx) {
@@ -33,7 +46,7 @@ function getAudioContext(userInitiated = false) {
   return audioCtx;
 }
 
-// Unlock audio context on first user gesture
+// Unlock audio context on first user gesture so later socket/background chimes can play
 if (typeof window !== "undefined") {
   const unlockAudio = () => {
     const ctx = getAudioContext(true);
@@ -96,7 +109,8 @@ function playDoorbellChime() {
 
 export const sound = {
   /**
-   * Start looping the intercom ring tone (plays every 3 seconds)
+   * Start looping the intercom ring tone (plays every 3.2 seconds).
+   * No-ops if an intercom ring is already active so intervals do not stack.
    */
   playIntercomRing: () => {
     if (isIntercomPlaying) return;
@@ -160,10 +174,14 @@ export const sound = {
   },
 
   /**
-   * Mute / Unmute Controls
+   * Mute / Unmute Controls (persisted under `residentone_audio_muted`)
    */
   isMuted: () => isMutedState,
 
+  /**
+   * Updates global mute state, persists it to `localStorage`, stops any active
+   * intercom ring immediately when muting, and notifies subscribers.
+   */
   setMuted: (muted) => {
     isMutedState = Boolean(muted);
     if (typeof window !== "undefined") {
@@ -175,11 +193,15 @@ export const sound = {
     notifyMuteChange();
   },
 
+  /** Inverts the current mute state and returns the new boolean value. */
   toggleMute: () => {
     sound.setMuted(!isMutedState);
     return isMutedState;
   },
 
+  /**
+   * Subscribes a callback to mute-state updates and returns an unsubscribe function.
+   */
   subscribeMute: (callback) => {
     soundListeners.add(callback);
     return () => soundListeners.delete(callback);
@@ -187,6 +209,10 @@ export const sound = {
 
   /**
    * Desktop Push Notifications
+   */
+  /**
+   * Requests browser notification permission when still `"default"`, otherwise
+   * returns the existing permission state (or `"denied"` if unsupported/SSR).
    */
   requestDesktopPermission: async () => {
     if (typeof window !== "undefined" && "Notification" in window) {
@@ -198,6 +224,11 @@ export const sound = {
     return "denied";
   },
 
+  /**
+   * Displays a native desktop notification when permission is `"granted"`.
+   * Clicking the notification focuses the tab, runs `onClick`, and closes it.
+   * Returns the created `Notification` instance or `null` if unavailable/blocked.
+   */
   showDesktopNotification: (title, body = "", options = {}, onClick = null) => {
     if (typeof window === "undefined" || !("Notification" in window)) return null;
     if (Notification.permission !== "granted") return null;

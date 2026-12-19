@@ -11,6 +11,11 @@ import {
 } from "../../config/navigation";
 import { getSubscriptionRenewalMeta } from "../../features/dashboard/SubscriptionStatusCard";
 
+/**
+ * Renders a single navigation entry inside `Sidebar`.
+ * Displays a locked, non-clickable row with a lock icon when the society subscription is
+ * unpaid or expired (keeping `/dashboard` accessible so admins can renew).
+ */
 function NavItem({ item, isCollapsed, onNavigate, isLocked, lockTitle }) {
   if (isLocked && item.to !== "/dashboard") {
     return (
@@ -48,6 +53,24 @@ function NavItem({ item, isCollapsed, onNavigate, isLocked, lockTitle }) {
   );
 }
 
+/**
+ * Fixed left navigation rail on desktop (`md+`) and slide-over drawer on mobile.
+ *
+ * Layout role:
+ * - Supports collapsing between `w-64` and `w-20` on desktop via `isCollapsed`.
+ * - Switches navigation sections dynamically between `ADMIN_NAV_SECTIONS` (idle super admin),
+ *   `RESIDENT_NAV_SECTIONS` (regular user), and combined resident + platform sections when a
+ *   super admin is actively managing a specific society.
+ * - Shows contextual banners for super-admin management mode and unpaid/expired subscriptions.
+ *
+ * Props:
+ * - `isCollapsed` (boolean): Whether the desktop sidebar is collapsed to icon-only rail width.
+ * - `onToggleCollapse` (function): Toggles desktop collapsed state.
+ * - `isDrawerOpen` (boolean): Whether the mobile drawer is currently visible.
+ * - `onDrawerClose` (function): Closes the mobile drawer on backdrop click or route navigation.
+ *
+ * Consumers: `src/components/app/AppLayout.js`.
+ */
 export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, onDrawerClose }) {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
@@ -57,6 +80,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
   const activeMembership = useSocietyStore(selectActiveMembership);
   const exitSuperAdminSocietyMode = useSocietyStore((state) => state.exitSuperAdminSocietyMode);
 
+  // Determine admin privilege and subscription lock status; platform super admins bypass locks.
   const activeRoles = getMembershipRoles(activeMembership);
   const isSocietyAdmin =
     isPlatformAdmin ||
@@ -75,7 +99,8 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
     ? "Locked: Subscription payment required to unlock this feature."
     : "Temporarily unavailable. Please contact your society administrator.";
 
-  // If Super Admin has entered a specific society, include resident nav + platform section
+  // Compose nav sections: managing super admins see resident tools plus the platform section
+  // so they can work inside the society without losing quick access back to platform admin pages.
   const isManagingSpecificSociety = isPlatformAdmin && isSuperAdminManaging && Boolean(activeSociety);
   const platformSection = ADMIN_NAV_SECTIONS.find((s) => s.id === "platform");
   const navSections = isManagingSpecificSociety
@@ -87,6 +112,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
       ? ADMIN_NAV_SECTIONS
       : RESIDENT_NAV_SECTIONS;
 
+  // Exit society management mode, dismiss the mobile drawer if open, and return to `/dashboard`.
   const handleExitToPlatform = () => {
     exitSuperAdminSocietyMode();
     onDrawerClose?.();
@@ -95,6 +121,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
 
   return (
     <>
+      {/* Mobile drawer scrim: tapping outside closes the slide-over sidebar */}
       {isDrawerOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm transition-opacity duration-300 md:hidden"
@@ -136,6 +163,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
 
         {/* Navigation scroll list */}
         <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3.5 py-4">
+          {/* Context banner shown only while a super admin is managing a specific society */}
           {isManagingSpecificSociety && (
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3 space-y-2">
               <div className={`flex items-center gap-2 ${isCollapsed ? "md:justify-center" : ""}`}>
@@ -161,6 +189,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
             </div>
           )}
 
+          {/* Subscription lock banner: actionable renewal link for admins, notice for residents */}
           {isNavLocked && (
             isSocietyAdmin ? (
               <Link
@@ -207,6 +236,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
             )
           )}
 
+          {/* Primary shortcut back to the public marketing homepage */}
           <Link
             to="/"
             onClick={onDrawerClose}
@@ -219,6 +249,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
             <span className={`truncate ${isCollapsed ? "md:hidden" : ""}`}>Go to Home</span>
           </Link>
 
+          {/* Grouped navigation sections derived from user role and management mode */}
           {navSections.map((section) => (
             <div key={section.id} className="space-y-1">
               <p

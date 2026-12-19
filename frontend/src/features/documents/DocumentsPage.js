@@ -1,3 +1,20 @@
+/**
+ * @file DocumentsPage.js
+ * @description Society Document Vault for browsing, searching, uploading, editing,
+ * downloading, and deleting official bills, vouchers, statements, and records.
+ *
+ * Route: /documents (no URL route params; uses local category, search, and modal states).
+ * Store/API usage:
+ *  - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`)
+ *  - `GET /societies/permissions` (determines `manage_documents` permission)
+ *  - `getDocuments`, `uploadDocument`, `updateDocument`, `downloadDocument`, `deleteDocument` (`lib/documents`)
+ *
+ * User flows:
+ *  1. View vault overview banner counts and filter documents by category chip or title search.
+ *  2. Download any document as a Blob with filename extracted from `Content-Disposition`.
+ *  3. Managers (`manage_documents`) can drag-and-drop upload PDFs/images (<=10MB),
+ *     edit metadata (title/category/description), or permanently delete files via `ConfirmDialog`.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +24,11 @@ import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
+/**
+ * Card representing a single document in the vault grid.
+ * Displays category stripe/badge, file-type badge, size, upload date, uploader,
+ * and download button (plus edit/delete actions when `canManage` is true).
+ */
 function DocumentCard({ doc, canManage, onEdit, onDelete, onDownload, downloadingId }) {
   const cat = DOCUMENT_CATEGORIES.find((c) => c.value === doc.category) || DOCUMENT_CATEGORIES[4];
   const fileMeta = getFileTypeMeta(doc.fileType, doc.fileName);
@@ -98,6 +120,10 @@ function DocumentCard({ doc, canManage, onEdit, onDelete, onDownload, downloadin
   );
 }
 
+/**
+ * Modal for editing an existing document's metadata (title, category, description).
+ * Does not replace the underlying stored file.
+ */
 function EditDocumentModal({ doc, open, onClose, onSave, isSaving, error }) {
   const [title, setTitle] = useState(doc?.title || "");
   const [category, setCategory] = useState(doc?.category || "other");
@@ -208,6 +234,11 @@ function EditDocumentModal({ doc, open, onClose, onSave, isSaving, error }) {
   );
 }
 
+/**
+ * Modal for uploading a new PDF or image (JPG/PNG/WEBP, max 10MB) to the society vault.
+ * Supports drag-and-drop and auto-fills the title from the selected filename (sans extension)
+ * when the title field is still empty. Submits multipart `FormData` to `uploadDocument`.
+ */
 function UploadModal({ onClose, onSuccess }) {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("bill");
@@ -217,6 +248,7 @@ function UploadModal({ onClose, onSuccess }) {
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
 
+  // Drag-and-drop handlers toggle visual highlight state and capture the first dropped file.
   const handleDrag = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -252,6 +284,8 @@ function UploadModal({ onClose, onSuccess }) {
     }
   };
 
+  // Client-side validation (title >= 3 chars, PDF/image MIME or extension, <= 10MB) before multipart upload.
+  // Invalidates `["documents"]` cache on success so the grid refreshes automatically.
   const uploadMut = useMutation({
     mutationFn: async () => {
       if (!title.trim() || title.trim().length < 3) throw new Error("Title must be at least 3 characters");
@@ -449,6 +483,7 @@ export default function DocumentsPage() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
+  // Check whether the user's role has `manage_documents`, honoring per-society permission overrides.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -456,6 +491,7 @@ export default function DocumentsPage() {
   });
   const canManage = hasPermission(membership?.role, "manage_documents", permissionsQuery.data);
 
+  // Fetch documents filtered server-side by category and optional title search term.
   const docsQuery = useQuery({
     queryKey: ["documents", activeSociety?.id, category, search],
     queryFn: async () => (await getDocuments({ category, search: search.trim() || undefined })).data.data,
@@ -464,6 +500,9 @@ export default function DocumentsPage() {
 
   const docs = useMemo(() => docsQuery.data || [], [docsQuery.data]);
 
+  // Download a file through the authenticated API as a Blob, parse filename from `Content-Disposition`,
+  // trigger a temporary anchor click, and revoke the object URL afterwards.
+  // If the server returns a JSON error wrapped inside a Blob, decode it so the real error message is shown.
   const handleDownload = async (doc) => {
     try {
       setDownloadingId(doc.id);
@@ -496,6 +535,7 @@ export default function DocumentsPage() {
     }
   };
 
+  // Update document metadata (title, category, description) and refresh the cached vault list.
   const updateMut = useMutation({
     mutationFn: ({ id, payload }) => updateDocument(id, payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -507,6 +547,7 @@ export default function DocumentsPage() {
     onError: (e) => setErr(extractApiError(e, "Update failed")),
   });
 
+  // Permanently delete a document from the vault after confirmation in `ConfirmDialog`.
   const deleteMut = useMutation({
     mutationFn: (id) => deleteDocument(id).then((r) => r.data.data),
     onSuccess: () => {
@@ -711,6 +752,7 @@ export default function DocumentsPage() {
         </div>
       )}
 
+      {/* Upload, edit-metadata, and destructive delete confirmation modals */}
       {showUpload && <UploadModal onClose={() => setShowUpload(false)} onSuccess={() => setMsg("Uploaded successfully")} />}
 
       <EditDocumentModal

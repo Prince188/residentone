@@ -1,3 +1,16 @@
+/**
+ * PayCollectionsPage
+ *
+ * Resident-facing portal at `/collections/pay` allowing members to browse active
+ * and past (closed) society collection drives and drill down into their assigned
+ * houses to view payment status or initiate payments/receipts.
+ *
+ * Route params: none.
+ * Query params: `view=history` toggles between active and closed collections;
+ * `collection=<id>` opens the per-house drill-down view for that collection.
+ * API/store usage: `useSocietyStore` (active society & membership units),
+ * `getCollections`, and `getCollectionUnitDetail`.
+ */
 /* eslint-disable */
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -14,6 +27,10 @@ import {
 } from "../../lib/collections";
 import HouseCard from "../../components/cards/HouseCard";
 
+/**
+ * Renders a billing `HouseCard` for one of the resident's assigned units under the
+ * selected collection, linking directly to `CollectionUnitPayPage`.
+ */
 function ResidentHouseCard({ detail, collectionId }) {
   const isSettled = ["paid", "late_paid"].includes(detail.status);
   const dateLine = isSettled
@@ -37,6 +54,10 @@ function ResidentHouseCard({ detail, collectionId }) {
   );
 }
 
+/**
+ * Clickable summary card shown in the active/history collection grids.
+ * Displays category/status badges, per-house rate, description, due date, and CTA.
+ */
 function CollectionItemCard({ col, onClick, isHistory }) {
   const cat = CATEGORY_UI[col.category] || CATEGORY_UI.other;
   const isOverdue = col.isOverdue;
@@ -103,6 +124,8 @@ export default function PayCollectionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const myUnits = membership?.units || [];
 
+  // Fetch all collections belonging to the active society; split client-side into
+  // active vs. closed history tabs based on `col.status`.
   const collectionsQuery = useQuery({
     queryKey: ["collections", activeSociety?.id],
     queryFn: async () => (await getCollections()).data.data,
@@ -127,6 +150,9 @@ export default function PayCollectionsPage() {
   const displayedCollections = isHistoryView ? historyCollections : activeCollections;
 
   // Query houses for the selected collection
+  // Fetch payment status individually for each unit assigned to the current member
+  // under the selected collection. Errors for individual units are ignored so other
+  // linked houses still display normally.
   const myDetailsQuery = useQuery({
     queryKey: ["collection-my-pay", selected?.id, myUnits.map((u) => u.id || u).join(",")],
     queryFn: async () => {
@@ -147,6 +173,8 @@ export default function PayCollectionsPage() {
   const myHouses = useMemo(() => myDetailsQuery.data || [], [myDetailsQuery.data]);
   const paidHousesCount = myHouses.filter((h) => ["paid", "late_paid"].includes(h.status)).length;
 
+  // URL search params act as the source of truth for active/history mode and the
+  // currently selected collection drill-down so browser back/forward works naturally.
   const handleSelectCollection = (colId) => {
     setSearchParams(isHistoryView ? { collection: colId, view: "history" } : { collection: colId });
   };
@@ -159,6 +187,7 @@ export default function PayCollectionsPage() {
     setSearchParams(isHistoryView ? {} : { view: "history" });
   };
 
+  // Early empty state when the resident's membership is not linked to any house.
   if (!myUnits.length) {
     return (
       <div className="mx-auto max-w-6xl space-y-6">

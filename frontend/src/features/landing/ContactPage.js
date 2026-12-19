@@ -1,9 +1,27 @@
+/**
+ * @file ContactPage.js
+ * @description Public sales, support, and inquiry page allowing prospective
+ * housing societies and existing residents to submit a contact request or reach
+ * the team directly via WhatsApp, email, phone, or headquarters location.
+ *
+ * SEO & Schema:
+ * - Renders `<SEO>` with canonical path `/contact` and a `ContactPage` JSON-LD
+ *   schema embedding `Organization` contact details (`contactSchema`).
+ *
+ * State & User Flows:
+ * - Tracks controlled form fields (`form`), submission lifecycle (`submitting`,
+ *   `submitted`), and inline validation/API failure messages (`error`).
+ * - Submitting posts to `POST /contact` via the shared Axios client; on success
+ *   it resets the form and displays a confirmation state with a reset button.
+ */
 import { useState } from "react";
 import SEO from "../../components/SEO";
 import api from "../../lib/api";
 
+// Support/sales WhatsApp number in E.164 digits without the leading "+".
 const WHATSAPP_NUMBER = "919106269655";
 
+// JSON-LD structured data exposing ResidentOne's organization contact metadata.
 const contactSchema = {
   "@context": "https://schema.org",
   "@type": "ContactPage",
@@ -25,6 +43,7 @@ const contactSchema = {
   },
 };
 
+// Baseline empty form payload used for both initial state and post-submit reset.
 const INITIAL_FORM = {
   name: "",
   email: "",
@@ -40,10 +59,15 @@ export default function ContactPage() {
   const [error, setError] = useState("");
   const [form, setForm] = useState(INITIAL_FORM);
 
+  // Keep all form inputs controlled by mapping each field's `name` attribute
+  // directly to its corresponding key in the `form` state object.
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
+  // Guard against duplicate submissions while a request is in flight, send the
+  // inquiry payload to `/contact`, and surface the most specific backend error
+  // message available (preferring the first field-level validation detail).
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
@@ -82,7 +106,7 @@ export default function ContactPage() {
         schema={contactSchema}
       />
 
-      {/* Hero */}
+      {/* Hero Section: introduces direct support and sales inquiry channels */}
       <section className="w-full pt-28 pb-14 md:pt-36 md:pb-20 px-4 sm:px-margin-mobile md:px-margin-desktop text-center bg-gradient-to-b from-[#E8FDF2]/40 via-surface to-surface">
         <div className="max-w-[800px] mx-auto">
           <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block mb-3">
@@ -97,10 +121,10 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* Main Content Grid */}
+      {/* Main Content Grid: pairs the interactive contact form (left) with quick-contact cards (right) */}
       <section className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop pb-20 w-full">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* Contact Form Card */}
+          {/* Contact Form Card: toggles between the editable inquiry form and the post-submit confirmation view */}
           <div className="md:col-span-7 lg:col-span-8 ios-card p-6 md:p-10">
             {!submitted ? (
               <>
@@ -255,7 +279,7 @@ export default function ContactPage() {
             )}
           </div>
 
-          {/* Contact Info Pills & Cards */}
+          {/* Direct Contact Cards: WhatsApp deep link, email, phone, HQ address, and SLA response badge */}
           <div className="md:col-span-5 lg:col-span-4 flex flex-col gap-4">
             <a
               href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
@@ -341,7 +365,7 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* Map Section */}
+      {/* Headquarters Map Embed: lazy-loaded Google Maps iframe centered on Surat, Gujarat */}
       <section className="w-full h-64 md:h-80 border-t border-black/[0.06] overflow-hidden">
         <iframe
           title="ResidentOne Office - Surat"

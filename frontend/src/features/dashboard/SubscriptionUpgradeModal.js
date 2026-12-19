@@ -1,3 +1,19 @@
+/**
+ * SubscriptionUpgradeModal
+ *
+ * Admin modal for mid-cycle subscription plan upgrades with daily proration credit.
+ * Opened via `useSocietyStore` (`isUpgradeModalOpen` / `closeUpgradeModal`).
+ *
+ * API / Store / Payment usage:
+ * - Reads active society, membership, and modal visibility from `useSocietyStore`.
+ * - Imports `AVAILABLE_PLANS` and `getSubscriptionRenewalMeta` from `SubscriptionStatusCard`.
+ * - Supports a demo simulation flow (`paySocietySubscription` with `isDemoSimulation: true`)
+ *   and a live Cashfree checkout flow (`createSubscriptionOrder` + `openCashfreeCheckout`
+ *   + backend verification via `paySocietySubscription`).
+ *
+ * Note: Because `AVAILABLE_PLANS` currently contains only the single `standard` All-in-One
+ * plan, mid-cycle tier upgrades are effectively inactive until multiple tiers are defined.
+ */
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import useAuthStore from "../../stores/auth.store";
@@ -57,6 +73,7 @@ export default function SubscriptionUpgradeModal() {
     }
   }, [isUpgradeModalOpen, activeSociety?.id, registeredPlanMeta.tier]);
 
+  // Guard: render only for admins of a paid active society when the upgrade modal is open.
   if (!isAdmin || !isUpgradeModalOpen || !activeSociety || !activeSociety.isSubscriptionPaid) {
     return null;
   }
@@ -77,6 +94,8 @@ export default function SubscriptionUpgradeModal() {
   let newPeriodCost = 0;
   let proratedPayable = 0;
 
+  // Daily proration: credits unused days on the current plan against remaining days on the target tier,
+  // preserving the society's existing renewal date (clamped to a minimum of ₹1 payable).
   if (isUpgrade && renewalMeta.daysRemaining > 0) {
     const currentDailyBurn = (units * currentRate) / 30;
     const newDailyBurn = (units * chosenPlanMeta.rate) / 30;
@@ -85,6 +104,8 @@ export default function SubscriptionUpgradeModal() {
     proratedPayable = Math.max(1, newPeriodCost - unusedCredit);
   }
 
+  // Runs either instant demo activation or the two-step Cashfree order + checkout verification flow.
+  // Updates local society state optimistically, closes the modal, and refetches queries.
   const handlePay = async (isDemo = false, paymentMethod = "demo_upi") => {
     setLoading(true);
     setError("");

@@ -1,3 +1,20 @@
+/**
+ * TransferFeesPage
+ *
+ * Manages property resale transfer fees, buyer/seller records, and society
+ * NOC clearance issuance. Includes KPI summary cards, search, a modal form
+ * to record new transfers/receipts, receipt cancellation, and Excel export.
+ *
+ * Route: /transfer-fees (no URL params).
+ * Store: `useSocietyStore` (active society and membership role).
+ * API: `getTransferFees`, `createTransferFee`, `cancelTransferFee`,
+ * `exportTransferFeesExcel`, and `getHouseCards` (for unit dropdown).
+ *
+ * User flows:
+ * - Authorized users (`collect_transfer_fees`) can record transfer fees,
+ *   cancel existing receipts with a reason, and export Excel reports by date range.
+ * - Selecting a unit pre-fills seller name and phone from the current owner record.
+ */
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import useSocietyStore, {
@@ -49,13 +66,14 @@ export default function TransferFeesPage() {
     notes: "",
   });
 
-  // Queries
+  // Queries: load transfer fee ledger and unit cards for the flat selector dropdown.
   const { data: feesRes, isLoading } = useQuery({
     queryKey: ["transfer-fees", societyId],
     queryFn: () => getTransferFees(),
     enabled: Boolean(societyId),
   });
 
+  // Unwrap API response defensively across nested and flat data envelopes.
   const transferFees = Array.isArray(feesRes?.data) ? feesRes.data : Array.isArray(feesRes?.data?.data) ? feesRes.data.data : [];
 
   const { data: unitsRes } = useQuery({
@@ -66,7 +84,8 @@ export default function TransferFeesPage() {
 
   const units = Array.isArray(unitsRes?.data?.data) ? unitsRes.data.data : Array.isArray(unitsRes?.data) ? unitsRes.data : [];
 
-  // Mutations
+  // Mutations: record a new transfer fee receipt or cancel an existing one.
+  // Both invalidate transfer fees and wallet summary queries so totals stay in sync.
   const createMutation = useMutation({
     mutationFn: (payload) => createTransferFee(payload),
     onSuccess: () => {
@@ -110,6 +129,7 @@ export default function TransferFeesPage() {
     },
   });
 
+  // When a flat is selected, auto-fill seller name/phone from its current owner or occupant.
   const handleUnitSelect = (e) => {
     const selectedId = e.target.value;
     const selectedUnit = units.find((u) => (u._id || u.id) === selectedId);
@@ -121,6 +141,8 @@ export default function TransferFeesPage() {
     }));
   };
 
+  // Validate unit selection and positive fee amount, strip empty optional strings,
+  // and submit the payload to generate a transfer fee record and receipt.
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!form.unitId) {
@@ -149,6 +171,8 @@ export default function TransferFeesPage() {
     createMutation.mutate(payload);
   };
 
+  // Download an .xlsx export (optionally scoped by from/to dates) via a temporary
+  // object URL blob link, then clean up the DOM element and URL object.
   const handleExport = async ({ from, to } = {}) => {
     try {
       setExporting(true);
@@ -179,7 +203,7 @@ export default function TransferFeesPage() {
     }
   };
 
-  // Filtered
+  // Client-side search across seller, buyer, receipt number, and flat/unit number.
   const filteredFees = useMemo(() => {
     return transferFees.filter((item) => {
       const q = search.toLowerCase();
@@ -193,6 +217,7 @@ export default function TransferFeesPage() {
     });
   }, [transferFees, search]);
 
+  // Sum only non-cancelled transfer fee records for the revenue KPI card.
   const totalCollected = useMemo(() => {
     return transferFees
       .filter((f) => f.status !== "cancelled")
@@ -609,6 +634,7 @@ export default function TransferFeesPage() {
         </div>
       )}
 
+      {/* Date-range modal powering the Excel spreadsheet export */}
       <ExcelDateRangeModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}

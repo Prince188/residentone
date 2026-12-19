@@ -1,6 +1,23 @@
 import { Link } from "react-router-dom";
 
-// Helper for status styling in billing mode
+/**
+ * Shared unit/house summary card supporting both resident directory and billing ledger layouts.
+ *
+ * Variants:
+ * - `"directory"` (default): Shows occupancy status (`Owned`, `Rented`, `Vacant`), primary vehicle,
+ *   family member count, pending invite badge, or an owner-only "Renters" quick-action button.
+ * - `"billing"`: Shows payment status (`paid`, `late_paid`, `pending`, `overdue`, `closed`),
+ *   INR-formatted charge amount, and an optional date line.
+ *
+ * Property types `plot`, `villa`, and `penthouse` receive distinct border/tint styling and badges.
+ * Renders as a React Router `<Link>` when `to` is provided, or a `<div>` (with `role="button"` when
+ * `onClick` is provided) otherwise.
+ *
+ * Consumers: `CollectionDetailPage`, `PayCollectionsPage`, `ManageHousesPage`, `MaintenancePage`,
+ * `SocietyDuesPage`, `MyUnitPage`. (Note: `ManageWingPage` defines its own separate local `HouseCard`.)
+ */
+
+// Maps billing lifecycle statuses to display label, Material icon, pill colors, and hover border accent.
 const BILLING_STATUS_CONFIG = {
   paid: {
     label: "Paid",
@@ -34,12 +51,27 @@ const BILLING_STATUS_CONFIG = {
   },
 };
 
-// Format currency
+// Formats numeric amounts as Indian Rupee currency strings; returns null when amount is absent.
 function formatCurrency(amount) {
   if (amount == null) return null;
   return `₹${Number(amount).toLocaleString("en-IN")}`;
 }
 
+/**
+ * @param {object} props
+ * @param {object} props.house - Unit record (label, block, floor, propertyType, occupancy flags, vehicles, resident info).
+ * @param {"directory"|"billing"} [props.variant="directory"] - Controls status pill and footer layout.
+ * @param {string} [props.to] - Optional route path; when set, wraps card content in a `<Link>`.
+ * @param {() => void} [props.onClick] - Optional click handler used when `to` is not provided.
+ * @param {string} [props.className=""] - Additional utility classes merged onto the card container.
+ * @param {Array} [props.familyMembers=[]] - Directory variant: family member list used to show member count badge.
+ * @param {boolean} [props.isOwner] - Directory variant: overrides derived ownership flag for the status badge and renters action.
+ * @param {(house: object) => void} [props.onManageRenters] - Directory variant: enables the inline "Renters" button for owned units.
+ * @param {"paid"|"late_paid"|"pending"|"overdue"|"closed"} [props.status="pending"] - Billing variant status key.
+ * @param {number|null} [props.amount] - Billing variant amount in INR (renders "No charge" when null/undefined).
+ * @param {string} [props.dateLine] - Billing variant optional due/paid date summary row.
+ * @param {string} [props.subtitle] - Overrides the default resident attribution line in either variant.
+ */
 export default function HouseCard({
   house,
   variant = "directory", // "directory" | "billing"
@@ -56,6 +88,7 @@ export default function HouseCard({
   dateLine,
   subtitle,
 }) {
+  // Derive occupancy flags from the unit payload; explicit `isOwnerProp` overrides the inferred owner state.
   const isRented = Boolean(house?.isRented || house?.isRenterOccupied);
   const isAssigned = Boolean(house?.isAssigned && !isRented);
   const isVacant = !house?.isAssigned && !isRented && !house?.isOccupied;
@@ -99,6 +132,7 @@ export default function HouseCard({
   // Vehicles list
   const vehicles = (house?.tenant || house?.owner)?.vehicles || house?.vehicles || [];
 
+  // Normalize property type so the title prefix, wing/floor subtitle, and accent styling match unit kind.
   const propType = (house?.propertyType || "").toLowerCase();
   const isPlot = propType === "plot";
   const isVilla = propType === "villa";
@@ -211,6 +245,7 @@ export default function HouseCard({
               )}
             </span>
 
+            {/* Right-hand status chip: occupancy, pending invite, or renter-management action */}
             <span className="shrink-0">
               {familyMembers.length > 0 ? (
                 <span className="inline-flex items-center gap-1 font-bold text-primary">
@@ -226,6 +261,7 @@ export default function HouseCard({
                 <button
                   type="button"
                   onClick={(e) => {
+                    // Stop propagation so clicking "Renters" does not trigger the card's own navigation/click handler.
                     e.stopPropagation();
                     onManageRenters(house);
                   }}
@@ -242,6 +278,7 @@ export default function HouseCard({
     </>
   );
 
+  // Render as a router Link when `to` is supplied; otherwise render a div that acts as a button when clickable.
   if (to) {
     return (
       <Link to={to} className={cardClasses}>

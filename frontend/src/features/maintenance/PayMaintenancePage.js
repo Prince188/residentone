@@ -1,3 +1,19 @@
+/**
+ * PayMaintenancePage
+ *
+ * Payment checkout page (`/maintenance/:unitId/pay?cycle=...`) offering two
+ * settlement flows: online payment (Mock, Cashfree Drop-in, or Razorpay
+ * fallback) with gateway fee passthrough, and offline cash recording for
+ * admins (with optional late-penalty waiver modal).
+ *
+ * - Route/query params: `:unitId` path param and `?cycle=<cycleId>` query param.
+ * - Store/API usage: reads `activeMembership` from `useSocietyStore` to gate
+ *   admin cash actions; calls `getCycleUnitDetail`, `createRazorpayOrder`,
+ *   `verifyRazorpayPayment`, `recordPayment`, and `openCashfreeCheckout`.
+ * - User flows: review base amount, late charge, and gateway fee (2% + GST),
+ *   complete online checkout with automatic redirect on success, or record
+ *   cash payment (admins) / see office-visit instructions (residents).
+ */
 import { useState } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +31,13 @@ import useSocietyStore, { selectActiveMembership, selectActiveSociety } from "..
 import { hasPermission } from "../../lib/permissions";
 import { openCashfreeCheckout } from "../../lib/cashfree";
 
+/**
+ * loadRazorpayScript
+ *
+ * Dynamically injects the Razorpay Checkout SDK script into `document.body`
+ * if it is not already loaded on `window`, resolving to `true` on load or
+ * `false` if the script fails to fetch.
+ */
 function loadRazorpayScript() {
   return new Promise((resolve) => {
     if (window.Razorpay) return resolve(true);
@@ -39,6 +62,8 @@ export default function PayMaintenancePage() {
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [feeInfo, setFeeInfo] = useState(null);
 
+  // Record an offline cash payment (with optional `waivePenalty` flag when
+  // overdue), invalidate maintenance queries, and return to the unit detail view.
   const recordCashMutation = useMutation({
     mutationFn: (payload = {}) => recordPayment(cycleId, unitId, { method: "Cash", ...payload }).then((r) => r.data.data),
     onSuccess: () => {
@@ -53,12 +78,16 @@ export default function PayMaintenancePage() {
     },
   });
 
+  // Fetch the unit's current billing record, amount, status, and cycle metadata.
   const detailQuery = useQuery({
     queryKey: ["maintenance", "unit-detail", cycleId, unitId],
     queryFn: async () => (await getCycleUnitDetail(cycleId, unitId)).data.data,
     enabled: Boolean(cycleId && unitId),
   });
 
+  // Create an online payment order via the backend and route into the matching
+  // checkout flow: mock verification (dev/no keys), Cashfree Drop-in (primary),
+  // or Razorpay Checkout JS (fallback).
   const createOrderMutation = useMutation({
     mutationFn: async () => {
       const res = await createRazorpayOrder(cycleId, unitId, 1);
@@ -122,6 +151,7 @@ export default function PayMaintenancePage() {
       }
 
       // Real checkout fallback
+      // Load Razorpay SDK on demand and open its modal checkout handler.
       const loaded = await loadRazorpayScript();
       if (!loaded) {
         setError("Failed to load payment checkout SDK. Check internet.");
@@ -179,6 +209,8 @@ export default function PayMaintenancePage() {
       </div>
     );
 
+  // Derive display values and estimate gateway fee (2% + 18% GST rounded up)
+  // prior to order creation; replaced by server-returned `feeInfo` once created.
   const r = detailQuery.data;
   const isPaid = ["paid", "late_paid"].includes(r.status);
   const base = r.amount || r.dueAmount || r.cycle.amount;
@@ -200,6 +232,7 @@ export default function PayMaintenancePage() {
         House {r.label} · {roleLabel} · {periodLabel(r.cycle.month, r.cycle.year, r.cycle.durationMonths)} · {formatAmount(base)} due
       </p>
 
+      {/* Overdue penalty notice banner shown when the cycle is past due with a fine */}
       {r.status === "overdue" && r.cycle.lateCharge > 0 && (
         <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-body-sm font-semibold text-red-800">
           <span className="material-symbols-outlined text-[20px] text-red-600 shrink-0">
@@ -215,6 +248,7 @@ export default function PayMaintenancePage() {
         </div>
       )}
 
+      {/* Already-paid confirmation card vs. Online / Cash payment selection */}
       {isPaid ? (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-center">
           <span className="material-symbols-outlined text-[36px] text-emerald-600">
@@ -230,6 +264,7 @@ export default function PayMaintenancePage() {
           <h3 className="text-body-md font-semibold text-on-surface">Choose how to pay</h3>
 
           <div className="mt-4 space-y-3">
+            {/* Option 1: Online payment via Cashfree / fallback gateway with fee breakdown */}
             <div className="rounded-xl border-2 border-primary bg-primary/5 p-4">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary">payments</span>
@@ -277,6 +312,7 @@ export default function PayMaintenancePage() {
               )}
             </div>
 
+            {/* Option 2: Offline cash payment at society office (admin can mark paid inline) */}
             <div className="rounded-xl border border-outline-variant bg-surface-container-low p-4">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-on-surface-variant">payments</span>
@@ -339,6 +375,7 @@ export default function PayMaintenancePage() {
         </section>
       )}
 
+      {/* Admin modal to waive or include late penalty when recording overdue cash */}
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-6 shadow-2xl border border-outline-variant">

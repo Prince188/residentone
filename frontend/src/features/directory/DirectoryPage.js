@@ -1,4 +1,21 @@
 /* eslint-disable */
+/**
+ * @file DirectoryPage.js
+ * @description Searchable society directory listing residents, committee admins,
+ * household family members, and society staff with a detail overlay modal.
+ *
+ * Route: /directory
+ * Supported URL search params: `search`, `occupation`, or `q` (pre-populates the filter
+ * and stays synced when the user types into the search bar).
+ * Store/API usage:
+ *  - `useSocietyStore` (`selectActiveSociety`)
+ *  - `getSocietyDirectory()` (`lib/directory`)
+ *
+ * User flows:
+ *  1. Browse directory cards color-coded by role (admin, staff, family, resident).
+ *  2. Search client-side across name, house/flat number(s), occupation, role, department, and gate.
+ *  3. Click any card to open `MemberDetailModal` with masked phone, linked houses, or staff duty info.
+ */
 import { useMemo, useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -10,6 +27,11 @@ import {
   extractApiError,
 } from "../../lib/directory";
 
+/**
+ * Overlay modal displaying full profile details for a selected resident, family member, or staff entry.
+ * Adapts sections conditionally for staff (department, gate, shift), family (relation, addedByName),
+ * and residents (one or more linked houses/flats). Phone numbers are rendered pre-masked by the API.
+ */
 function MemberDetailModal({ member, onClose }) {
   if (!member) return null;
 
@@ -204,6 +226,10 @@ function MemberDetailModal({ member, onClose }) {
   );
 }
 
+/**
+ * Compact clickable directory card showing avatar initial (tinted by role type),
+ * admin badge, gate/department or linked house pill, occupation tag, and masked phone.
+ */
 function MemberCard({ member, onClick }) {
   const isAdmin = member.role === "society_admin" || member.role === "super_admin";
   const initial = (member.name || "?").trim().charAt(0).toUpperCase();
@@ -289,6 +315,7 @@ function MemberCard({ member, onClick }) {
 export default function DirectoryPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const [searchParams, setSearchParams] = useSearchParams();
+  // Read initial search query from any of the supported URL param aliases (`search`, `occupation`, `q`).
   const initialSearch =
     searchParams.get("search") ||
     searchParams.get("occupation") ||
@@ -297,6 +324,7 @@ export default function DirectoryPage() {
   const [search, setSearch] = useState(initialSearch);
   const [selectedMember, setSelectedMember] = useState(null);
 
+  // Keep local search input aligned when URL query params change externally (e.g. clicking an occupation link).
   useEffect(() => {
     const urlQuery =
       searchParams.get("search") ||
@@ -306,6 +334,7 @@ export default function DirectoryPage() {
     if (urlQuery !== search) setSearch(urlQuery);
   }, [searchParams]);
 
+  // Fetch the active society's complete directory list once per societyId.
   const directoryQuery = useQuery({
     queryKey: ["directory", activeSociety?.id],
     queryFn: async () => (await getSocietyDirectory()).data.data,
@@ -314,6 +343,7 @@ export default function DirectoryPage() {
 
   const members = directoryQuery.data || [];
 
+  // Client-side multi-field search covering name, single/multiple houses, occupation, role, department, and gate.
   const filtered = useMemo(() => {
     if (!search.trim()) return members;
     const q = search.trim().toLowerCase();
@@ -329,6 +359,7 @@ export default function DirectoryPage() {
     );
   }, [members, search]);
 
+  // Mirror input changes back into the URL query string (`?search=...`); clearing removes all param aliases.
   const handleSearchChange = (val) => {
     setSearch(val);
     setSearchParams((prev) => {
@@ -346,6 +377,7 @@ export default function DirectoryPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-stack-lg">
+      {/* Header with total member/staff count and URL-synced search input */}
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link
@@ -390,6 +422,7 @@ export default function DirectoryPage() {
         </div>
       )}
 
+      {/* Responsive 2/3/5-column directory grid with empty-society vs no-search-match states */}
       {directoryQuery.isSuccess &&
         (filtered.length === 0 ? (
           <div className="rounded-xl border border-dashed border-outline-variant bg-surface-container-low p-10 text-center text-body-md text-on-surface-variant">

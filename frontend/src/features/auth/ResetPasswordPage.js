@@ -1,3 +1,20 @@
+/**
+ * ResetPasswordPage
+ *
+ * Landing page for emailed password reset links (`/reset-password?token=...`).
+ * Verifies the token on mount before presenting the new-password form, and provides
+ * deep links back into the ResidentOne mobile app (`residentone://`).
+ *
+ * API usage:
+ * - GET `/auth/forgot-password/verify-link` with `{ params: { token } }`
+ * - POST `/auth/forgot-password/reset-link` with `{ token, newPassword }`
+ *
+ * User flows:
+ * - Checking state: spinner while validating the query-string token.
+ * - Error state: explains missing/expired/invalid link with a CTA to `/forgot-password`.
+ * - Form state: validates minimum 8-character password and exact confirmation match.
+ * - Success state: confirms update with links to `/login` and the mobile app.
+ */
 import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import api from "../../lib/api";
@@ -19,6 +36,7 @@ export default function ResetPasswordPage() {
   const [submitError, setSubmitError] = useState("");
   const [success, setSuccess] = useState(false);
 
+  // Verify the reset token on mount; uses an `active` flag to avoid setting state after unmount.
   useEffect(() => {
     let active = true;
     async function verify() {
@@ -50,6 +68,7 @@ export default function ResetPasswordPage() {
     };
   }, [token]);
 
+  // Validate new password length (min 8) and confirmation match before submitting the reset token.
   const handleReset = async (e) => {
     e.preventDefault();
     setSubmitError("");
@@ -94,6 +113,7 @@ export default function ResetPasswordPage() {
           <div className="h-1 w-full bg-gradient-to-r from-primary via-primary to-tertiary" />
 
           <div className="p-7 sm:p-8">
+            {/* Four mutually exclusive views: verifying, invalid link, updated, or reset form */}
             {checking ? (
               <div className="py-10 text-center space-y-3">
                 <div className="w-8 h-8 border-2 border-primary/25 border-t-primary rounded-full animate-spin mx-auto" />
@@ -102,6 +122,7 @@ export default function ResetPasswordPage() {
                 </p>
               </div>
             ) : linkError ? (
+              /* Invalid, missing, or expired reset token view */
               <div className="text-center py-3">
                 <div className="w-12 h-12 rounded-2xl bg-error-container border border-error/20 flex items-center justify-center mx-auto mb-4">
                   <span className="material-symbols-outlined text-error text-[26px]">link_off</span>
@@ -123,6 +144,7 @@ export default function ResetPasswordPage() {
                 </div>
               </div>
             ) : success ? (
+              /* Password updated confirmation with web sign-in and mobile deep link */
               <div className="text-center py-3">
                 <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto mb-4">
                   <span className="material-symbols-outlined text-emerald-700 text-[26px]">
@@ -149,6 +171,7 @@ export default function ResetPasswordPage() {
                 </div>
               </div>
             ) : (
+              /* Valid token state: new password entry form with show/hide toggles */
               <>
                 <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-5">
                   <span className="material-symbols-outlined text-primary text-[24px]">
@@ -269,6 +292,7 @@ export default function ResetPasswordPage() {
                   </button>
                 </form>
 
+                {/* Optional mobile deep link to finish resetting inside the native app */}
                 {token ? (
                   <div className="mt-5 text-center">
                     <a

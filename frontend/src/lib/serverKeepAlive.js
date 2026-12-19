@@ -1,3 +1,11 @@
+/**
+ * @fileoverview Backend health check and Render cold-start keep-alive manager.
+ *
+ * Maintains a module-level singleton polling loop and listener set that notifies
+ * UI components (such as wake-up banners) of server availability:
+ * `'checking' | 'waking' | 'online' | 'offline'`.
+ */
+
 import { useState, useEffect } from "react";
 import api from "./api";
 
@@ -19,6 +27,10 @@ let isKeepAliveActive = false;
 let lastPingTime = 0;
 let keepAliveTimer = null;
 
+/**
+ * Broadcasts a new server status to all subscribed React hook listeners,
+ * isolating listener exceptions so one failing subscriber cannot break others.
+ */
 function notifyListeners(status) {
   currentStatus = status;
   listeners.forEach((listener) => {
@@ -32,6 +44,8 @@ function notifyListeners(status) {
 
 /**
  * Direct health check ping to backend.
+ * Flags the server as `"waking"` if the request exceeds 3.5s while not yet online,
+ * or if the error looks like a Render spin-up (no response, 502/503, or timeout).
  */
 export async function pingServerHealth() {
   const startTime = Date.now();
@@ -85,6 +99,9 @@ export async function pingServerHealth() {
 
 /**
  * Start keep-alive loop (default: every 10 minutes).
+ * Registers tab visibility and browser `online` listeners to re-ping after idle
+ * periods or connectivity recovery. Returns a cleanup function that stops the
+ * interval and detaches listeners; calling again while active returns `stopKeepAlive`.
  */
 export function startKeepAlive(intervalMs = 10 * 60 * 1000) {
   if (isKeepAliveActive) return stopKeepAlive;
@@ -127,6 +144,11 @@ export function startKeepAlive(intervalMs = 10 * 60 * 1000) {
   };
 }
 
+/**
+ * Stops the periodic heartbeat interval and marks the keep-alive loop inactive.
+ * Does not detach DOM listeners directly (the cleanup returned by the initial
+ * `startKeepAlive()` call handles listener removal).
+ */
 export function stopKeepAlive() {
   if (keepAliveTimer) {
     clearInterval(keepAliveTimer);
@@ -137,6 +159,8 @@ export function stopKeepAlive() {
 
 /**
  * React hook to observe server health state.
+ * Subscribes to module-level status transitions and exposes convenience flags
+ * plus a manual `pingNow` trigger for retry buttons.
  */
 export function useServerKeepAlive() {
   const [status, setStatus] = useState(currentStatus);

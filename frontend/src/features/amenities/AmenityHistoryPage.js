@@ -1,3 +1,21 @@
+/**
+ * @file AmenityHistoryPage.js
+ * @description Resident's personal amenity booking history page showing total,
+ * active ("booked"), and cancelled counts, itemized booking cards, receipt
+ * modal lookup, and self-service booking cancellation.
+ *
+ * Route: /amenities/history (requires active society context)
+ * API & store usage:
+ *   - `useSocietyStore(selectActiveSociety)` — scopes query cache by society
+ *   - `getMyBookings` — fetches the current user's amenity booking history
+ *   - `cancelBooking` — cancels an active booking and frees the slot
+ *   - `getBookingReceipt` — loads receipt payload for `AmenityReceiptModal`
+ *
+ * Primary user flows:
+ *   1. Review personal booking summary metrics in the header banner.
+ *   2. Open receipts for paid or free bookings in `AmenityReceiptModal`.
+ *   3. Cancel active bookings via confirmation prompt.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -5,6 +23,8 @@ import useSocietyStore, { selectActiveSociety } from "../../stores/society.store
 import { getMyBookings, cancelBooking, getBookingReceipt, extractApiError } from "../../lib/amenities";
 import AmenityReceiptModal from "../../components/amenities/AmenityReceiptModal";
 
+// Renders a single resident booking record with status accent stripe,
+// date/slot/payment/unit/receipt badges, receipt trigger, and cancel button.
 function BookingCard({ b, onCancel, onReceipt, cancelling }) {
   const isBooked = b.status === "booked";
   const isWholeDay = b.slot === "full_day";
@@ -86,6 +106,7 @@ export default function AmenityHistoryPage() {
   const [receiptError, setReceiptError] = useState("");
   const [receiptData, setReceiptData] = useState(null);
 
+  // Opens the receipt modal in a loading state and fetches receipt details.
   const handleOpenReceipt = async (bookingId) => {
     setReceiptOpen(true);
     setReceiptLoading(true);
@@ -101,12 +122,14 @@ export default function AmenityHistoryPage() {
     }
   };
 
+  // Fetches the logged-in resident's amenity bookings for the active society.
   const query = useQuery({
     queryKey: ["amenity-my-bookings", activeSociety?.id],
     queryFn: async () => (await getMyBookings()).data.data,
     enabled: Boolean(activeSociety),
   });
 
+  // Cancels a resident's own booking and refreshes their history list.
   const cancelMut = useMutation({
     mutationFn: (bookingId) => cancelBooking(bookingId).then((r) => r.data.data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["amenity-my-bookings"] }),
@@ -122,6 +145,7 @@ export default function AmenityHistoryPage() {
         <span className="material-symbols-outlined text-[16px]">arrow_back</span> Amenities
       </Link>
 
+      {/* Hero header banner with total, active booked, and cancelled counts */}
       <section className="overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest">
         <div className="bg-gradient-to-br from-primary via-primary-container to-on-primary-fixed p-5 sm:p-6">
           <div className="flex items-start justify-between gap-3">
@@ -166,6 +190,7 @@ export default function AmenityHistoryPage() {
         </div>
       )}
 
+      {/* Booking history list and itemized receipt modal */}
       <div className="space-y-3">
         {bookings.map((b) => (
           <BookingCard

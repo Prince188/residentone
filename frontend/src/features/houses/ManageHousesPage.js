@@ -1,3 +1,21 @@
+/**
+ * @file ManageHousesPage.js
+ * Society housing directory page (`/houses`) displaying all units with occupancy
+ * overview stats, status filter chips, debounced search, server-side pagination,
+ * apartment wing/floor grouping, and Excel directory export.
+ *
+ * API & store usage:
+ * - `useSocietyStore` supplies `activeSociety` and `activeMembership` (role + `assignedWings`).
+ * - Queries: `["society-permissions", ...]`, `["house-cards", ...]` (paginated directory),
+ *   and `["family-members", activeSociety?.id]` (bulk lookup mapped per unit card).
+ * - Mutations: `updateUnit` and `deleteUnit`; Excel export downloads a blob from
+ *   `GET /units/export-excel`.
+ *
+ * User flows:
+ * - Click a `HouseCard` to open `AssignHouseModal` (view resident, assign/remove, invite).
+ * - Trigger Edit or Delete from the modal to open `EditHouseModal` or `ConfirmDialog`.
+ * - Wing admins are scoped to their assigned wing; unauthorized roles see a permission guard.
+ */
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +32,7 @@ import api from "../../lib/api";
 import { hasPermissionForMembership, isPureWingAdmin } from "../../lib/permissions";
 import HouseCard from "../../components/cards/HouseCard";
 
+// Filter chip definitions mapped to the `status` query parameter on `getHouseCards`.
 const STATUS_FILTERS = [
   { id: "all", label: "All" },
   { id: "owner", label: "Owned" },
@@ -36,6 +55,7 @@ export default function ManageHousesPage() {
   const [deleteError, setDeleteError] = useState("");
   const [exportModalVisible, setExportModalVisible] = useState(false);
 
+  // Debounce search text by 300ms and reset back to page 1 whenever the query changes.
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
@@ -44,6 +64,7 @@ export default function ManageHousesPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  // Persist unit metadata updates triggered from `EditHouseModal` and refresh cached counts.
   const updateMutation = useMutation({
     mutationFn: (data) => updateUnit(editingHouse?.id, data).then((r) => r.data.data),
     onSuccess: () => {
@@ -55,6 +76,7 @@ export default function ManageHousesPage() {
     onError: (err) => setEditError(extractApiError(err, "Failed to update house")),
   });
 
+  // Delete a unit after confirmation and invalidate society-level directory caches.
   const deleteMutation = useMutation({
     mutationFn: () => deleteUnit(deletingHouse?.id).then((r) => r.data.data),
     onSuccess: () => {
@@ -66,6 +88,7 @@ export default function ManageHousesPage() {
     onError: (err) => setDeleteError(extractApiError(err, "Failed to delete house")),
   });
 
+  // Load role-permission matrix for the active society (cached for 5 minutes).
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -74,10 +97,13 @@ export default function ManageHousesPage() {
   });
   const canManageHouses = hasPermissionForMembership(activeMembership, "manage_houses", permissionsQuery.data);
 
+  // Scope queries for pure wing admins to their assigned wing; society admins leave it undefined.
   const isWingAdmin = isPureWingAdmin(activeMembership);
   const assignedWings = activeMembership?.assignedWings || [];
   const wingParam = isWingAdmin && assignedWings.length > 0 ? assignedWings[0] : undefined;
 
+  // Paginated directory query returning the current page of units, society-wide status counts,
+  // and pagination metadata. Refetching on focus/mount is disabled to reduce unnecessary requests.
   const housesQuery = useQuery({
     queryKey: [
       "house-cards",
@@ -113,6 +139,8 @@ export default function ManageHousesPage() {
   const counts = housesQuery.data?.counts || { all: 0, owner: 0, renter: 0, vacant: 0 };
   const pagination = housesQuery.data?.pagination || { page: 1, totalPages: 1, totalCount: 0, hasNextPage: false, hasPrevPage: false };
 
+  // Fetch all family members for the society once and index them by unit ID (or active
+  // resident ID fallback) so every `HouseCard` can show its household count without N+1 calls.
   const familyQuery = useQuery({
     queryKey: ["family-members", activeSociety?.id],
     queryFn: async () => (await getFamilyMembers({ all: true, scope: "society" })).data.data,
@@ -137,6 +165,8 @@ export default function ManageHousesPage() {
 
   const [isExporting, setIsExporting] = useState(false);
 
+  // Downloads an `.xlsx` directory snapshot filtered by `all`, `owner`, or `renter`.
+  // Creates a temporary object URL and synthetic anchor click to trigger browser download.
   const handleExportExcel = async (filterType) => {
     try {
       setIsExporting(true);
@@ -171,6 +201,8 @@ export default function ManageHousesPage() {
     return houses.some((h) => Boolean(h.block));
   }, [houses, activeSociety]);
 
+  // Group the current page of units into sorted Wing → Floor → House buckets for apartment
+  // layouts. Ground floor ("G") sorts first, followed by numeric floors and alphanumeric labels.
   const groupedWings = useMemo(() => {
     if (!isApartmentStructure) return null;
     const wingMap = {};
@@ -204,6 +236,7 @@ export default function ManageHousesPage() {
     });
   }, [filtered, isApartmentStructure]);
 
+  // Permission guard: block access if the active membership lacks `manage_houses`.
   if (!canManageHouses) {
     return (
       <div className="mx-auto max-w-6xl">
@@ -224,6 +257,7 @@ export default function ManageHousesPage() {
     );
   }
 
+  // Derived occupancy totals and percentage shown in the top summary KPI cards.
   const totalOwned = counts.owner ?? 0;
   const totalRented = counts.renter ?? 0;
   const totalVacant = counts.vacant ?? 0;
@@ -387,6 +421,7 @@ export default function ManageHousesPage() {
         </div>
       </div>
 
+      {/* Query error and loading skeleton states */}
       {housesQuery.isError && (
         <div className="rounded-xl border border-outline-variant bg-surface-container-low p-6 text-center text-body-md text-error">
           {extractApiError(housesQuery.error, "Failed to load houses.")}
@@ -404,6 +439,7 @@ export default function ManageHousesPage() {
         </div>
       )}
 
+      {/* Main directory: grouped by Wing/Floor for apartments, or flat grid for row houses */}
       {housesQuery.isSuccess && (
         <>
           {houses.length === 0 ? (
@@ -466,6 +502,7 @@ export default function ManageHousesPage() {
             </div>
           )}
 
+          {/* Server-side pagination controls */}
           {pagination.totalPages > 1 && (
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-outline-variant/40 pt-4 mt-6">
               <p className="text-body-sm text-on-surface-variant">
@@ -499,6 +536,7 @@ export default function ManageHousesPage() {
         </>
       )}
 
+      {/* Modals for resident assignment/view, unit metadata editing, and deletion confirmation */}
       {selectedHouse && (
         <AssignHouseModal
           key={selectedHouse.id}

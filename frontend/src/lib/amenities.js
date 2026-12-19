@@ -1,25 +1,69 @@
+/**
+ * @fileoverview API client helpers and UI presentation metadata for society amenities.
+ * Used by both resident booking screens and admin amenity management views to interact
+ * with `/amenities` endpoints, export bookings, surface backend errors, and derive
+ * category-specific icons and Tailwind styles from amenity names.
+ */
+
 import api from "./api";
 
+/** Fetches all amenities configured for the active society. */
 export const getAmenities = () => api.get("/amenities");
+
+/** Fetches a single amenity's details by its ID. */
 export const getAmenity = (id) => api.get(`/amenities/${id}`);
+
+/** Creates a new amenity record for the active society. */
 export const createAmenity = (payload) => api.post("/amenities", payload);
+
+/** Updates mutable fields on an existing amenity by ID. */
 export const updateAmenity = (id, payload) => api.patch(`/amenities/${id}`, payload);
+
+/** Deletes an amenity by ID. */
 export const deleteAmenity = (id) => api.delete(`/amenities/${id}`);
+
+/** Fetches available and booked time slots for an amenity on the given date string. */
 export const getSlots = (id, date) => api.get(`/amenities/${id}/slots`, { params: { date } });
+
+/** Creates a booking directly (used for free amenities or manual/office bookings). */
 export const bookAmenity = (id, payload) => api.post(`/amenities/${id}/book`, payload);
+
+/** Initializes a payment gateway order for a paid amenity booking. */
 export const createAmenityOrder = (id, payload) => api.post(`/amenities/${id}/create-order`, payload);
+
+/** Verifies the gateway payment signature/status and finalizes a paid amenity booking. */
 export const verifyAmenityPayment = (id, payload) => api.post(`/amenities/${id}/verify-payment`, payload);
+
+/** Cancels an existing amenity booking by its booking ID. */
 export const cancelBooking = (bookingId) => api.post(`/amenities/bookings/${bookingId}/cancel`);
+
+/** Fetches structured receipt data for a booking, suitable for `buildAmenityReceiptHtml`. */
 export const getBookingReceipt = (bookingId) => api.get(`/amenities/bookings/${bookingId}/receipt`);
+
+/** Fetches all amenity bookings belonging to the currently signed-in resident. */
 export const getMyBookings = () => api.get("/amenities/bookings/my");
+
+/** Fetches all society amenity bookings with optional filter/pagination query params. */
 export const getAllBookings = (params) => api.get("/amenities/bookings/all", { params });
+
+/** Downloads filtered amenity bookings as a binary Excel blob. */
 export const exportAmenityBookingsExcel = (params = {}) =>
   api.get("/amenities/bookings/export", { responseType: "blob", params });
 
+/**
+ * Extracts a human-readable message from the backend's `{ error: { message } }` envelope,
+ * returning `fallback` when the error shape does not match or has no message.
+ */
 export function extractApiError(error, fallback) {
   return error?.response?.data?.error?.message || fallback;
 }
 
+/**
+ * Maps an amenity's name and pricing type to a Material icon name and Tailwind utility classes.
+ * Falls back to a generic `apartment` icon and primary theme colors when no keyword matches.
+ * Branch order is significant because checks run via substring matching (e.g., "pool" runs
+ * before "pool table").
+ */
 export function getAmenityMeta(name = "", type = "free") {
   const n = (name || "").toLowerCase();
   let icon = "apartment";

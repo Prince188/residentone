@@ -1,3 +1,22 @@
+/**
+ * DashboardPage
+ *
+ * Role-aware home dashboard serving three distinct experiences:
+ * 1. `SuperAdminDashboardView` — platform-wide SaaS metrics, society lifecycle counts,
+ *    maintenance/collection breakdowns, 12-month revenue & growth charts, usage stats,
+ *    activity feed, and a plan-tier society drawer (when not impersonating a society).
+ * 2. `SecurityGuardDashboardView` — main gate station with 10-second polling of live
+ *    visitor stats and currently-inside visitors, guard quick tools, and gate notices.
+ * 3. Member / Committee / Admin / Wing Admin view — greeting hero, subscription banner
+ *    and lock states, waiting gate parcels (8s polling), unpaid maintenance alert,
+ *    permission-filtered action card grids, sponsored `HomeAdSlot`, and recent notices.
+ *
+ * Store / API usage:
+ * - Reads user from `useAuthStore` and active society, membership, unit, and
+ *   `isSuperAdminManaging` flag from `useSocietyStore`.
+ * - Fetches permissions, badges (30s poll), recent notices, latest maintenance cycle,
+ *   gate parcels (8s poll), mobile app config (`homeAds`), and role-specific stats via React Query.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -18,6 +37,8 @@ import SubscriptionStatusCard, { getSubscriptionRenewalMeta } from "./Subscripti
 import HomeAdSlot from "./HomeAdSlot";
 import { getMobileAppConfig } from "../../lib/appConfig";
 
+// Quick-action tiles displayed to society admins, wing admins, and delegated committee roles.
+// Optional `perm` fields declare permission keys checked alongside `cardPermissionMap`.
 const adminCards = [
   { icon: "apartment", label: "Manage Houses", to: "/houses" },
   { icon: "domain", label: "Manage Society", to: "/society/manage", perm: "manage_society" },
@@ -39,6 +60,8 @@ const adminCards = [
   { icon: "shield_person", label: "Manage Staff", to: "/staff" },
 ];
 
+// Quick-action tiles available to all residents/members inside an active society.
+// Entries with `badgeKey` display live unread/open counts from `getBadges()`.
 const generalCards = [
   { icon: "payments", label: "Pay Maintenance", to: "/maintenance" },
   { icon: "volunteer_activism", label: "Collections", to: "/collections/pay" },
@@ -63,6 +86,7 @@ const generalCards = [
   { icon: "card_giftcard", label: "Refer & Earn 🎁", to: "/referrals" },
 ];
 
+// Alternating Tailwind background/foreground color pairs applied to general dashboard tiles.
 const CARD_TINTS = [
   "bg-sky-100 text-sky-700",
   "bg-emerald-100 text-emerald-700",
@@ -82,6 +106,7 @@ const CARD_TINTS = [
   "bg-gray-100 text-gray-700",
 ];
 
+/** Returns a time-of-day greeting string based on the user's local clock. */
 function getGreeting() {
   const hour = new Date().getHours();
   if (hour < 12) return "Good morning";
@@ -89,6 +114,7 @@ function getGreeting() {
   return "Good evening";
 }
 
+// Human-readable display labels mapped from backend membership role slugs.
 const ROLE_TITLES = {
   super_admin: "Super Admin",
   society_admin: "Society Admin",
@@ -105,6 +131,7 @@ const ROLE_TITLES = {
   security_guard: "Security",
 };
 
+/** Role badge rendered in dashboard hero headers; highlights privileged/admin roles. */
 function RolePill({ role, isSuper }) {
   const label = isSuper ? "Super Admin" : ROLE_TITLES[role] || "Resident";
   const isPrivileged = isSuper || ["society_admin", "super_admin", "wing_admin", "manager", "treasurer", "accountant", "helpdesk_manager", "auditor", "committee_member"].includes(role);
@@ -124,6 +151,7 @@ function RolePill({ role, isSuper }) {
   );
 }
 
+/** Consistent section heading with a vertical primary accent bar and optional subtitle. */
 function SectionTitle({ children, subtitle }) {
   return (
     <div className="flex flex-col">
@@ -136,6 +164,11 @@ function SectionTitle({ children, subtitle }) {
   );
 }
 
+/**
+ * Single dashboard navigation tile. Renders a non-interactive locked placeholder with a
+ * tooltip when the society is suspended, unpaid, or expired; otherwise links to `to`
+ * and optionally displays a capped ("99+") notification count badge.
+ */
 function SquareCard({ icon, label, to, tint, badge, isLocked, isSubscriptionUnpaid, isAdmin }) {
   const showBadge = !isLocked && badge != null && Number(badge) > 0;
   const display = showBadge ? (Number(badge) > 99 ? "99+" : String(badge)) : null;
@@ -190,6 +223,7 @@ function SquareCard({ icon, label, to, tint, badge, isLocked, isSubscriptionUnpa
   );
 }
 
+/** Responsive grid wrapper that renders a titled group of `SquareCard` tiles. */
 function CardSection({ title, cards, variant = "general", badges, isLocked = false, isSubscriptionUnpaid = false, isAdmin = false }) {
   const cols =
     cards.length <= 4
@@ -219,6 +253,7 @@ function CardSection({ title, cards, variant = "general", badges, isLocked = fal
   );
 }
 
+/** Compact notice card shown in the Recent Notices feed; highlights the newest item. */
 function NoticeItem({ title, body, createdAt, featured }) {
   return (
     <article
@@ -473,6 +508,7 @@ function SocietyGrowthChart({ data = [] }) {
 function SuperAdminDashboardView({ user }) {
   const firstName = user?.name?.split(" ")[0] || "Super Admin";
 
+  // Poll platform-wide statistics every 15 seconds to keep command-center KPIs fresh.
   const statsQuery = useQuery({
     queryKey: ["superadmin-society-stats"],
     queryFn: async () => (await getSocietyStats()).data.data,
@@ -1960,6 +1996,7 @@ function SuperAdminDashboardView({ user }) {
 function SecurityGuardDashboardView({ user, activeSociety, noticesQuery, recentNotices }) {
   const firstName = user?.name?.split(" ")[0] || "Security Officer";
 
+  // Poll platform-wide statistics every 15 seconds to keep command-center KPIs fresh.
   const statsQuery = useQuery({
     queryKey: ["visitor-stats", activeSociety?.id],
     queryFn: async () => (await getVisitorStats()).data.data,
@@ -1968,6 +2005,7 @@ function SecurityGuardDashboardView({ user, activeSociety, noticesQuery, recentN
   });
   const stats = statsQuery.data || { inside: 0, expected: 0, pending: 0, todayTotal: 0 };
 
+  // Poll visitors currently inside premises every 10 seconds for the live gate feed.
   const recentInsideQuery = useQuery({
     queryKey: ["visitors", activeSociety?.id, "inside"],
     queryFn: async () => (await getVisitors({ status: "inside", limit: 6 })).data.data,
@@ -2173,6 +2211,7 @@ export default function DashboardPage() {
   const activeMembership = useSocietyStore(selectActiveMembership);
   const activeUnit = useSocietyStore(selectPrimaryUnit);
 
+  // Resolve society role flags and whether a platform Super Admin is managing a specific society.
   const isSuperAdmin = user?.role?.includes("super_admin");
 
   const activeRoles = getMembershipRoles(activeMembership);
@@ -2186,6 +2225,7 @@ export default function DashboardPage() {
 
   const isSuperAdminManaging = useSocietyStore((state) => state.isSuperAdminManaging);
 
+  // Fetch society-specific permission overrides used to filter management action tiles.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -2193,6 +2233,7 @@ export default function DashboardPage() {
   });
   const customPermissions = permissionsQuery.data || {};
 
+  // Maps management tile labels to backend permission keys for role-based filtering.
   const cardPermissionMap = {
     "Manage Houses": "manage_houses",
     "Manage Society": "manage_society",
@@ -2212,6 +2253,8 @@ export default function DashboardPage() {
   const isPureAdmin = isAdmin && !activeRoles.includes("wing_admin");
   const isAdminWithWing = isAdmin && activeRoles.includes("wing_admin");
 
+  // Compute which admin/management tiles are visible for the active role combination
+  // (admin+wing, pure admin, wing-only, committee role, or custom delegated permissions).
   const filteredAdminCards = (() => {
     if (isAdminWithWing) {
       return adminCards.filter((card) => {
@@ -2261,6 +2304,7 @@ export default function DashboardPage() {
     });
   })();
 
+  // Secondary Wing Admin tile group shown only when a user holds both society admin and wing admin roles.
   const filteredWingCards = (() => {
     if (isAdminWithWing) {
       const firstWing = activeMembership?.assignedWings?.[0];
@@ -2277,6 +2321,7 @@ export default function DashboardPage() {
     return [];
   })();
 
+  // Poll unread/pending counts for Complaints, Polls, and Surveys badges every 30 seconds.
   const badgesQuery = useQuery({
     queryKey: ["dashboard-badges", activeSociety?.id, isSuperAdmin && !isSuperAdminManaging ? "super" : "member"],
     queryFn: async () => (await getBadges()).data.data,
@@ -2286,6 +2331,7 @@ export default function DashboardPage() {
   });
   const badges = badgesQuery.data || {};
 
+  // Fetch the two most recent notices; normalizes varying API response envelopes to an array.
   const noticesQuery = useQuery({
     queryKey: ["notices", activeSociety?.id, "recent"],
     queryFn: async () => {
@@ -2297,12 +2343,14 @@ export default function DashboardPage() {
   });
   const recentNotices = Array.isArray(noticesQuery.data) ? noticesQuery.data : [];
 
+  // Fetch the latest maintenance billing cycle to check whether the resident has unpaid dues.
   const maintenanceQuery = useQuery({
     queryKey: ["maintenance", "latest"],
     queryFn: async () => (await getLatestCycle()).data.data,
     enabled: Boolean(activeSociety) && (!isSuperAdmin || isSuperAdminManaging),
   });
 
+  // Poll parcels waiting at the main gate every 8 seconds and filter to the current user/units.
   const parcelsQuery = useQuery({
     queryKey: ["resident-gate-parcels", activeSociety?.id],
     queryFn: async () => (await getGateParcels({ status: "left_at_gate", scope: "my" })).data.data,
@@ -2327,6 +2375,7 @@ export default function DashboardPage() {
     });
   }, [rawWaitingParcels, activeMembership, user]);
 
+  // Load remote app config to populate optional sponsored banners in `HomeAdSlot`.
   const mobileConfigQuery = useQuery({
     queryKey: ["mobile-app-config"],
     queryFn: async () => (await getMobileAppConfig()).data?.data || null,
@@ -2358,6 +2407,7 @@ export default function DashboardPage() {
     );
   }
 
+  // Derive the unpaid/overdue maintenance reminder banner unless every linked unit has settled.
   const latestCycle = maintenanceQuery.data;
   let maintenanceAlert = null;
   if (latestCycle) {
@@ -2379,6 +2429,8 @@ export default function DashboardPage() {
 
   const firstName = user?.name?.split(" ")[0] || "there";
 
+  // Compute society access lock state (suspended, unpaid, or expired for non-super-admins).
+  // When locked, feature tiles are disabled and a status banner is displayed above the hero.
   const isSocietySuspended =
     Boolean(activeSociety) &&
     (activeSociety.status === "suspended" || activeSociety.isActive === false);

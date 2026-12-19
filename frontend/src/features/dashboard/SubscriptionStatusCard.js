@@ -1,3 +1,22 @@
+/**
+ * SubscriptionStatusCard
+ *
+ * Admin-only dashboard banner and checkout modal for activating or renewing a
+ * society's ResidentOne All-in-One subscription. Hidden for non-admins and for
+ * paid societies with more than 15 days left before expiry.
+ *
+ * API / Store / Payment usage:
+ * - Reads active society and refreshes it via `useSocietyStore` (`loadMySocieties`,
+ *   `updateActiveSocietySubscription`) and invalidates all React Query caches after payment.
+ * - POST `/coupons/validate` to apply promotional discount codes.
+ * - PATCH `/societies/me` (unit update handler defined but currently not rendered).
+ * - Creates and verifies Cashfree orders via `createSubscriptionOrder`, `openCashfreeCheckout`,
+ *   and `paySocietySubscription`, alongside an instant demo simulation option for testing.
+ *
+ * Exports:
+ * - `BILLING_DURATIONS`, `calculateSubscriptionAmount`, `INCLUDED_FEATURES`, `AVAILABLE_PLANS`
+ * - `getSubscriptionRenewalMeta(society)` helper reused by DashboardPage and SubscriptionUpgradeModal.
+ */
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveSociety } from "../../stores/society.store";
@@ -37,6 +56,11 @@ export const AVAILABLE_PLANS = [
   },
 ];
 
+/**
+ * Computes subscription renewal date, days remaining, and expiring-soon (<= 15 days)
+ * or expired flags. Falls back to `subscriptionStartedAt`/`createdAt` + billing duration
+ * when `subscriptionExpiresAt` is absent.
+ */
 export function getSubscriptionRenewalMeta(society) {
   if (!society) {
     return {
@@ -103,6 +127,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState("");
 
+  // Sync selected billing cycle and unit count whenever the active society changes.
   useEffect(() => {
     if (activeSociety?.subscriptionBilling) {
       setSelectedCycle(normalizeBillingCycle(activeSociety.subscriptionBilling));
@@ -112,6 +137,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
     }
   }, [activeSociety?.id, activeSociety?.subscriptionBilling, activeSociety?.totalUnits]);
 
+  // Clear any applied coupon when switching billing cycles so discounts stay consistent.
   useEffect(() => {
     if (appliedCoupon) {
       setAppliedCoupon(null);
@@ -119,6 +145,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
     }
   }, [selectedCycle]);
 
+  // Only society admins see this banner, and active paid plans >15 days from expiry stay hidden.
   if (!isAdmin || !activeSociety) {
     return null;
   }
@@ -136,6 +163,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
   const couponDiscount = appliedCoupon ? appliedCoupon.discountAmount || 0 : 0;
   const totalAmount = Math.max(0, calc.totalBase - couponDiscount);
 
+  // Validates the entered coupon code against the current pre-discount order total.
   const handleApplyCoupon = async () => {
     const cleanCode = couponInput.trim().toUpperCase();
     if (!cleanCode) return;
@@ -166,6 +194,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
     setCouponError("");
   };
 
+  // Persists an updated unit count for the society (currently unused in the modal JSX).
   const handleSaveUnits = async () => {
     const val = parseInt(tempUnits, 10);
     if (!val || val < 1) {
@@ -186,6 +215,9 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
     }
   };
 
+  // Handles both instant demo activation and live Cashfree checkout.
+  // For live payments: creates a backend order, opens the Cashfree modal, then verifies
+  // and activates the subscription inside `onSuccess` before refreshing store/query state.
   const handlePay = async (paymentMethod = "upi") => {
     try {
       setLoading(true);
@@ -514,6 +546,7 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
               <span className="text-[11px] font-bold uppercase tracking-wider text-outline">
                 2. Coupon Code (Optional)
               </span>
+              {/* Inline coupon entry or applied discount pill */}
               {appliedCoupon ? (
                 <div className="flex items-center justify-between rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2">
                   <div className="flex items-center gap-2">

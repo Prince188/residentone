@@ -1,4 +1,25 @@
 /* eslint-disable */
+/**
+ * @file PollsPage.js
+ * @description Main active polls and voting screen where residents cast votes on open or
+ * secret community polls, view live progress and voter breakdowns, and navigate to history.
+ * Authorized managers can also create, edit, close early, or delete polls.
+ *
+ * Route: `/polls` (no route params).
+ * APIs / Stores:
+ *   - `useBadgeSeen("polls")` clears the unread polls badge on mount.
+ *   - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`) for active society & roles.
+ *   - `GET /societies/permissions` (`["society-permissions", societyId]`) to evaluate `create_poll`.
+ *   - `getPolls` (`["polls", societyId]`) returning both active and closed polls.
+ *   - `votePoll`, `updatePoll`, `closePoll`, `deletePoll` mutations, each invalidating `["polls"]`.
+ * User Flows:
+ *   1. Filter active polls by scope (`all`, `society`, `wing`) and click an option to vote.
+ *   2. Voting tracks `votingId` in `onMutate` to disable double-clicks and show a recording indicator
+ *      until the server confirms and React Query refetches updated tallies.
+ *   3. Open `VotersModal` on non-secret polls with votes to inspect voter lists per option.
+ *   4. Managers with `create_poll` can edit deadlines (and question/options before any vote is cast),
+ *      close active polls early, or delete polls via `ConfirmDialog`.
+ */
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +30,8 @@ import { hasPermissionForMembership } from "../../lib/permissions";
 import useBadgeSeen from "../../hooks/useBadgeSeen";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
+// Modal for editing an existing poll. Once at least one vote exists (`hasVotes`), question
+// and options are locked to protect vote integrity and only the closing deadline stays editable.
 function EditPollModal({ poll, open, onClose, onSave, isSaving, error }) {
   const [question, setQuestion] = useState(poll?.question || "");
   const [options, setOptions] = useState(poll?.options?.map((o) => o.text) || ["", ""]);
@@ -149,6 +172,8 @@ function EditPollModal({ poll, open, onClose, onSave, isSaving, error }) {
   );
 }
 
+// Modal listing voter names grouped by option for open polls. Closes on backdrop click,
+// close button, or Escape key; secret polls show a privacy notice instead of voter names.
 function VotersModal({ poll, onClose }) {
   useEffect(() => {
     const h = (e) => e.key === "Escape" && onClose();
@@ -210,6 +235,9 @@ function VotersModal({ poll, onClose }) {
   );
 }
 
+// Renders an active/closed poll card with scope/status/type badges, clickable voting options
+// (locked once closed, already voted, or currently submitting), animated result bars for open
+// polls, voter-list trigger, and permission-gated admin controls.
 function PollCard({ poll, onVote, votingId, onClose, closingId, onEdit, onDelete, onViewVoters }) {
   const hasVoted = poll.hasVoted;
   const isClosed = poll.isClosed || poll.status === "closed";
@@ -398,6 +426,7 @@ function PollCard({ poll, onVote, votingId, onClose, closingId, onEdit, onDelete
   );
 }
 
+// Permission-gated Edit / Close Poll / Delete controls rendered in each poll card footer.
 function AdminActions({ poll, onClose, closingId, onEdit, onDelete }) {
   const membership = useSocietyStore(selectActiveMembership);
   const activeSociety = useSocietyStore(selectActiveSociety);
@@ -439,9 +468,11 @@ function AdminActions({ poll, onClose, closingId, onEdit, onDelete }) {
 }
 
 export default function PollsPage() {
+  // Clear the unread polls badge as soon as the user views the polls feed.
   useBadgeSeen("polls");
   const activeSociety = useSocietyStore(selectActiveSociety);
   const activeMembership = useSocietyStore(selectActiveMembership);
+  // Check `create_poll` permission to gate the Create Poll button and empty-state copy.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -449,6 +480,8 @@ export default function PollsPage() {
   });
   const canCreatePoll = hasPermissionForMembership(activeMembership, "create_poll", permissionsQuery.data);
   const queryClient = useQueryClient();
+  // In-flight IDs lock per-card buttons while vote/close requests are pending; modal states
+  // hold the poll targeted for viewing voters, editing, closing, or deleting.
   const [votingId, setVotingId] = useState(null);
   const [closingId, setClosingId] = useState(null);
   const [votersModalPoll, setVotersModalPoll] = useState(null);
@@ -457,12 +490,15 @@ export default function PollsPage() {
   const [deletingPoll, setDeletingPoll] = useState(null);
   const [actionError, setActionError] = useState("");
 
+  // Fetch all polls for the active society (split below into active vs closed lists).
   const pollsQuery = useQuery({
     queryKey: ["polls", activeSociety?.id],
     queryFn: async () => (await getPolls()).data.data,
     enabled: Boolean(activeSociety),
   });
 
+  // Vote mutation: marks `votingId` immediately in `onMutate` to show feedback and prevent
+  // duplicate submissions, then invalidates `["polls"]` so server-calculated tallies update.
   const voteMutation = useMutation({
     mutationFn: ({ pollId, idx }) => votePoll(pollId, idx).then((r) => r.data.data),
     onMutate: ({ pollId }) => setVotingId(pollId),
@@ -473,6 +509,7 @@ export default function PollsPage() {
     onError: () => setVotingId(null),
   });
 
+  // Edit mutation: closes `EditPollModal` and refreshes polls on success, or surfaces API error.
   const updateMutation = useMutation({
     mutationFn: ({ pollId, payload }) => updatePoll(pollId, payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -483,6 +520,7 @@ export default function PollsPage() {
     onError: (err) => setActionError(extractApiError(err, "Failed to update poll")),
   });
 
+  // Close-early mutation: tracks `closingId` to disable the trigger button while closing.
   const closeMutation = useMutation({
     mutationFn: (pollId) => closePoll(pollId).then((r) => r.data.data),
     onMutate: (pollId) => setClosingId(pollId),
@@ -494,6 +532,7 @@ export default function PollsPage() {
     onError: () => setClosingId(null),
   });
 
+  // Delete mutation: closes the confirmation dialog and invalidates cached polls.
   const deleteMutation = useMutation({
     mutationFn: (pollId) => deletePoll(pollId).then((r) => r.data.data),
     onSuccess: () => {
@@ -506,6 +545,7 @@ export default function PollsPage() {
     voteMutation.mutate({ pollId, idx });
   };
 
+  // Partition fetched polls into active vs closed and apply the selected scope filter tab.
   const [scopeFilter, setScopeFilter] = useState("all");
   const polls = pollsQuery.data || [];
   const activePollsList = polls.filter((p) => !p.isClosed && p.status === "active");
@@ -519,6 +559,7 @@ export default function PollsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      {/* Header with back link, Polls History badge link, and permission-gated Create Poll CTA */}
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link to="/dashboard" className="mb-1 inline-flex items-center gap-1 text-label-md text-on-surface-variant no-underline hover:text-primary transition-colors">
@@ -567,6 +608,7 @@ export default function PollsPage() {
         </div>
       )}
 
+      {/* Loading skeletons, fetch error, and empty states (distinguishing no polls vs all closed) */}
       {pollsQuery.isLoading && (
         <div className="space-y-4">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -619,6 +661,7 @@ export default function PollsPage() {
         </div>
       )}
 
+      {/* Scope filter tabs, active poll cards, and voters breakdown modal */}
       {activePollsList.length > 0 && (
         <>
           <div className="flex gap-2 flex-wrap items-center">
@@ -690,6 +733,7 @@ export default function PollsPage() {
         </>
       )}
 
+      {/* Edit modal and confirmation dialogs for closing early or deleting a poll */}
       <EditPollModal
         poll={editingPoll}
         open={Boolean(editingPoll)}

@@ -15,6 +15,16 @@ import { respondVisitorApproval } from "../../lib/visitors";
 import sound from "../../lib/sound";
 import toast from "../../lib/toast";
 
+/**
+ * Header notification bell button and popover dropdown for the currently active society.
+ *
+ * Polls the unread notification count every 30s, lazily fetches the latest 15 notifications
+ * when opened (filtered by `"all"` or `"unread"`), supports mark-read/mark-all/delete mutations,
+ * and exposes inline one-tap Approve / Leave at Gate / Deny actions for visitor requests.
+ *
+ * Variants: Internal `"all"` and `"unread"` filter tabs; no external props.
+ * Consumers: `Header` (`UserMenu` also reads the shared `notifications-unread-count` query cache).
+ */
 export default function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState("all"); // "all" | "unread"
@@ -24,7 +34,7 @@ export default function NotificationBell() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const activeSocietyId = activeSociety?.id;
 
-  // Close dropdown on outside click
+  // Attach a document mousedown listener only while the popover is open so clicking outside dismisses it.
   useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -39,7 +49,7 @@ export default function NotificationBell() {
     };
   }, [isOpen]);
 
-  // Query: Unread Count
+  // Query: poll unread badge count every 30s whenever an active society is selected.
   const countQuery = useQuery({
     queryKey: ["notifications-unread-count", activeSocietyId],
     queryFn: async () => {
@@ -50,7 +60,7 @@ export default function NotificationBell() {
     refetchInterval: 30000,
   });
 
-  // Query: Recent Notifications for Dropdown
+  // Query: fetch up to 15 recent notifications for the dropdown only while it is open.
   const listQuery = useQuery({
     queryKey: ["notifications-dropdown", activeSocietyId, filter],
     queryFn: async () => {
@@ -67,6 +77,7 @@ export default function NotificationBell() {
   const unreadCount = countQuery.data || 0;
   const notifications = listQuery.data?.data || [];
 
+  // Mutations invalidate all three notification query keys so the badge, dropdown, and full page stay in sync.
   // Mutation: Mark single as read
   const markReadMutation = useMutation({
     mutationFn: (id) => markNotificationAsRead(id),
@@ -97,6 +108,7 @@ export default function NotificationBell() {
     },
   });
 
+  // Mark unread notifications as read on click, close the popover, and follow the deep link if present.
   const handleItemClick = (notification) => {
     if (!notification.isRead) {
       markReadMutation.mutate(notification.id);
@@ -107,6 +119,8 @@ export default function NotificationBell() {
     }
   };
 
+  // Handle inline visitor approval actions without triggering row navigation; plays audio feedback,
+  // displays a toast confirmation, and refreshes visitor list/stats caches.
   const handleVisitorAction = async (e, n, visitorId, action) => {
     e.stopPropagation();
     if (!n.isRead) {
@@ -131,6 +145,7 @@ export default function NotificationBell() {
     }
   };
 
+  // Prevent row navigation when clicking the per-item delete button.
   const handleDeleteItem = (e, id) => {
     e.stopPropagation();
     deleteMutation.mutate(id);
@@ -212,6 +227,7 @@ export default function NotificationBell() {
           {/* Notifications List */}
           <div className="flex-1 overflow-y-auto divide-y divide-outline-variant/40 max-h-[380px]">
             {listQuery.isLoading ? (
+              /* Skeleton placeholder rows while the dropdown list is fetching */
               <div className="space-y-3 p-4">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <div key={i} className="flex gap-3 animate-pulse">
@@ -224,6 +240,7 @@ export default function NotificationBell() {
                 ))}
               </div>
             ) : notifications.length === 0 ? (
+              /* Empty state tailored to the active filter tab */
               <div className="flex flex-col items-center justify-center p-8 text-center text-on-surface-variant">
                 <span className="material-symbols-outlined text-[42px] text-outline/60 mb-2">
                   notifications_paused

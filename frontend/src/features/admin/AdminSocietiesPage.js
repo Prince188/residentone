@@ -1,3 +1,23 @@
+/**
+ * @file AdminSocietiesPage.js
+ * @description Super Admin directory for browsing, filtering, exporting, and
+ * managing all society registrations across the ResidentOne platform.
+ *
+ * Route: /admin/societies (supports `?status=<filter>` URL search param)
+ * API & store usage:
+ *   - `useSocietyStore().enterSocietyAsSuperAdmin` — impersonates an active
+ *     society so Super Admin can inspect its dashboard directly.
+ *   - `listSocieties` & `getSocietyStats` — directory list and KPI breakdowns.
+ *   - `approveSociety` — one-click re-approval for previously rejected rows.
+ *   - `ExtendSubscriptionModal` — manual validity/grace-period grant workflow.
+ *
+ * Primary user flows:
+ *   1. Filter societies via clickable KPI stat cards or status pill buttons.
+ *   2. Search by society name or city (submitted via form).
+ *   3. Export the currently loaded society list to a downloadable CSV report.
+ *   4. Enter an active society, extend its subscription, re-approve rejected
+ *      societies, or navigate to the society detail page.
+ */
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +34,7 @@ import StatusBadge from "../../components/ui/StatusBadge";
 import { getSubscriptionRenewalMeta } from "../dashboard/SubscriptionStatusCard";
 import ExtendSubscriptionModal from "./ExtendSubscriptionModal";
 
+// Pill filter definitions mirrored in the URL `?status=` query parameter.
 const STATUS_FILTERS = [
   { value: "", label: "All" },
   { value: "expiring_soon", label: "Expiring Soon (< 15d)" },
@@ -28,6 +49,7 @@ const STATUS_FILTERS = [
   { value: "trial", label: "Trial" },
 ];
 
+// Formats ISO date strings into Indian short-date display (e.g., "12 Jan 2026").
 function formatDate(value) {
   if (!value) return "-";
   return new Date(value).toLocaleDateString("en-IN", {
@@ -44,11 +66,13 @@ export default function AdminSocietiesPage() {
   const [searchInput, setSearchInput] = useState("");
   const [extendTarget, setExtendTarget] = useState(null);
 
+  // Aggregate platform-wide counts shown on the top clickable stat cards.
   const statsQuery = useQuery({
     queryKey: ["society-stats"],
     queryFn: async () => (await getSocietyStats()).data.data,
   });
 
+  // Filtered society list driven by URL `status` param and submitted search query.
   const societiesQuery = useQuery({
     queryKey: ["societies", statusFilter, search],
     queryFn: async () =>
@@ -63,6 +87,7 @@ export default function AdminSocietiesPage() {
   const stats = statsQuery.data;
   const societies = societiesQuery.data || [];
 
+  // Re-approves a rejected society inline and refreshes both list and stats caches.
   const queryClient = useQueryClient();
   const approveMutation = useMutation({
     mutationFn: (id) => approveSociety(id),
@@ -75,6 +100,8 @@ export default function AdminSocietiesPage() {
   const enterSocietyAsSuperAdmin = useSocietyStore((state) => state.enterSocietyAsSuperAdmin);
   const navigate = useNavigate();
 
+  // Switches the active society context to the chosen society and redirects to
+  // the tenant dashboard so Super Admin can operate inside that society.
   const handleEnterSociety = (society) => {
     enterSocietyAsSuperAdmin(society);
     navigate("/dashboard");
@@ -91,6 +118,9 @@ export default function AdminSocietiesPage() {
     setSearchParams(next);
   };
 
+  // Builds and triggers a client-side CSV download from the currently filtered
+  // societies array, enriching each row with computed renewal/expiry metadata
+  // and doubling embedded quotes to preserve CSV formatting.
   const handleExportCSV = () => {
     if (!societies || societies.length === 0) return;
     const headers = [
@@ -142,6 +172,8 @@ export default function AdminSocietiesPage() {
     document.body.removeChild(link);
   };
 
+  // Clickable KPI card descriptors; handles both nested (`stats.societies.*`)
+  // and flat legacy response shapes from the stats endpoint.
   const statCards = [
     { label: "Total Societies", value: stats?.societies?.total ?? stats?.total ?? "-", status: "" },
     { label: "Active (Paid)", value: stats?.societies?.active ?? stats?.active ?? "-", tone: "success", status: "active_paid" },
@@ -185,6 +217,7 @@ export default function AdminSocietiesPage() {
         </div>
       </div>
 
+      {/* KPI stat grid: clicking any card updates the URL status filter */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         {statCards.map((card) => (
           <button
@@ -210,6 +243,7 @@ export default function AdminSocietiesPage() {
         ))}
       </section>
 
+      {/* Quick shortcut banner to dedicated review queue when viewing pending items */}
       {statusFilter === "pending" && (stats?.societies?.pending ?? stats?.pending ?? 0) > 0 && (
         <Link
           to="/admin/societies/pending"
@@ -225,6 +259,7 @@ export default function AdminSocietiesPage() {
         </Link>
       )}
 
+      {/* Directory card containing status pills, search bar, and societies table */}
       <section className="rounded-xl border border-outline-variant bg-surface-container-lowest">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant p-4">
           <div className="flex flex-wrap gap-1">
@@ -421,6 +456,7 @@ export default function AdminSocietiesPage() {
         )}
       </section>
 
+      {/* Manual subscription extension / grace-period modal for the selected row */}
       {extendTarget && (
         <ExtendSubscriptionModal
           society={extendTarget}

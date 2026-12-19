@@ -1,3 +1,15 @@
+/**
+ * ManageCollectionsPage
+ *
+ * Admin management console at `/collections/manage` listing only active (non-closed)
+ * collection funds for the current society. Provides category filtering, text search,
+ * per-fund progress cards linking to `CollectionDetailPage`, quick access to History
+ * and Create Collection, and manual closing/archiving via a confirmation dialog.
+ *
+ * Route params: none.
+ * API/store usage: `useSocietyStore` (active society & membership),
+ * `GET /societies/permissions`, `getCollections`, and `closeCollection`.
+ */
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +28,11 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 
+/**
+ * Card representing a single active collection fund with category/status badges,
+ * per-house rate, collected-vs-target progress bar, due date, Close trigger, and
+ * Manage link to `/collections/:id`.
+ */
 function ActiveCollectionCard({ col, onCloseClick }) {
   const cat = CATEGORY_UI[col.category] || CATEGORY_UI.other;
   const isOverdue = col.isOverdue;
@@ -126,6 +143,8 @@ export default function ManageCollectionsPage() {
   const [closingCollection, setClosingCollection] = useState(null);
   const [actionError, setActionError] = useState("");
 
+  // Check `manage_collections` permission before enabling the collections query
+  // or rendering management controls; unauthorized users see a locked state below.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -133,6 +152,8 @@ export default function ManageCollectionsPage() {
   });
   const canManage = hasPermission(membership?.role, "manage_collections", permissionsQuery.data);
 
+  // Fetch all collections once permissions allow, caching results for 3 minutes.
+  // Accepts multiple API response envelope shapes (`data.data`, `data.items`, raw array).
   const collectionsQuery = useQuery({
     queryKey: ["collections", activeSociety?.id],
     queryFn: async () => {
@@ -151,6 +172,8 @@ export default function ManageCollectionsPage() {
     [collections]
   );
 
+  // Close/archive the selected collection fund and invalidate cached lists so it
+  // moves out of this active grid into Collection History.
   const closeMutation = useMutation({
     mutationFn: (id) => closeCollection(id).then((r) => r.data.data),
     onSuccess: () => {
@@ -161,6 +184,8 @@ export default function ManageCollectionsPage() {
     onError: (err) => setActionError(extractApiError(err, "Failed to close collection")),
   });
 
+  // Apply client-side category pill and case-insensitive title/description search
+  // on top of the active (non-closed) collections list.
   const filtered = useMemo(() => {
     let list = activeCollections;
     if (categoryFilter !== "all") {
@@ -177,6 +202,7 @@ export default function ManageCollectionsPage() {
     return list;
   }, [activeCollections, categoryFilter, search]);
 
+  // Gate the management view for members lacking `manage_collections` permission.
   if (!canManage) {
     return (
       <div className="mx-auto max-w-6xl">

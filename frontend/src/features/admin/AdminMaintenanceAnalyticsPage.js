@@ -1,12 +1,30 @@
+/**
+ * @file AdminMaintenanceAnalyticsPage.js
+ * @description Superadmin platform-wide maintenance collections analytics dashboard,
+ * auditing recurring maintenance dues collected across societies and comparing online
+ * Cashfree Easy-Split payments against offline cash handovers.
+ *
+ * API & State:
+ * - Fetches summary totals, society rankings, 12-month trend data, and paginated receipts
+ *   via `getPlatformMaintenanceAnalytics` (`src/lib/societies.js`).
+ * - Polls every 20 seconds via TanStack Query for live transaction tracking.
+ *
+ * Admin Workflow:
+ * - Filter by period, payment method, and society; review KPI cards, online/offline ratio
+ *   bar, stacked monthly trend chart, society performance table, and paginated transaction
+ *   log; search the visible page and export visible rows to CSV.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getPlatformMaintenanceAnalytics } from "../../lib/societies";
 
+/** Formats a numeric value into Indian Rupee notation (e.g. ₹12,500). */
 function formatCurrency(amount = 0) {
   return "₹" + Number(amount || 0).toLocaleString("en-IN");
 }
 
+/** Formats an ISO/date string as a localized Indian short date, or "N/A" if invalid. */
 function formatDate(dateStr) {
   if (!dateStr) return "N/A";
   const d = new Date(dateStr);
@@ -18,6 +36,7 @@ function formatDate(dateStr) {
   });
 }
 
+/** Formats an ISO/date string into a 2-digit hour/minute timestamp for receipt logs. */
 function formatTime(dateStr) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
@@ -36,7 +55,7 @@ export default function AdminMaintenanceAnalyticsPage() {
   const [page, setPage] = useState(1);
   const [limit] = useState(20);
 
-  // Compute month / year query parameters based on selectedPeriod
+  // Convert the selected time-period pill into `{ year, month? }` parameters for the API.
   const periodParams = useMemo(() => {
     const now = new Date();
     if (selectedPeriod === "this_month") {
@@ -52,6 +71,7 @@ export default function AdminMaintenanceAnalyticsPage() {
     return {};
   }, [selectedPeriod]);
 
+  // Query parameters sent to the maintenance analytics endpoint; filter changes reset `page`.
   const queryParams = {
     ...periodParams,
     societyId: selectedSocietyId || undefined,
@@ -60,12 +80,14 @@ export default function AdminMaintenanceAnalyticsPage() {
     limit,
   };
 
+  // Poll every 20s so newly recorded online/offline dues appear automatically.
   const analyticsQuery = useQuery({
     queryKey: ["superadmin-maintenance-analytics", queryParams],
     queryFn: async () => (await getPlatformMaintenanceAnalytics(queryParams)).data.data,
     refetchInterval: 20000,
   });
 
+  // Safe empty defaults keep charts, summary cards, and tables stable while loading.
   const data = analyticsQuery.data || {
     summary: {},
     bySociety: [],
@@ -90,7 +112,8 @@ export default function AdminMaintenanceAnalyticsPage() {
   const transactions = data.transactions || [];
   const pagination = data.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 };
 
-  // Filter transactions in memory if user typed a search term
+  // Client-side search across the currently loaded page of receipts (receipt number,
+  // society name, flat/unit label, resident name, or phone number).
   const filteredTransactions = useMemo(() => {
     if (!searchQuery.trim()) return transactions;
     const q = searchQuery.toLowerCase().trim();
@@ -104,10 +127,10 @@ export default function AdminMaintenanceAnalyticsPage() {
     );
   }, [transactions, searchQuery]);
 
-  // Find max monthly trend for chart scaling
+  // Ceiling value (floored at 1) used to normalize stacked monthly bar heights.
   const maxMonthlyAmount = Math.max(1, ...monthlyTrend.map((m) => m.total || 0));
 
-  // Export filtered transactions to CSV
+  // Build and download a CSV snapshot from `filteredTransactions` using a data URI link.
   const handleExportCSV = () => {
     if (!transactions.length) return;
     const headers = [
@@ -197,7 +220,7 @@ export default function AdminMaintenanceAnalyticsPage() {
         </div>
       </div>
 
-      {/* Filter Bar */}
+      {/* Filter Bar: time-period pills plus payment method and society dropdown filters */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-3.5 shadow-xs">
         {/* Time Period Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -259,7 +282,7 @@ export default function AdminMaintenanceAnalyticsPage() {
         </div>
       </section>
 
-      {/* 4 Primary Metric Summary Cards */}
+      {/* 4 Primary Metric Summary Cards: total collected, online Cashfree, offline cash, societies */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Card 1: Total Maintenance Collected */}
         <div className="relative overflow-hidden rounded-3xl border-2 border-emerald-500/20 bg-gradient-to-br from-surface-container-lowest via-surface-container-lowest to-emerald-500/5 p-6 shadow-sm transition-all hover:border-emerald-500/50 hover:shadow-md">
@@ -360,7 +383,7 @@ export default function AdminMaintenanceAnalyticsPage() {
         </div>
       </section>
 
-      {/* Visual Share Bar: Online vs Offline */}
+      {/* Visual Share Bar: Online vs Offline split using proportional flex-child widths */}
       <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -398,7 +421,7 @@ export default function AdminMaintenanceAnalyticsPage() {
         </div>
       </section>
 
-      {/* 12-Month Historical Collections Trend */}
+      {/* 12-Month Historical Collections Trend: stacked bars splitting online vs cash per month */}
       <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-xs space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -458,7 +481,7 @@ export default function AdminMaintenanceAnalyticsPage() {
         </div>
       </section>
 
-      {/* Society-wise Performance Table */}
+      {/* Society-wise Performance Table: ranks societies by total collected and online adoption */}
       <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -545,7 +568,7 @@ export default function AdminMaintenanceAnalyticsPage() {
         </div>
       </section>
 
-      {/* Detailed Maintenance Transactions Log */}
+      {/* Detailed Maintenance Transactions Log: paginated receipts with live search input */}
       <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>

@@ -1,7 +1,26 @@
+/**
+ * @file HelpPage.js
+ * @description Self-service Help & Support Center providing searchable, category-filtered
+ * FAQs, a quick link to emergency contacts, and a resident feedback form.
+ *
+ * Route params: None (reads active society name from `useSocietyStore`).
+ *
+ * API & Store usage:
+ * - Store: `useSocietyStore` (`selectActiveSociety`) — used only to display the society name in the subtitle.
+ * - Backend calls: None — FAQs and categories are static client-side arrays, and feedback
+ *   submission is currently handled purely in local component state.
+ *
+ * Key user flows:
+ * - Search FAQs by keyword across both questions and answers.
+ * - Filter FAQs by topic pill (maintenance, complaints, amenities, polls, chat, security).
+ * - Expand/collapse individual FAQ accordion items.
+ * - Jump to the Emergency Contacts directory or submit feedback/issue notes.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import useSocietyStore, { selectActiveSociety } from "../../stores/society.store";
 
+// Static knowledge base entries displayed in the searchable FAQ accordion.
 const FAQ_DATA = [
   {
     id: "maint-1",
@@ -82,6 +101,7 @@ const FAQ_DATA = [
   },
 ];
 
+// Category filter pill definitions mapping topic slugs to display labels and icons.
 const CATEGORIES = [
   { value: "all", label: "All Topics", icon: "help" },
   { value: "maintenance", label: "Maintenance & Dues", icon: "receipt_long" },
@@ -93,6 +113,7 @@ const CATEGORIES = [
 ];
 
 export default function HelpPage() {
+  // Local UI state for FAQ filtering, currently open accordion item, and feedback form status.
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [expandedId, setExpandedId] = useState("maint-1");
@@ -101,6 +122,8 @@ export default function HelpPage() {
 
   const activeSociety = useSocietyStore(selectActiveSociety);
 
+  // Filters the static FAQ list by active category pill and case-insensitive keyword
+  // match against both the question title and answer body.
   const filteredFaqs = useMemo(() => {
     return FAQ_DATA.filter((item) => {
       const matchesCategory =
@@ -114,10 +137,13 @@ export default function HelpPage() {
     });
   }, [selectedCategory, search]);
 
+  // Opens the clicked FAQ item or collapses it if it is already expanded.
   const toggleExpand = (id) => {
     setExpandedId((prev) => (prev === id ? null : id));
   };
 
+  // Client-side feedback confirmation handler (no backend API request is made yet).
+  // Clears the textarea and resets the confirmation banner after 4 seconds.
   const handleFeedbackSubmit = (e) => {
     e.preventDefault();
     if (!feedbackText.trim()) return;
@@ -128,7 +154,7 @@ export default function HelpPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      {/* Header */}
+      {/* Page header with back-link to Dashboard and active society context */}
       <div>
         <Link
           to="/dashboard"
@@ -149,7 +175,7 @@ export default function HelpPage() {
         </p>
       </div>
 
-      {/* Hero Search Box */}
+      {/* Hero search banner for filtering FAQ questions and answers */}
       <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 sm:p-8 text-center shadow-sm space-y-4">
         <h2 className="text-title-lg font-bold text-on-surface">How can we help you today?</h2>
         <p className="text-body-sm text-on-surface-variant max-w-lg mx-auto">
@@ -170,7 +196,7 @@ export default function HelpPage() {
         </div>
       </div>
 
-      {/* Category Filter Pills */}
+      {/* Horizontally scrollable topic filter pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
         {CATEGORIES.map((cat) => (
           <button
@@ -189,7 +215,7 @@ export default function HelpPage() {
         ))}
       </div>
 
-      {/* FAQ Accordion List */}
+      {/* Accordion list of filtered FAQs with empty-search fallback */}
       <div className="space-y-3">
         {filteredFaqs.length === 0 ? (
           <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-10 text-center">
@@ -240,7 +266,7 @@ export default function HelpPage() {
         )}
       </div>
 
-      {/* Quick Contact & Feedback Cards */}
+      {/* Bottom action cards: quick link to emergency contacts and platform feedback form */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 pt-4">
         {/* Emergency Contacts Card */}
         <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm flex flex-col justify-between">

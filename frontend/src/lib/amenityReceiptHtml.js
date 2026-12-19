@@ -1,3 +1,15 @@
+/**
+ * @fileoverview Standalone printable HTML receipt generator for amenity bookings.
+ * Callers pass the response object from `getBookingReceipt()` into
+ * `buildAmenityReceiptHtml()` and render the returned HTML document in a print window
+ * or iframe. Styling is inlined with `print-color-adjust: exact` so watermarks, pills,
+ * and hero banners survive browser PDF/print export.
+ */
+
+/**
+ * Escapes HTML special characters before interpolating user- or backend-provided
+ * strings into the receipt markup. Returns an empty string for `null`/`undefined`.
+ */
 function escapeHtml(s) {
   if (s == null) return "";
   return String(s)
@@ -7,6 +19,10 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;");
 }
 
+/**
+ * Formats an ISO date string using Indian long-date conventions (e.g., "12 April 2026").
+ * Returns an em dash when the input is missing or cannot be formatted.
+ */
 function fmtDateLong(iso) {
   if (!iso) return "—";
   try {
@@ -20,16 +36,25 @@ function fmtDateLong(iso) {
   }
 }
 
+/** Formats a numeric rupee amount with Indian digit grouping (e.g., `₹1,25,000`). */
 function fmtMoney(n) {
   return `₹${Number(n || 0).toLocaleString("en-IN")}`;
 }
 
+/**
+ * Builds a complete, self-contained HTML document for an amenity booking receipt.
+ * Normalizes missing fields across `amenityBooking`, `payment`, `society`, and `unit`
+ * payloads so the template handles free bookings, paid bookings, and cancelled/reversed
+ * receipts cleanly. Cancelled receipts switch to red styling, a struck-through total,
+ * and a "CANCELLED" watermark.
+ */
 export function buildAmenityReceiptHtml(data) {
   const bk = data?.amenityBooking || {};
   const pay = data?.payment || {};
   const soc = data?.society || {};
   const unit = data?.unit || {};
 
+  // Treat a receipt as voided if explicitly flagged, cancelled on the booking, or reversed on payment.
   const isVoided = Boolean(data?.isVoided || bk.status === "cancelled" || pay.isReversed);
   const amount = Number(pay.amount ?? bk.amount ?? 0);
   const fee = Number(pay.fee ?? bk.fee ?? 0);
@@ -42,6 +67,7 @@ export function buildAmenityReceiptHtml(data) {
   const societyAddr = soc.address || "";
   const logoUrl = soc.logoUrl || null;
 
+  // Avoid double-prefixing labels that already start with "House" or "Flat".
   const houseLabel = unit.label || bk.unitLabel || "";
   const houseDisplay = houseLabel
     ? `${/^(house|flat)\b/i.test(houseLabel) ? houseLabel : `Flat ${houseLabel}`}${
@@ -58,6 +84,7 @@ export function buildAmenityReceiptHtml(data) {
   const txnId = pay.razorpayPaymentId || bk.txnId || "";
   const methodFull = txnId ? `${methodDisplay} · ${txnId}` : methodDisplay;
 
+  // Prefer the collecting admin/house identifier, then fall back to a method-appropriate label.
   const receivedBy =
     data?.collectedBy?.houseNumber ||
     data?.collectedBy?.name ||

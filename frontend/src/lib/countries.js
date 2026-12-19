@@ -1,3 +1,14 @@
+/**
+ * @fileoverview Country dialing code catalog and phone number parsing/validation helpers.
+ * Used by phone input components across auth and member forms to split international
+ * numbers into `{ country, nationalNumber }` and validate digit-length constraints.
+ */
+
+/**
+ * Supported country entries with ISO code, dialing prefix, emoji flag, national
+ * digit length bounds (`min`/`max`), and input placeholder. `OTHER` acts as a
+ * generic international fallback for unlisted country codes.
+ */
 export const COUNTRIES = [
   { code: "IN", name: "India", dialCode: "+91", flag: "🇮🇳", min: 10, max: 10, placeholder: "98765 43210" },
   { code: "AE", name: "United Arab Emirates", dialCode: "+971", flag: "🇦🇪", min: 9, max: 9, placeholder: "50 123 4567" },
@@ -38,11 +49,20 @@ export const COUNTRIES = [
 
 export const DEFAULT_COUNTRY = COUNTRIES[0]; // India (+91)
 
+/**
+ * Looks up a country entry by ISO code (case-insensitive).
+ * Falls back to `DEFAULT_COUNTRY` when `code` is missing or unrecognized.
+ */
 export function getCountryByCode(code) {
   if (!code) return DEFAULT_COUNTRY;
   return COUNTRIES.find((c) => c.code.toUpperCase() === code.toUpperCase()) || DEFAULT_COUNTRY;
 }
 
+/**
+ * Looks up the first country matching the given dialing prefix (with or without leading `+`).
+ * Shared prefixes like `+1` resolve to the first entry in `COUNTRIES` (United States).
+ * Falls back to `DEFAULT_COUNTRY` when empty or unmatched.
+ */
 export function getCountryByDialCode(dialCode) {
   if (!dialCode) return DEFAULT_COUNTRY;
   const clean = dialCode.startsWith("+") ? dialCode : `+${dialCode}`;
@@ -52,6 +72,8 @@ export function getCountryByDialCode(dialCode) {
 /**
  * Splits any input phone string (e.g. "+919876543210" or "9876543210")
  * into matching country object and national digits.
+ * Checks longest dial codes first so prefixes like `+971` match before shorter ones;
+ * unmatched `+` strings fall through to digit stripping with `defaultCountryCode`.
  */
 export function parsePhoneNumber(phoneStr, defaultCountryCode = "IN") {
   if (!phoneStr) {

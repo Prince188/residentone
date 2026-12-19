@@ -1,3 +1,19 @@
+/**
+ * @file AdminCouponsPage.js
+ * @description Superadmin promotional coupon management page supporting CRUD operations,
+ * activation toggles, status filtering, and code search for society onboarding and
+ * subscription discounts.
+ *
+ * API & State:
+ * - Uses `getAdminCoupons`, `createAdminCoupon`, `updateAdminCoupon`, and
+ *   `deleteAdminCoupon` from `src/lib/coupons.js`.
+ * - Refetches the filtered coupon list directly whenever `search` or `statusFilter`
+ *   changes, and after every mutation.
+ *
+ * Admin Workflow:
+ * - Filter by status tab or search by code, toggle active state inline on any card,
+ *   delete obsolete codes, or open the modal form to create/edit flat or percentage coupons.
+ */
 import { useState, useEffect } from "react";
 import {
   getAdminCoupons,
@@ -6,6 +22,7 @@ import {
   deleteAdminCoupon,
 } from "../../lib/coupons";
 
+// Default form state for creating a new coupon (valid window defaults to 30 days from today).
 const EMPTY_COUPON = {
   code: "",
   description: "",
@@ -31,6 +48,7 @@ export default function AdminCouponsPage() {
   const [formValues, setFormValues] = useState(EMPTY_COUPON);
   const [saving, setSaving] = useState(false);
 
+  // Fetches coupons matching the active search string and status tab from the backend.
   const fetchCoupons = async () => {
     setLoading(true);
     try {
@@ -43,16 +61,20 @@ export default function AdminCouponsPage() {
     }
   };
 
+  // Re-run server-side filtering whenever the search query or status pill changes.
   useEffect(() => {
     fetchCoupons();
   }, [search, statusFilter]);
 
+  // Resets modal state for creating a fresh coupon code.
   const handleOpenCreate = () => {
     setEditingCoupon(null);
     setFormValues(EMPTY_COUPON);
     setShowModal(true);
   };
 
+  // Hydrates modal inputs from an existing coupon, converting ISO timestamps to `YYYY-MM-DD`
+  // strings for native date inputs and nullish numeric caps to empty strings.
   const handleOpenEdit = (coupon) => {
     setEditingCoupon(coupon);
     setFormValues({
@@ -71,6 +93,7 @@ export default function AdminCouponsPage() {
     setShowModal(true);
   };
 
+  // Quickly flips a coupon's `isActive` flag without opening the edit modal.
   const handleToggleActive = async (coupon) => {
     try {
       await updateAdminCoupon(coupon._id, { isActive: !coupon.isActive });
@@ -80,6 +103,7 @@ export default function AdminCouponsPage() {
     }
   };
 
+  // Prompts for browser confirmation before permanently deleting a coupon record.
   const handleDelete = async (id) => {
     if (!window.confirm("Are you sure you want to delete this coupon code?")) return;
     try {
@@ -90,6 +114,8 @@ export default function AdminCouponsPage() {
     }
   };
 
+  // Coerces string input values into numeric API fields (blank optional caps become `null`
+  // to signify unlimited), then dispatches create or update based on `editingCoupon`.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -139,7 +165,7 @@ export default function AdminCouponsPage() {
         </button>
       </div>
 
-      {/* Filters & Search */}
+      {/* Filters & Search Bar: server-backed status tabs and promo code search input */}
       <div className="p-4 rounded-2xl bg-surface-container-lowest border border-outline-variant shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
           {["all", "active", "expired", "inactive"].map((st) => (
@@ -170,7 +196,7 @@ export default function AdminCouponsPage() {
         </div>
       </div>
 
-      {/* Coupons Grid */}
+      {/* Coupons Grid: computes client-side expiry badge from `validUntil` against current time */}
       {loading ? (
         <div className="p-12 text-center text-on-surface-variant flex flex-col items-center gap-2">
           <span className="material-symbols-outlined text-4xl animate-spin text-primary">progress_activity</span>
@@ -286,7 +312,7 @@ export default function AdminCouponsPage() {
         </div>
       )}
 
-      {/* Modal Form */}
+      {/* Create / Edit Modal Form: conditionally shows max discount cap for percentage coupons */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">

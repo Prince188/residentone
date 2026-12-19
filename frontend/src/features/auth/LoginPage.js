@@ -1,3 +1,17 @@
+/**
+ * LoginPage
+ *
+ * Member sign-in screen featuring a split desktop layout: an editorial brand/trust
+ * panel on the left and the credential form card on the right.
+ *
+ * Store usage:
+ * - `useAuthStore((state) => state.login)` authenticates with email or phone + password.
+ *
+ * User flows:
+ * - Submits credentials and navigates to `/dashboard` on success.
+ * - Surfaces API error messages in a dismissible inline alert banner.
+ * - Links to `/forgot-password` (forwarding current input as `state.phone`) and `/register`.
+ */
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import useAuthStore from "../../stores/auth.store";
@@ -13,6 +27,7 @@ export default function LoginPage() {
   const login = useAuthStore((state) => state.login);
   const navigate = useNavigate();
 
+  // Authenticate the user via auth store and redirect into the main dashboard.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -207,6 +222,7 @@ export default function LoginPage() {
                     </p>
                   </div>
 
+                  {/* Dismissible inline authentication error banner */}
                   {error && (
                     <div className="mb-6 bg-error-container border border-error/15 rounded-2xl px-4 py-3.5 flex gap-3 animate-[fadeIn_0.2s_ease]">
                       <div className="w-8 h-8 rounded-full bg-error/10 flex items-center justify-center shrink-0 mt-0.5">
@@ -235,6 +251,7 @@ export default function LoginPage() {
                     </div>
                   )}
 
+                  {/* Sign-in credentials form (uses custom handling with native validation disabled) */}
                   <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                     <div>
                       <label
@@ -308,6 +325,7 @@ export default function LoginPage() {
                       </div>
                     </div>
 
+                    {/* Remember-me checkbox (local UI toggle) and device status pill */}
                     <label className="flex items-center gap-3 cursor-pointer group select-none py-1">
                       <div className="relative flex items-center">
                         <input

@@ -1,3 +1,24 @@
+/**
+ * @file AmenitiesPage.js
+ * @description Resident-facing amenities directory and booking workflow for
+ * browsing society facilities (free or paid, hourly slot or whole-day mode),
+ * inspecting live availability, and completing instant or Cashfree online
+ * bookings (with an admin-only offline cash recording option).
+ *
+ * Route: /amenities (requires active society context)
+ * API & store usage:
+ *   - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`)
+ *   - `GET /societies/permissions` — resolves `manage_amenities` permission
+ *   - `getAmenities`, `getSlots`, `bookAmenity` (free/cash), `createAmenityOrder`,
+ *     and `verifyAmenityPayment` (mock or Cashfree gateway checkout).
+ *   - `openCashfreeCheckout` from `../../lib/cashfree` for online payments.
+ *
+ * Primary user flows:
+ *   1. Select an amenity card and pick a date (Today, Tomorrow, or date input).
+ *   2. For free amenities, click a slot (or Whole Day CTA) to confirm instantly.
+ *   3. For paid amenities, pick a slot and choose Cashfree online payment (shows
+ *      base charge + 2% + GST gateway fee) or office cash instructions/admin entry.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +36,8 @@ import { openCashfreeCheckout } from "../../lib/cashfree";
 import api from "../../lib/api";
 import { hasPermissionForMembership } from "../../lib/permissions";
 
+// Renders a single hourly time-slot card with remaining capacity badge and
+// state-aware styling for full, selected (paid flow), and available slots.
 function SlotButton({ slot, onBook, disabled, isChosen, isPaidAmenity }) {
   const isWholeDay = slot.slot === "full_day";
   const display = isWholeDay ? "Whole Day" : slot.slot;
@@ -65,6 +88,8 @@ function SlotButton({ slot, onBook, disabled, isChosen, isPaidAmenity }) {
   );
 }
 
+// Selectable amenity card displaying category accent stripe, fee badge,
+// booking mode (whole day vs slot count), icon, and short description.
 function AmenityCard({ amenity, isSelected, onSelect }) {
   const meta = getAmenityMeta(amenity.name, amenity.type);
   const isWholeDay = amenity.bookingMode === "full_day";
@@ -133,6 +158,7 @@ export default function AmenitiesPage() {
   const membership = useSocietyStore(selectActiveMembership);
   const queryClient = useQueryClient();
 
+  // Resolve society role permissions to toggle admin links and cash recording.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -148,6 +174,7 @@ export default function AmenitiesPage() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
+  // Fetch all configured amenities for the active society.
   const listQuery = useQuery({
     queryKey: ["amenities", activeSociety?.id],
     queryFn: async () => (await getAmenities()).data.data,
@@ -163,12 +190,15 @@ export default function AmenitiesPage() {
     }
   }, [amenities, selected]);
 
+  // Fetch live slot or whole-day availability for the selected amenity and date.
   const slotsQuery = useQuery({
     queryKey: ["amenity-slots", selected?.id, date],
     queryFn: async () => (await getSlots(selected.id, date)).data.data,
     enabled: Boolean(selected && date),
   });
 
+  // Direct booking mutation used for free amenities and admin-recorded cash
+  // bookings on paid amenities. Invalidates slot availability and user history.
   const bookMut = useMutation({
     mutationFn: ({ amenityId, payload }) => bookAmenity(amenityId, payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -186,6 +216,9 @@ export default function AmenitiesPage() {
     },
   });
 
+  // Paid online booking flow: creates a payment order on the backend, then
+  // either completes mock verification immediately or opens the Cashfree
+  // checkout SDK modal and verifies the payment on success callback.
   const payOnlineMut = useMutation({
     mutationFn: ({ amenityId, payload }) => createAmenityOrder(amenityId, payload).then((r) => r.data.data),
     onSuccess: async (order, variables) => {
@@ -258,6 +291,8 @@ export default function AmenitiesPage() {
   const minDate = new Date().toISOString().slice(0, 10);
 
   // Quick date jump helpers
+  // Sets the booking date relative to today (0 = Today, 1 = Tomorrow) and
+  // clears any previously chosen slot or cached gateway fee breakdown.
   const handleSetQuickDate = (offsetDays) => {
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
@@ -266,6 +301,8 @@ export default function AmenitiesPage() {
     setFeeInfo(null);
   };
 
+  // Derived pricing breakdown: falls back to an estimated 2% + 18% GST fee
+  // until the backend order response returns exact `feeInfo` amounts.
   const selectedMeta = selected ? getAmenityMeta(selected.name, selected.type) : null;
   const isSelectedWholeDay = selected?.bookingMode === "full_day";
   const isPaidSelected = selected?.type === "paid" && Number(selected?.price) > 0;
@@ -396,7 +433,7 @@ export default function AmenitiesPage() {
         </div>
       )}
 
-      {/* Selected Amenity Booking Section */}
+      {/* Selected Amenity Booking Section: date picker, slot/whole-day selector, and payment panel */}
       {selected && (
         <section className="relative overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-6 shadow-sm space-y-5">
           <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 ${selectedMeta?.stripe || "bg-primary"}`} />
@@ -458,7 +495,7 @@ export default function AmenitiesPage() {
             </div>
           </div>
 
-          {/* Slots View */}
+          {/* Slots View: renders whole-day summary panel or hourly slot button grid */}
           <div className="pl-1">
             {isSelectedWholeDay ? (
               <div className="mt-2">
@@ -551,7 +588,7 @@ export default function AmenitiesPage() {
               </div>
             )}
 
-            {/* Payment Method Panel for Paid Amenities */}
+            {/* Payment Method Panel for Paid Amenities: Cashfree online fee breakdown vs office cash option */}
             {isPaidSelected && (() => {
               const targetSlot = isSelectedWholeDay ? "full_day" : chosenSlot;
               const wholeDaySlot = slotsQuery.data?.[0];

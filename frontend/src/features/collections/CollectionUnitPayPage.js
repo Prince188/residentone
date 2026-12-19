@@ -1,3 +1,20 @@
+/**
+ * CollectionUnitPayPage
+ *
+ * Payment and receipt screen for a single house/unit under a collection fund at
+ * `/collections/:id/units/:unitId`.
+ * - When unpaid: residents can pay online (Cashfree Dropin primary flow, Razorpay
+ *   checkout fallback, or mock simulation when gateway keys are absent); admins with
+ *   `manage_collections` can also record an offline Cash payment with zero gateway fee.
+ * - When paid: shows payment summary, printable/downloadable HTML receipt, and (for
+ *   admins) a rollback button to delete the recorded payment.
+ *
+ * Route params: `id` (collection ID), `unitId` (unit/house ID).
+ * Query params: `from=admin` controls whether the back link returns to the admin detail page.
+ * API/store usage: `useSocietyStore`, `GET /societies/permissions`, `getCollectionUnitDetail`,
+ * `recordCollectionPayment`, `removeCollectionPayment`, `createRazorpayOrder`,
+ * `verifyRazorpayPayment`, `getCollectionReceipt`, `openCashfreeCheckout`, `printReceiptHtml`.
+ */
 import { useState } from "react";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -19,6 +36,10 @@ import { hasPermission } from "../../lib/permissions";
 import { printReceiptHtml } from "../../lib/pdfHelper";
 import { openCashfreeCheckout } from "../../lib/cashfree";
 
+/**
+ * Dynamically injects the Razorpay Checkout SDK script once if not already present.
+ * Resolves to `true` when loaded successfully or `false` on network/script error.
+ */
 function loadRazorpayScript() {
   return new Promise((resolve) => {
     if (window.Razorpay) return resolve(true);
@@ -41,6 +62,8 @@ export default function CollectionUnitPayPage() {
   const [success, setSuccess] = useState("");
   const [feeInfo, setFeeInfo] = useState(null);
 
+  // Determine whether the active member holds `manage_collections`, which unlocks
+  // offline cash recording and paid-record removal (rollback) controls.
   const permQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -49,18 +72,24 @@ export default function CollectionUnitPayPage() {
   const isAdmin =
     hasPermission(membership?.role, "manage_collections", permQuery.data);
 
+  // Fetch this house's billing status, amount, resident info, and payment metadata.
   const detailQuery = useQuery({
     queryKey: ["collection-unit-detail", id, unitId],
     queryFn: async () => (await getCollectionUnitDetail(id, unitId)).data.data,
     enabled: Boolean(id && unitId),
   });
 
+  // Compute client-side fee preview (2% gateway fee + 18% GST) until an order
+  // response supplies authoritative server-calculated `feeInfo`.
   const r = detailQuery.data;
   const isPaid = r && ["paid", "late_paid"].includes(r.status);
   const base = r?.amount || r?.collection?.amount || 0;
   const mockFee = Math.ceil(base * 0.02 * 1.18);
   const total = base + mockFee;
 
+  // Fetch the completed receipt payload from the API, assemble a standalone printable
+  // HTML receipt with society watermark/branding, and send it to `printReceiptHtml`.
+  // Normalizes `receivedBy`/`acceptedBy` across string and nested object shapes.
   const handleDownloadReceipt = async () => {
     try {
       const res = await getCollectionReceipt(id, unitId);
@@ -126,6 +155,8 @@ export default function CollectionUnitPayPage() {
     }
   };
 
+  // Admin-only mutation: mark the unit as paid in Cash (zero gateway fee) and
+  // invalidate unit detail, unit list, and collection summary caches.
   const payCashMutation = useMutation({
     mutationFn: () => recordCollectionPayment(id, unitId, { method: "Cash" }).then((r) => r.data.data),
     onSuccess: () => {
@@ -141,6 +172,8 @@ export default function CollectionUnitPayPage() {
     },
   });
 
+  // Admin-only rollback mutation: delete a recorded payment so the unit returns
+  // to unpaid status across detail, unit list, and collection overview caches.
   const unpayMutation = useMutation({
     mutationFn: () => removeCollectionPayment(id, unitId).then((r) => r.data.data),
     onSuccess: () => {
@@ -156,6 +189,11 @@ export default function CollectionUnitPayPage() {
     },
   });
 
+  // Create an online payment order and dispatch to one of three checkout paths:
+  // 1. Mock mode (`order.isMock`): immediately verifies with synthetic IDs for testing.
+  // 2. Cashfree Dropin (`order.paymentSessionId`): opens Cashfree with auto-split and
+  //    verifies via `verifyRazorpayPayment` using `{ orderId, cfOrderId }`.
+  // 3. Razorpay fallback: loads Checkout JS and verifies the signature server-side.
   const createOrderMutation = useMutation({
     mutationFn: async () => {
       const res = await createRazorpayOrder(id, unitId);
@@ -165,6 +203,7 @@ export default function CollectionUnitPayPage() {
       setFeeInfo(order);
       setError("");
 
+      // Mock gateway mode: skip external checkout and verify with synthetic IDs.
       if (order.isMock) {
         const fakePaymentId = `pay_col_mock_${Date.now()}`;
         const fakeSignature = `sig_col_mock_${Date.now()}`;
@@ -194,6 +233,9 @@ export default function CollectionUnitPayPage() {
             paymentSessionId: order.paymentSessionId,
             mode: order.env || "sandbox",
             onSuccess: async () => {
+              // Confirm payment server-side and refresh cached collection queries.
+              // Even if verification throws after checkout succeeded, redirect back
+              // while letting backend webhooks/state reconcile the payment.
               try {
                 await verifyRazorpayPayment(id, unitId, {
                   orderId: order.id,
@@ -295,6 +337,8 @@ export default function CollectionUnitPayPage() {
 
   if (!r) return null;
 
+  // Preserve navigation context: admins coming from CollectionDetailPage go back
+  // to `/collections/:id`, while residents return to their PayCollectionsPage drill-down.
   const fromAdmin = searchParams.get("from") === "admin";
   const backTarget = fromAdmin ? `/collections/${id}` : `/collections/pay?collection=${id}`;
 

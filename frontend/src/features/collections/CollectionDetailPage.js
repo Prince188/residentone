@@ -1,3 +1,18 @@
+/**
+ * CollectionDetailPage
+ *
+ * Displays a single collection fund (festival, repair, event, etc.) at `/collections/:id`.
+ * Adapts to the viewer's permissions:
+ * - Admins (`manage_collections`) see society-wide funding progress, filterable/searchable
+ *   paginated house cards, fund editing, closing/archiving, and Excel export.
+ * - Residents see the collection summary hero and cards for only their assigned houses,
+ *   linking into `CollectionUnitPayPage` to pay or download receipts.
+ *
+ * Route params: `id` (collection ID).
+ * API/store usage: `useSocietyStore` (active society & membership), `GET /societies/permissions`,
+ * `getCollection`, `getCollectionUnits`, `getCollectionUnitDetail`, `updateCollection`,
+ * `closeCollection`, and `exportCollectionExcel`.
+ */
 import { useMemo, useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +36,10 @@ import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 import HouseCard from "../../components/cards/HouseCard";
 
+/**
+ * Renders a single house/flat billing card linking to its payment/receipt page.
+ * Shows the paid date and receipt number once settled, or the due date while unpaid.
+ */
 function UnitCard({ unit, collectionId }) {
   const isSettled = ["paid", "late_paid"].includes(unit.status);
   const dateLine = isSettled
@@ -44,6 +63,11 @@ function UnitCard({ unit, collectionId }) {
   );
 }
 
+/**
+ * Modal dialog allowing admins to edit collection metadata (title, category, due date,
+ * description) and, only when no payments have been recorded yet, the per-house amount.
+ * Local form state is resynchronized whenever `collection` changes or the modal reopens.
+ */
 function EditCollectionModal({ collection, open, onClose, onSave, isSaving, hasPayments, error }) {
   const [title, setTitle] = useState(collection?.title || "");
   const [category, setCategory] = useState(collection?.category || "festival");
@@ -65,6 +89,8 @@ function EditCollectionModal({ collection, open, onClose, onSave, isSaving, hasP
 
   if (!open || !collection) return null;
 
+  // Validate required title and omit `amount` once payments exist so historical
+  // receipts and ledger totals cannot drift out of sync with the fund rate.
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!title.trim()) return;
@@ -190,6 +216,8 @@ export default function CollectionDetailPage() {
   const [editingCollection, setEditingCollection] = useState(false);
   const [actionError, setActionError] = useState("");
 
+  // Load society role-permission mappings and determine whether the current member
+  // can administer collections and export Excel reports.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -199,6 +227,8 @@ export default function CollectionDetailPage() {
   const isAdmin = hasPermission(membership?.role, "manage_collections", permissionsQuery.data);
   const canExport = hasPermission(membership?.role, "manage_collections", permissionsQuery.data);
 
+  // Fetch core collection metadata (title, rate, due date, status, aggregate totals).
+  // Cached for 3 minutes without focus/mount refetches to avoid unnecessary reloads.
   const collectionQuery = useQuery({
     queryKey: ["collection", id],
     queryFn: async () => (await getCollection(id)).data.data,
@@ -208,6 +238,8 @@ export default function CollectionDetailPage() {
     refetchOnWindowFocus: false,
   });
 
+  // Admin-only paginated list of all society units for this collection, supporting
+  // status filter chips and house search. Also carries aggregate counts and stats.
   const unitsQuery = useQuery({
     queryKey: ["collection-units", id, filter, search, page],
     queryFn: async () => {
@@ -230,6 +262,9 @@ export default function CollectionDetailPage() {
     refetchOnWindowFocus: false,
   });
 
+  // Resident-only fallback: fetch payment status individually for each house linked
+  // to the current user's membership. Per-unit errors are skipped so one missing
+  // unit record does not block rendering the user's remaining houses.
   const myUnits = membership?.units || [];
   const myQuery = useQuery({
     queryKey: ["collection-my", id, myUnits.map(u=>u.id||u).join(",")],
@@ -257,6 +292,9 @@ export default function CollectionDetailPage() {
   const latestStats = unitsQuery.data?.stats || {};
   const pagination = unitsQuery.data?.pagination || { page: 1, totalPages: 1, totalCount: 0 };
 
+  // Reconcile progress metrics across `collection` and `latestStats` because field
+  // names differ between endpoints and resident viewers do not run `unitsQuery`.
+  // Progress percentage is capped at 100% and handles zero-target edge cases safely.
   const stats = useMemo(() => {
     const totalUnitsCount = Number(latestStats.totalUnits ?? collection?.totalUnits ?? counts.all ?? 0);
     const amountPerHouse = Number(collection?.amountPerHouse || collection?.amount || 0);
@@ -294,8 +332,10 @@ export default function CollectionDetailPage() {
     };
   }, [collection, latestStats, counts]);
 
+  // Locks the per-house amount inside EditCollectionModal once any unit has paid.
   const hasPayments = ((counts.paid || 0) + (counts.late_paid || 0)) > 0;
 
+  // Persist edits to the collection fund and invalidate both detail and list caches.
   const updateMutation = useMutation({
     mutationFn: (payload) => updateCollection(id, payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -309,6 +349,7 @@ export default function CollectionDetailPage() {
 
   const [closingConfirm, setClosingConfirm] = useState(false);
 
+  // Archive the collection fund as closed, moving it out of active lists into history.
   const closeMutation = useMutation({
     mutationFn: () => closeCollection(id).then((r) => r.data.data),
     onSuccess: () => {
@@ -322,6 +363,9 @@ export default function CollectionDetailPage() {
 
   const filtered = units;
 
+  // Stream the server-generated .xlsx report as a blob download, reading the filename
+  // from Content-Disposition when available. Because the request uses a blob responseType,
+  // API error bodies must be decoded from Blob -> text -> JSON before displaying.
   const handleExport = async (params = {}) => {
     try {
       setExporting(true);
@@ -375,6 +419,7 @@ export default function CollectionDetailPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Page Header: back navigation, title/metadata, and admin action buttons */}
       <section className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link to={backTo} className="mb-1 inline-flex items-center gap-1 text-label-md text-on-surface-variant no-underline hover:text-primary">
@@ -488,6 +533,7 @@ export default function CollectionDetailPage() {
       {exportMsg && <div className="rounded-lg bg-emerald-50 px-3 py-2 text-body-sm text-emerald-800">{exportMsg}</div>}
       {exportErr && <div className="rounded-lg bg-error-container px-3 py-2 text-body-sm text-on-error-container">{exportErr}</div>}
 
+      {/* Role-specific House List: filterable/paginated grid for admins, assigned houses for residents */}
       {isAdmin ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
@@ -567,6 +613,7 @@ export default function CollectionDetailPage() {
         </div>
       )}
 
+      {/* Edit Fund & Close Fund confirmation dialogs */}
       <EditCollectionModal
         collection={collection}
         open={editingCollection}

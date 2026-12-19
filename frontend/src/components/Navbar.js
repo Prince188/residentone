@@ -3,6 +3,10 @@ import { Link, useLocation } from "react-router-dom";
 import useAuthStore from "../stores/auth.store";
 import useSocietyModalStore from "../stores/societyModal.store";
 
+/**
+ * Cards displayed inside the desktop "Features" hover mega-menu.
+ * Each entry points to `/features` while summarizing a core ResidentOne module group.
+ */
 const FEATURE_DROPDOWN_MODULES = [
   {
     title: "Maintenance & UPI",
@@ -34,21 +38,38 @@ const FEATURE_DROPDOWN_MODULES = [
   },
 ];
 
+/**
+ * Top-level marketing links shared by both the desktop nav pill and the mobile slide-down drawer.
+ */
 const navItems = [
   { label: "Pricing", to: "/pricing" },
   { label: "About", to: "/about" },
   { label: "Contact", to: "/contact" },
 ];
 
+/**
+ * Fixed top navigation bar for the public marketing site.
+ *
+ * Layout role:
+ * - Mounted above `<main>` inside `PublicLayout` with `fixed top-0 z-50`.
+ * - Morphs from a full-width translucent bar into a floating rounded pill after scrolling past 20px.
+ * - Provides a hover-triggered Features mega-menu and auth/onboarding CTAs on desktop (`md+`),
+ *   plus a compact action bar and slide-down navigation drawer with scroll lock on mobile.
+ *
+ * Props: None (reads auth state from `useAuthStore` and triggers `CreateSocietyModal` via
+ * `useSocietyModalStore`).
+ * Consumers: `src/components/PublicLayout.js`.
+ */
 export default function Navbar() {
   const location = useLocation();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const openSocietyModal = useSocietyModalStore((s) => s.open);
+  // Controls mobile drawer visibility, floating pill scroll elevation, and desktop mega-menu hover state.
   const [open, setOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
 
-  // Track scroll position for dynamic floating island elevation
+  // Track vertical scroll position (passively) so the bar transitions into a floating pill past 20px.
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
@@ -57,13 +78,14 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Close drawer and mega-menu on route change
+  // Automatically collapse the mobile drawer and desktop mega-menu whenever the route changes.
   useEffect(() => {
     setOpen(false);
     setFeaturesOpen(false);
   }, [location.pathname]);
 
-  // Lock body scroll when drawer open
+  // Prevent background page scrolling while the mobile navigation drawer is open,
+  // and always restore default overflow on close or unmount.
   useEffect(() => {
     if (open) {
       document.body.style.overflow = "hidden";
@@ -77,11 +99,13 @@ export default function Navbar() {
 
   return (
     <>
+      {/* Fixed outer header wrapper uses pointer-events-none so surrounding padding never blocks page clicks */}
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 pointer-events-none ${
           isScrolled ? "py-2.5 sm:py-3.5 px-3 sm:px-6" : "py-0 px-0"
         }`}
       >
+        {/* Interactive navbar shell that morphs between full-width header and floating pill on scroll */}
         <nav
           className={`pointer-events-auto transition-all duration-300 mx-auto ${
             isScrolled
@@ -127,7 +151,7 @@ export default function Navbar() {
                 </span>
               </Link>
 
-              {/* Mega-Menu Dropdown */}
+              {/* Hover-triggered mega-menu listing core platform modules and full-catalog CTA */}
               {featuresOpen && (
                 <div className="absolute top-full left-0 pt-2.5 w-[560px] animate-fade-slide-up z-50">
                   <div className="bg-white rounded-2xl border border-black/[0.08] shadow-[0_20px_50px_rgba(0,33,22,0.14)] p-4 overflow-hidden">
@@ -199,7 +223,7 @@ export default function Navbar() {
             })}
           </div>
 
-          {/* Desktop actions */}
+          {/* Desktop CTAs: contextual Dashboard/Sign In link and Create Society modal trigger */}
           <div className="hidden md:flex items-center gap-3">
             {isAuthenticated ? (
               <Link
@@ -230,7 +254,7 @@ export default function Navbar() {
             </button>
           </div>
 
-          {/* Mobile actions */}
+          {/* Mobile quick actions: compact Create Society trigger and drawer hamburger/close button */}
           <div className="flex md:hidden items-center gap-2">
             <button
               type="button"
@@ -259,7 +283,7 @@ export default function Navbar() {
         </nav>
       </header>
 
-      {/* Mobile drawer backdrop */}
+      {/* Semi-transparent mobile drawer backdrop (clicking outside dismisses the menu) */}
       {open && (
         <button
           aria-label="Close menu"
@@ -269,7 +293,7 @@ export default function Navbar() {
         />
       )}
 
-      {/* Mobile drawer */}
+      {/* Mobile slide-down drawer containing page links, auth/join buttons, and Create Society CTA */}
       <div
         className={`fixed top-16 left-0 w-full bg-white/95 backdrop-blur-2xl border-b border-black/[0.08] shadow-[0_16px_36px_rgba(0,33,22,0.12)] z-40 md:hidden transition-all duration-300 ease-out overflow-hidden ${
           open ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0 pointer-events-none"

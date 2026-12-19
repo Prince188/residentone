@@ -2,11 +2,27 @@ import { useState } from "react";
 import { printReceiptHtml } from "../../lib/pdfHelper";
 import { buildAmenityReceiptHtml } from "../../lib/amenityReceiptHtml";
 
+/**
+ * Modal dialog displaying a formatted amenity booking receipt with PDF print/download support.
+ *
+ * Consumers: `AmenityBookingsPage`, `AmenityHistoryPage`.
+ *
+ * @param {object} props
+ * @param {boolean} props.open - Controls modal visibility; renders nothing when false.
+ * @param {object|null} props.receipt - Receipt payload containing `amenityBooking`, `payment`, `society`, `unit`, `receiptNo`, and `isVoided`.
+ * @param {boolean} props.loading - Shows a centered loading spinner while the receipt is being fetched.
+ * @param {string} props.error - Error message shown when receipt loading fails.
+ * @param {() => void} props.onClose - Callback invoked on backdrop click, header close button, or footer Close button.
+ */
 export default function AmenityReceiptModal({ open, receipt, loading, error, onClose }) {
+  // Tracks whether the printable HTML document is currently being generated and handed to the print helper.
   const [printing, setPrinting] = useState(false);
 
+  // Bail out early when closed so no backdrop or dialog DOM is mounted.
   if (!open) return null;
 
+  // Safely unpack nested receipt sections and derive billing/status flags with sensible fallbacks
+  // for free reservations and cancelled (voided) bookings.
   const bk = receipt?.amenityBooking || {};
   const pay = receipt?.payment || {};
   const soc = receipt?.society || {};
@@ -17,6 +33,8 @@ export default function AmenityReceiptModal({ open, receipt, loading, error, onC
   const totalAmount = Number(pay.totalAmount ?? bk.totalAmount ?? amount + fee);
   const isFree = amount <= 0 && totalAmount <= 0;
 
+  // Format the unit label by prefixing "Flat " only when it doesn't already start with "House" or "Flat",
+  // and append the block/wing suffix when available.
   const houseLabel = unit.label || bk.unitLabel || "";
   const houseDisplay = houseLabel
     ? `${/^(house|flat)\b/i.test(houseLabel) ? houseLabel : `Flat ${houseLabel}`}${
@@ -24,6 +42,8 @@ export default function AmenityReceiptModal({ open, receipt, loading, error, onC
       }`
     : "—";
 
+  // Build standalone HTML from the receipt payload and trigger the PDF/print flow,
+  // guarding against duplicate clicks while generation is already in progress.
   const handlePrint = async () => {
     if (!receipt || printing) return;
     try {
@@ -43,6 +63,7 @@ export default function AmenityReceiptModal({ open, receipt, loading, error, onC
         aria-modal="true"
         className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-6 shadow-2xl space-y-4"
       >
+        {/* Modal header: icon, title, optional receipt number, and close button */}
         <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -64,6 +85,7 @@ export default function AmenityReceiptModal({ open, receipt, loading, error, onC
           </button>
         </div>
 
+        {/* Async loading state shown while fetching receipt data */}
         {loading && (
           <div className="py-10 text-center space-y-2 text-on-surface-variant">
             <span className="material-symbols-outlined animate-spin text-[32px] text-primary">
@@ -73,12 +95,14 @@ export default function AmenityReceiptModal({ open, receipt, loading, error, onC
           </div>
         )}
 
+        {/* Error banner rendered only once loading completes with an error */}
         {error && !loading && (
           <div className="rounded-xl border border-error/30 bg-error-container p-4 text-body-sm text-on-error-container">
             {error}
           </div>
         )}
 
+        {/* Receipt body: society summary hero, booking/payment key-value breakdown, and print actions */}
         {receipt && !loading && !error && (
           <div className="space-y-4">
             {/* Society + Hero */}
@@ -174,6 +198,7 @@ export default function AmenityReceiptModal({ open, receipt, loading, error, onC
               </div>
             </div>
 
+            {/* Footer actions: dismiss modal or generate/print PDF receipt */}
             <div className="flex items-center justify-end gap-2.5 pt-1">
               <button
                 type="button"

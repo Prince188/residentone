@@ -1,3 +1,27 @@
+/**
+ * @file EmergencyContactsPage.js
+ * @description Emergency helplines and live SOS dispatch console for the active society.
+ *
+ * Route params: None (reads the active society and user membership from `useSocietyStore`).
+ *
+ * API & Store usage:
+ * - Store: `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`, `patchSociety`).
+ * - Queries:
+ *   - `GET /societies/emergency-contacts` — fetches custom and auto-detected society helplines.
+ *   - `getMyActiveSOS()` — polls the current resident's open SOS alert every 6s.
+ *   - `getActiveSOSList()` — polls all open society-wide SOS alerts every 6s (guards/admins only).
+ * - Mutations:
+ *   - `PATCH /societies/emergency-contacts` — saves custom guard, manager, and lift helpline numbers.
+ *   - `triggerSOS()` — dispatches a categorized emergency alert to security staff.
+ *   - `resolveSOS()` — closes an active alert as safe, false alarm, or auto-cancelled.
+ *
+ * Key user flows:
+ * - Trigger an emergency SOS with category and optional location note.
+ * - Monitor and cancel a personal active SOS within a 2-minute auto-cancel countdown.
+ * - Review and resolve society-wide active SOS incidents (guards, staff, committee/admins).
+ * - Call dedicated society helplines or national public emergency numbers directly via `tel:` links.
+ * - Edit the three dedicated society helpline overrides when authorized.
+ */
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -19,6 +43,9 @@ export default function EmergencyContactsPage() {
 
   const societyId = activeSociety?.id || activeSociety?._id;
   const role = activeMembership?.role || "";
+
+  // Determines whether the user can view and resolve society-wide active SOS incidents.
+  // Includes operational security/staff accounts as well as committee and admin roles.
   const isGuardOrAdmin = [
     "super_admin",
     "society_admin",
@@ -29,6 +56,8 @@ export default function EmergencyContactsPage() {
     "staff",
   ].includes(role);
 
+  // Controls visibility of the "Edit 3 Helplines" button for leadership roles.
+  // Also permits editing when membership role is not yet populated/falsy.
   const canEdit = [
     "super_admin",
     "society_admin",
@@ -37,7 +66,8 @@ export default function EmergencyContactsPage() {
     "committee_member",
   ].includes(role) || !role;
 
-  // Helpline contacts query
+  // Fetches society helpline numbers, including both custom admin overrides and
+  // auto-detected contact details from assigned guard/manager/lift staff profiles.
   const { data: emergencyData } = useQuery({
     queryKey: ["emergency-contacts", societyId],
     queryFn: async () => {
@@ -48,7 +78,8 @@ export default function EmergencyContactsPage() {
     staleTime: 30000,
   });
 
-  // SOS Active status queries
+  // Polls the logged-in resident's active SOS incident every 6 seconds so the
+  // warning banner and countdown stay synchronized across tabs and devices.
   const { data: myActiveSos } = useQuery({
     queryKey: ["my-active-sos", societyId],
     queryFn: () => getMyActiveSOS(),
@@ -56,6 +87,8 @@ export default function EmergencyContactsPage() {
     refetchInterval: 6000,
   });
 
+  // Polls all active SOS alerts across the society every 6 seconds for guards and admins.
+  // Disabled for standard residents so only responders receive incident lists.
   const { data: societyIncidents = [] } = useQuery({
     queryKey: ["active-sos-list", societyId],
     queryFn: () => getActiveSOSList(),
@@ -63,7 +96,7 @@ export default function EmergencyContactsPage() {
     refetchInterval: 6000,
   });
 
-  // States
+  // Local UI state for the Edit Helplines modal, form values, and transient feedback banners.
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [form, setForm] = useState({
     securityPhone: "",
@@ -73,20 +106,24 @@ export default function EmergencyContactsPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
 
-  // SOS Dispatch Modal state
+  // Local state controlling the SOS dispatch modal, selected alert category,
+  // optional location context note, and submission spinner flag.
   const [isSosModalOpen, setIsSosModalOpen] = useState(false);
   const [selectedSosType, setSelectedSosType] = useState("medical");
   const [locationNote, setLocationNote] = useState("");
   const [dispatching, setDispatching] = useState(false);
 
-  // SOS Resolution Modal state
+  // Local state for the guard/admin incident resolution modal and its optional note.
   const [resolvingIncident, setResolvingIncident] = useState(null);
   const [resolutionNote, setResolutionNote] = useState("");
   const [isFalseAlarm, setIsFalseAlarm] = useState(false);
 
-  // 2-Minute (120s) Auto-Cancel Countdown
+  // Tracks remaining seconds before a user's active SOS auto-cancels (120s window).
   const [sosCountdown, setSosCountdown] = useState(120);
 
+  // Drives the 1-second countdown derived from the server's `triggeredAt` timestamp.
+  // Resets to 120s when no personal SOS is active, and triggers an automatic
+  // cancellation mutation once the remaining time hits zero.
   useEffect(() => {
     const activeId = myActiveSos?._id || myActiveSos?.id;
     if (!activeId) {
@@ -118,7 +155,9 @@ export default function EmergencyContactsPage() {
     return () => clearInterval(interval);
   }, [myActiveSos?._id || myActiveSos?.id, resolveSosMutation]);
 
-  // Mutations
+  // Persists custom overrides for the three dedicated society helpline numbers.
+  // Updates both the React Query cache and the Zustand society store so other
+  // pages immediately reflect the updated phone numbers without refetching.
   const updateContactsMutation = useMutation({
     mutationFn: async (payload) => {
       const res = await api.patch("/societies/emergency-contacts", payload);
@@ -148,6 +187,8 @@ export default function EmergencyContactsPage() {
     },
   });
 
+  // Dispatches a new SOS incident to the backend and refreshes both personal
+  // and society-wide active SOS queries so the alert banners appear right away.
   const triggerSosMutation = useMutation({
     mutationFn: (payload) => triggerSOS(payload),
     onSuccess: () => {
@@ -164,6 +205,8 @@ export default function EmergencyContactsPage() {
     },
   });
 
+  // Marks an active SOS incident as resolved (safe, false alarm, or auto-cancelled)
+  // and invalidates active SOS queries to dismiss the banner/incident row.
   const resolveSosMutation = useMutation({
     mutationFn: ({ id, note, falseAlarm }) =>
       resolveSOS(id, { resolutionNote: note, isFalseAlarm: falseAlarm }),
@@ -181,6 +224,8 @@ export default function EmergencyContactsPage() {
     },
   });
 
+  // Pre-fills the edit modal with only the saved custom overrides (leaving fields
+  // blank if the society is still relying on auto-detected staff numbers).
   const openEditModal = () => {
     setErrorMsg("");
     setForm({
@@ -191,6 +236,7 @@ export default function EmergencyContactsPage() {
     setIsEditOpen(true);
   };
 
+  // Trims whitespace and submits the three dedicated society helpline fields.
   const handleSave = (e) => {
     e.preventDefault();
     updateContactsMutation.mutate({
@@ -200,6 +246,8 @@ export default function EmergencyContactsPage() {
     });
   };
 
+  // Submits the selected SOS emergency type and optional location description,
+  // tracking in-flight state via `dispatching` until the mutation settles.
   const handleDispatchSos = (e) => {
     e.preventDefault();
     setDispatching(true);
@@ -214,6 +262,8 @@ export default function EmergencyContactsPage() {
     );
   };
 
+  // Resolution fallback chain for each society helpline:
+  // API resolved number -> stored society profile field -> auto-detected staff phone -> default placeholder.
   const guardPhone =
     emergencyData?.securityPhone ||
     activeSociety?.securityPhone ||
@@ -233,6 +283,8 @@ export default function EmergencyContactsPage() {
     emergencyData?.autoDetected?.lift?.phone ||
     "1800-209-5438";
 
+  // Card definitions for the three dedicated society helplines, including dynamic
+  // badge labels distinguishing CUSTOM overrides from AUTO-ASSIGNED staff numbers.
   const societyContacts = [
     {
       id: "guard",
@@ -272,6 +324,7 @@ export default function EmergencyContactsPage() {
     },
   ];
 
+  // Static directory of national public emergency helpline numbers (India).
   const emergencyServices = [
     { name: "National Emergency Helpline", number: "112", icon: "emergency", color: "bg-red-500 text-white" },
     { name: "Police", number: "100", icon: "local_police", color: "bg-blue-600 text-white" },
@@ -283,7 +336,7 @@ export default function EmergencyContactsPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 md:px-8 space-y-6">
-      {/* Toast Alert */}
+      {/* Inline toast alerts for mutation success and error feedback */}
       {statusMsg && (
         <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-emerald-800 text-sm font-medium">
           <span className="material-symbols-outlined text-emerald-600">check_circle</span>
@@ -297,7 +350,7 @@ export default function EmergencyContactsPage() {
         </div>
       )}
 
-      {/* Header with SOS Trigger Button */}
+      {/* Page header with primary CTA to open the SOS dispatch modal */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -318,7 +371,7 @@ export default function EmergencyContactsPage() {
         </button>
       </div>
 
-      {/* ACTIVE SOS NOTIFICATION BANNER (if user has active SOS or guard has incident) */}
+      {/* Active personal SOS banner showing countdown timer and quick resolution buttons */}
       {myActiveSos && (
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-red-600 via-rose-700 to-red-800 p-5 text-white shadow-lg animate-pulse">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -375,7 +428,7 @@ export default function EmergencyContactsPage() {
         </div>
       )}
 
-      {/* GUARD/ADMIN ACTIVE SOCIETY INCIDENTS */}
+      {/* Guard/admin panel listing all currently active SOS incidents across the society */}
       {isGuardOrAdmin && societyIncidents.length > 0 && (
         <div className="rounded-2xl border border-red-300 bg-red-50 p-5 space-y-3">
           <div className="flex items-center justify-between">
@@ -411,7 +464,7 @@ export default function EmergencyContactsPage() {
         </div>
       )}
 
-      {/* 1. Society Assigned Helplines (Guard, Manager, Lift) */}
+      {/* Section 1: Dedicated society helpline cards with direct tel: dial links */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
@@ -466,7 +519,7 @@ export default function EmergencyContactsPage() {
         </div>
       </section>
 
-      {/* 2. Medical & Essential Help Callout */}
+      {/* Section 2: Quick links into the resident directory filtered for doctors and electricians */}
       <section className="rounded-2xl border border-rose-200 bg-gradient-to-r from-rose-50 to-surface-container-lowest p-5 sm:p-6 shadow-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3.5">
@@ -499,7 +552,7 @@ export default function EmergencyContactsPage() {
         </div>
       </section>
 
-      {/* 3. National Public Emergency Numbers */}
+      {/* Section 3: Static national public emergency numbers with one-tap dial actions */}
       <section className="space-y-3">
         <h2 className="text-base font-bold text-on-surface">National Public Emergency Numbers</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -529,7 +582,7 @@ export default function EmergencyContactsPage() {
         </div>
       </section>
 
-      {/* Trigger SOS Modal */}
+      {/* Modal: select an emergency category and optional location note to dispatch an SOS */}
       {isSosModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-6 shadow-xl space-y-4">
@@ -607,7 +660,7 @@ export default function EmergencyContactsPage() {
         </div>
       )}
 
-      {/* Edit 3 Helplines Modal */}
+      {/* Modal: edit custom overrides for guard, manager, and lift helpline numbers */}
       {isEditOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-6 shadow-xl space-y-4">
@@ -682,7 +735,7 @@ export default function EmergencyContactsPage() {
         </div>
       )}
 
-      {/* Resolve Incident Modal */}
+      {/* Modal: resolve a selected society SOS incident as safe or false alarm with optional note */}
       {resolvingIncident && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-6 shadow-xl space-y-4">

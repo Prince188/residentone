@@ -1,3 +1,21 @@
+/**
+ * @file AdminReferralsPage.js
+ * @description Super Admin console for monitoring user referrals, tracking
+ * referred society payment conversions, fulfilling physical referral gifts,
+ * and updating global referral discount settings.
+ *
+ * Route: /admin/referrals (Super Admin only, no route params)
+ * API usage (via `../../lib/referrals`):
+ *   - `getAdminReferrals` — paginated/filtered referral list + summary KPIs
+ *   - `dispatchReferralGift` — marks a paid referral's gift as dispatched
+ *   - `getReferralSettings` / `updateReferralSettings` — global discount config
+ *
+ * Primary user flows:
+ *   1. Review KPI totals (all, paid vs registered, pending/dispatched gifts).
+ *   2. Filter referrals by gift/payment status or search by referrer/society.
+ *   3. Open the dispatch modal for paid referrals to record gift & courier info.
+ *   4. Open Program Settings modal to change discount type, value, or active flag.
+ */
 import { useState, useEffect } from "react";
 import {
   getAdminReferrals,
@@ -25,6 +43,9 @@ export default function AdminReferralsPage() {
   const [settings, setSettings] = useState({ discountType: "FLAT", discountValue: 500, isReferralActive: true });
   const [settingsLoading, setSettingsLoading] = useState(false);
 
+  // Fetch paginated referral records and summary counts whenever filters,
+  // search text, or page index change. Falls back to null on error so empty
+  // state cards render cleanly without crashing the table.
   const fetchReferrals = async () => {
     setLoading(true);
     try {
@@ -43,6 +64,8 @@ export default function AdminReferralsPage() {
     }
   };
 
+  // Load global referral program configuration (discount type, value, and
+  // whether the program is currently enabled) once on mount.
   const fetchSettings = async () => {
     try {
       const res = await getReferralSettings();
@@ -62,6 +85,9 @@ export default function AdminReferralsPage() {
     fetchSettings();
   }, []);
 
+  // Persist gift fulfillment details and courier tracking notes for a paid
+  // referral, then reset modal state and reload the table so KPI counts and
+  // status badges reflect the dispatched state immediately.
   const handleDispatchSubmit = async (e) => {
     e.preventDefault();
     if (!selectedReferral) return;
@@ -83,6 +109,8 @@ export default function AdminReferralsPage() {
     }
   };
 
+  // Save updated global referral program settings (flat vs percentage
+  // discount and active toggle). Errors are surfaced via native alert.
   const handleSettingsSubmit = async (e) => {
     e.preventDefault();
     setSettingsLoading(true);
@@ -97,6 +125,7 @@ export default function AdminReferralsPage() {
     }
   };
 
+  // Safe fallback for summary KPI metrics before the first response arrives.
   const summary = data?.summary || {
     totalReferrals: 0,
     registeredCount: 0,
@@ -127,7 +156,7 @@ export default function AdminReferralsPage() {
         </button>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI Cards: high-level conversion, gift queue, and active discount metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-surface-container-lowest border border-outline-variant shadow-sm flex items-center justify-between">
           <div>
@@ -178,7 +207,7 @@ export default function AdminReferralsPage() {
         </div>
       </div>
 
-      {/* Filters & Search */}
+      {/* Filters & Search: mutually exclusive status chips reset pagination to page 1 */}
       <div className="p-4 rounded-2xl bg-surface-container-lowest border border-outline-variant shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <button
@@ -241,7 +270,7 @@ export default function AdminReferralsPage() {
         </div>
       </div>
 
-      {/* Referrals Table */}
+      {/* Referrals Table: handles loading spinner, empty state, and per-row fulfillment actions */}
       <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant shadow-sm overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-on-surface-variant flex flex-col items-center gap-2">
@@ -361,7 +390,7 @@ export default function AdminReferralsPage() {
         )}
       </div>
 
-      {/* Dispatch Gift Modal */}
+      {/* Dispatch Gift Modal: records gift item and tracking notes for a paid referral */}
       {selectedReferral && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
@@ -428,7 +457,7 @@ export default function AdminReferralsPage() {
         </div>
       )}
 
-      {/* Settings Modal */}
+      {/* Settings Modal: updates global flat/percentage discount and program active flag */}
       {showSettingsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">

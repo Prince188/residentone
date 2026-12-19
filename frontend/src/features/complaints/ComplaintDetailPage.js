@@ -1,3 +1,18 @@
+/**
+ * @file ComplaintDetailPage.js
+ * @description Detail view and status workflow screen for a single society complaint.
+ *
+ * Route: /complaints/:id (reads `id` via `useParams`).
+ * Store/API usage:
+ *  - `useSocietyStore` (`selectActiveMembership`, `selectActiveSociety`)
+ *  - `GET /societies/permissions` (determines `manage_complaints` override capability)
+ *  - `getComplaint(id)` & `updateComplaintStatus(id, status)` (`lib/complaints`)
+ *
+ * User flows:
+ *  1. Inspect complaint metadata (status, category, priority, public/private visibility, author, unit, assignee).
+ *  2. Users with `manage_complaints` permission can transition the complaint to any status in `STATUS_OPTIONS`.
+ *  3. Non-managers viewing a resolved/closed complaint can reopen it (status -> `reopened`).
+ */
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -5,6 +20,7 @@ import useSocietyStore, { selectActiveMembership, selectActiveSociety } from "..
 import { getComplaint, updateComplaintStatus, STATUS_UI, timeAgo, extractApiError } from "../../lib/complaints";
 import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
+// Target statuses managers can transition a complaint into (current status is filtered out in the UI).
 const STATUS_OPTIONS = ["open", "in_progress", "on_hold", "resolved", "closed"];
 
 export default function ComplaintDetailPage() {
@@ -12,6 +28,7 @@ export default function ComplaintDetailPage() {
   const queryClient = useQueryClient();
   const membership = useSocietyStore(selectActiveMembership);
   const activeSociety = useSocietyStore(selectActiveSociety);
+  // Resolve whether the active user's role has `manage_complaints`, honoring per-society overrides.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -20,11 +37,14 @@ export default function ComplaintDetailPage() {
   const canManageComplaints = hasPermission(membership?.role, "manage_complaints", permissionsQuery.data);
   const [error, setError] = useState("");
 
+  // Load the single complaint record by route param `id`.
   const query = useQuery({
     queryKey: ["complaints", id],
     queryFn: async () => (await getComplaint(id)).data.data,
   });
 
+  // Manager status transition mutation: updates the complaint on the server,
+  // invalidates the list/detail caches, and triggers a refetch for immediate UI sync.
   const statusMutation = useMutation({
     mutationFn: (status) => updateComplaintStatus(id, status).then((r) => r.data.data),
     onSuccess: () => {
@@ -34,6 +54,7 @@ export default function ComplaintDetailPage() {
     onError: (err) => setError(extractApiError(err, "Failed to update status.")),
   });
 
+  // Resident reopen flow: transitions a resolved or closed complaint back to `reopened`.
   const reopenMutation = useMutation({
     mutationFn: () => updateComplaintStatus(id, "reopened").then((r) => r.data.data),
     onSuccess: () => {
@@ -59,6 +80,7 @@ export default function ComplaintDetailPage() {
     );
   }
 
+  // Visual theme tokens for the current status and whether the resident-facing Reopen action is shown.
   const c = query.data;
   const ui = STATUS_UI[c.status] || STATUS_UI.open;
   const canReopen = !canManageComplaints && (c.status === "resolved" || c.status === "closed");
@@ -69,6 +91,7 @@ export default function ComplaintDetailPage() {
         <span className="material-symbols-outlined text-[16px]">arrow_back</span> Complaints
       </Link>
 
+      {/* Complaint summary card: status stripe, title, metadata pills, description, and assignee */}
       <article className={`relative overflow-hidden rounded-xl border p-5 pl-6 ${ui.card}`}>
         <span className={`absolute inset-y-0 left-0 w-1.5 ${ui.stripe}`} />
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -101,6 +124,7 @@ export default function ComplaintDetailPage() {
 
       {error && <p className="rounded-lg bg-error-container px-3 py-2 text-label-md text-on-error-container">{error}</p>}
 
+      {/* Workflow actions panel: status buttons for managers, Reopen button for residents on closed/resolved items */}
       <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4">
         <h3 className="text-body-md font-semibold text-on-surface">Actions</h3>
         {canManageComplaints ? (

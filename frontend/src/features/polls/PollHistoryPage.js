@@ -1,4 +1,23 @@
 ﻿/* eslint-disable */
+/**
+ * @file PollHistoryPage.js
+ * @description Archive page displaying concluded/closed society and wing polls along with
+ * final vote breakdowns, winning options, summary statistics, search/scope filtering, and
+ * optional deletion for authorized managers.
+ *
+ * Route: `/polls/history` (no route params).
+ * APIs / Stores:
+ *   - `useBadgeSeen("polls")` clears the unread badge indicator for polls on visit.
+ *   - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`) for society scoping & roles.
+ *   - `GET /societies/permissions` (`["society-permissions", societyId]`) to gate delete controls.
+ *   - `getPolls` (`["polls", societyId]`) fetched and filtered client-side to closed polls.
+ *   - `deletePoll` mutation invalidating `["polls"]`.
+ * User Flows:
+ *   1. Inspect summary stats (concluded polls, total votes cast, currently live polls).
+ *   2. Filter closed polls by scope (`all`, `society`, `wing`) or search question/option text.
+ *   3. Open `VotersModal` on non-secret polls with votes to see per-option voter lists.
+ *   4. Managers with `create_poll` can permanently delete archived poll records.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +28,8 @@ import { hasPermissionForMembership } from "../../lib/permissions";
 import useBadgeSeen from "../../hooks/useBadgeSeen";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
+// Modal showing per-option vote breakdowns and voter names for closed open polls.
+// Secret polls hide individual voter names to preserve ballot anonymity.
 function VotersModal({ poll, onClose }) {
   if (!poll) return null;
   const isSecret = poll.type === "secret";
@@ -70,6 +91,8 @@ function VotersModal({ poll, onClose }) {
   );
 }
 
+// Card representing a concluded poll with progress bars, highlighted winning option(s)
+// (ties share winner styling when `votes === maxVotes`), "Your Vote" badge, and footer actions.
 function ClosedPollCard({ poll, onDelete, onViewVoters, canManage }) {
   const isSecret = poll.type === "secret";
   const isWing = poll.scope === "wing" && poll.wing;
@@ -225,11 +248,13 @@ function ClosedPollCard({ poll, onDelete, onViewVoters, canManage }) {
 }
 
 export default function PollHistoryPage() {
+  // Mark the polls navigation badge as seen when the user visits the archive.
   useBadgeSeen("polls");
   const activeSociety = useSocietyStore(selectActiveSociety);
   const activeMembership = useSocietyStore(selectActiveMembership);
   const queryClient = useQueryClient();
 
+  // Check `create_poll` permission to determine whether delete buttons should appear.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -242,12 +267,14 @@ export default function PollHistoryPage() {
   const [scopeFilter, setScopeFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Reuse the shared `["polls", societyId]` cache so active and history pages stay consistent.
   const pollsQuery = useQuery({
     queryKey: ["polls", activeSociety?.id],
     queryFn: async () => (await getPolls()).data.data,
     enabled: Boolean(activeSociety),
   });
 
+  // Delete mutation: clears the confirmation modal and refreshes the cached polls list.
   const deleteMutation = useMutation({
     mutationFn: (pollId) => deletePoll(pollId).then((r) => r.data.data),
     onSuccess: () => {
@@ -256,11 +283,14 @@ export default function PollHistoryPage() {
     },
   });
 
+  // Isolate closed polls from the shared list before applying scope/search filters.
   const allPolls = pollsQuery.data || [];
   const closedPolls = useMemo(() => {
     return allPolls.filter((p) => p.isClosed || p.status === "closed");
   }, [allPolls]);
 
+  // Client-side filter combining scope tab ("all" | "society" | "wing") and case-insensitive
+  // substring search across both the poll question and its option labels.
   const filteredPolls = useMemo(() => {
     return closedPolls.filter((p) => {
       if (scopeFilter === "society" && (p.wing || p.scope === "wing")) return false;
@@ -275,6 +305,7 @@ export default function PollHistoryPage() {
     });
   }, [closedPolls, scopeFilter, searchQuery]);
 
+  // Aggregate total votes cast across all concluded polls for the overview banner.
   const totalVotesCast = useMemo(() => {
     return closedPolls.reduce((acc, p) => acc + (p.totalVotes || 0), 0);
   }, [closedPolls]);

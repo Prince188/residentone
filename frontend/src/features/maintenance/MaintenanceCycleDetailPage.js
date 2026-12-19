@@ -1,3 +1,18 @@
+/**
+ * MaintenanceCycleDetailPage
+ *
+ * Admin detail page (`/dues/cycles/:cycleId`) for inspecting a single billing
+ * cycle, filtering/searching/paginating unit payment statuses, editing cycle
+ * metadata, deleting unpaid cycles, and exporting an Excel report.
+ *
+ * - Route params: `:cycleId` path param.
+ * - Store/API usage: reads `activeSociety` and `membership` from `useSocietyStore`;
+ *   checks `manage_maintenance` via `/societies/permissions`; calls `getCycles`,
+ *   `getCycleUnits`, `updateCycle`, `deleteCycle`, and `exportMaintenanceExcel`.
+ * - User flows: filter houses by status pill or search query, click any house
+ *   card to record/undo payment at `/dues/:unitId?cycle=...`, edit due date (or
+ *   rates if no payments exist yet), delete an unpaid cycle, or download `.xlsx`.
+ */
 import { useMemo, useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +22,13 @@ import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
+/**
+ * HouseCard
+ *
+ * Compact per-unit status card rendered inside the cycle detail grid, showing
+ * occupancy icon, status badge, owner/renter label, billed amount, and date
+ * line (paid date when settled, otherwise due date).
+ */
 function HouseCard({ unit, cycle }) {
   const status = STATUS_UI[unit.status] || STATUS_UI.pending;
   const isSettled = ["paid", "late_paid"].includes(unit.status);
@@ -46,6 +68,14 @@ function HouseCard({ unit, cycle }) {
   );
 }
 
+/**
+ * EditCycleModal
+ *
+ * Modal dialog allowing admins to update a cycle's due date. When no payments
+ * have been recorded (`!hasPayments`), owner amount, renter amount, and late
+ * penalty can also be adjusted; otherwise billing amounts remain locked to
+ * preserve consistency with existing receipts.
+ */
 function EditCycleModal({ cycle, open, onClose, onSave, isSaving, hasPayments, error }) {
   const [dueDate, setDueDate] = useState(
     cycle?.dueDate ? new Date(cycle.dueDate).toISOString().slice(0, 10) : ""
@@ -54,6 +84,7 @@ function EditCycleModal({ cycle, open, onClose, onSave, isSaving, hasPayments, e
   const [renterAmount, setRenterAmount] = useState(cycle?.renterAmount || cycle?.amount || 0);
   const [lateCharge, setLateCharge] = useState(cycle?.lateCharge || 0);
 
+  // Re-sync local form fields whenever the selected cycle changes or modal reopens.
   useEffect(() => {
     if (cycle) {
       setDueDate(cycle.dueDate ? new Date(cycle.dueDate).toISOString().slice(0, 10) : "");
@@ -67,6 +98,8 @@ function EditCycleModal({ cycle, open, onClose, onSave, isSaving, hasPayments, e
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    // Always allow due-date adjustments; only include rate/penalty fields when
+    // no payments have been collected for this cycle yet.
     const payload = { dueDate };
     if (!hasPayments) {
       payload.ownerAmount = Number(ownerAmount);
@@ -199,6 +232,8 @@ export default function MaintenanceCycleDetailPage() {
   const [deletingCycle, setDeletingCycle] = useState(false);
   const [actionError, setActionError] = useState("");
 
+  // Debounce search text by 300ms before triggering a server-side query and
+  // reset pagination back to page 1 whenever the search term updates.
   useEffect(() => {
     const t = setTimeout(() => {
       setDebouncedSearch(search);
@@ -207,6 +242,7 @@ export default function MaintenanceCycleDetailPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+  // Load effective role permissions to gate editing, deletion, and Excel export.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -215,6 +251,7 @@ export default function MaintenanceCycleDetailPage() {
   });
   const canManage = hasPermission(membership?.role, "manage_maintenance", permissionsQuery.data);
 
+  // Fetch all society cycles and locate the active cycle matching `:cycleId`.
   const cyclesQuery = useQuery({
     queryKey: ["maintenance", "cycles", activeSociety?.id],
     queryFn: async () => (await getCycles()).data.data,
@@ -227,6 +264,8 @@ export default function MaintenanceCycleDetailPage() {
     return list.find((c) => c.id === cycleId) || null;
   }, [cyclesQuery.data, cycleId]);
 
+  // Fetch paginated per-unit statuses across all wings (`allWings: true`),
+  // along with aggregate status counts and cycle summary statistics.
   const unitsQuery = useQuery({
     queryKey: ["maintenance", "cycle-units", cycle?.id, filter, debouncedSearch, page],
     queryFn: async () => {
@@ -257,8 +296,12 @@ export default function MaintenanceCycleDetailPage() {
   const pagination = unitsQuery.data?.pagination || { page: 1, totalPages: 1, totalCount: 0, hasNextPage: false, hasPrevPage: false };
 
 
+  // Lock destructive actions (delete cycle and editing rates) once any unit
+  // has been paid on time or late.
   const hasPayments = (counts.paid + counts.late_paid) > 0;
 
+  // Update cycle due date (and amounts/late charge if unpaid), then refresh
+  // both the cycle list and this cycle's unit status cache.
   const updateMutation = useMutation({
     mutationFn: (payload) => updateCycle(cycleId, payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -270,6 +313,7 @@ export default function MaintenanceCycleDetailPage() {
     onError: (err) => setActionError(extractApiError(err, "Failed to update cycle")),
   });
 
+  // Delete an unpaid billing cycle, invalidate cached cycles, and return to History.
   const deleteMutation = useMutation({
     mutationFn: () => deleteCycle(cycleId).then((r) => r.data.data),
     onSuccess: () => {
@@ -280,6 +324,8 @@ export default function MaintenanceCycleDetailPage() {
     onError: (err) => setActionError(extractApiError(err, "Failed to delete cycle")),
   });
 
+  // Apply instant client-side filtering on the current fetched page so typing
+  // feels responsive before the debounced server query completes.
   const filtered = useMemo(() => {
     let list = units;
     if (filter !== "all") list = list.filter((u) => u.status === filter);
@@ -290,6 +336,13 @@ export default function MaintenanceCycleDetailPage() {
     return list;
   }, [units, search, filter]);
 
+  /**
+   * handleExport
+   *
+   * Requests the generated `.xlsx` workbook from the backend, extracts the
+   * filename from `Content-Disposition` if provided, triggers a browser file
+   * download via an object URL, and parses JSON error blobs on failure.
+   */
   const handleExport = async () => {
     if (!cycle) return;
     try {
@@ -361,6 +414,7 @@ export default function MaintenanceCycleDetailPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Header: back link, cycle period/wing badge, BHK rate chips, and action buttons */}
       <section className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link to="/dues/history" className="mb-1 inline-flex items-center gap-1 text-label-md text-on-surface-variant no-underline hover:text-primary">
@@ -431,10 +485,12 @@ export default function MaintenanceCycleDetailPage() {
         </div>
       </section>
 
+      {/* Transient error/success banners for cycle mutations and Excel export */}
       {actionError && <p className="rounded-lg bg-error-container p-3 text-body-sm text-on-error-container">{actionError}</p>}
       {exportMsg && <div className="rounded-lg bg-emerald-50 px-3 py-2 text-body-sm text-emerald-800">{exportMsg}</div>}
       {exportErr && <div className="rounded-lg bg-error-container px-3 py-2 text-body-sm text-on-error-container">{exportErr}</div>}
 
+      {/* Status filter pills (desktop) / dropdown (mobile) and debounced search input */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <div className="hidden sm:flex flex-wrap gap-2">
@@ -518,6 +574,7 @@ export default function MaintenanceCycleDetailPage() {
         </div>
       )}
 
+      {/* Paginated house cards grid with previous/next controls */}
       {filtered.length > 0 && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -559,6 +616,7 @@ export default function MaintenanceCycleDetailPage() {
         </>
       )}
 
+      {/* Edit cycle modal and destructive delete confirmation dialog */}
       <EditCycleModal
         cycle={cycle}
         open={editingCycle}

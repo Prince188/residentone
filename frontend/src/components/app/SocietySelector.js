@@ -1,12 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import useSocietyStore from "../../stores/society.store";
 
+/**
+ * Small checkmark glyph indicating the currently active society inside the selector listbox.
+ */
 function CheckIcon({ className = "" }) {
   return (
     <span className={`material-symbols-outlined text-[20px] ${className}`}>check</span>
   );
 }
 
+/**
+ * Dropdown switcher allowing residents and society admins who belong to multiple societies
+ * to change their active society context across the authenticated portal.
+ *
+ * Layout role:
+ * - Rendered in the center slot of `Header` for non-super-admin users.
+ * - Updates `activeSocietyId` in `useSocietyStore`, which also triggers `AppLayout` to
+ *   reconnect its Socket.IO room and refresh scoped queries.
+ *
+ * Props: None (reads and writes society selection directly from `useSocietyStore`).
+ * Consumers: `src/components/app/Header.js`.
+ */
 export default function SocietySelector() {
   const societies = useSocietyStore((state) => state.societies);
   const activeSocietyId = useSocietyStore((state) => state.activeSocietyId);
@@ -15,11 +30,14 @@ export default function SocietySelector() {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
 
+  // Resolve the currently selected membership, society metadata, and first assigned unit label.
   const activeMembership =
     societies.find((s) => s.society.id === activeSocietyId) || null;
   const activeSociety = activeMembership?.society || null;
   const activeUnit = activeMembership?.units?.[0] || null;
 
+  // Close the dropdown on outside pointer clicks or Escape key presses while open,
+  // and remove global document listeners immediately once closed or unmounted.
   useEffect(() => {
     if (!isOpen) return;
 
@@ -40,6 +58,7 @@ export default function SocietySelector() {
     };
   }, [isOpen]);
 
+  // Switch the active society context and collapse the listbox.
   const handleSelect = (societyId) => {
     setActiveSociety(societyId);
     setIsOpen(false);
@@ -47,6 +66,7 @@ export default function SocietySelector() {
 
   return (
     <div ref={containerRef} className="relative">
+      {/* Trigger button displaying the active society name and primary unit label */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
@@ -75,6 +95,7 @@ export default function SocietySelector() {
         </span>
       </button>
 
+      {/* Dropdown listbox enumerating every society membership for the signed-in user */}
       {isOpen && (
         <div
           role="listbox"

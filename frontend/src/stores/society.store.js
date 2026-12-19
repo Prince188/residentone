@@ -1,3 +1,24 @@
+/**
+ * Persisted Zustand store for active society selection and membership context.
+ *
+ * Responsibilities:
+ * - Holds the authenticated user's society memberships (`societies`) and tracks
+ *   which society is currently active (`activeSocietyId`).
+ * - Synchronizes `activeSocietyId` with the Axios client header helper
+ *   (`setActiveSocietyId` in `src/lib/api.js`) so backend requests are scoped
+ *   to the selected society.
+ * - Invalidates React Query caches whenever the active society or its
+ *   subscription metadata changes so stale cross-society data is never shown.
+ * - Supports "super admin impersonation/management mode", injecting a virtual
+ *   membership entry so platform admins can operate inside any society UI.
+ * - Controls the global subscription upgrade modal (`isUpgradeModalOpen`).
+ *
+ * Persistence edge cases:
+ * - Persists `activeSocietyId` and `isSuperAdminManaging` under the
+ *   `"residentone.active-society"` localStorage key.
+ * - Persists `societies` ONLY while `isSuperAdminManaging` is true, allowing
+ *   a super admin's virtual society context to survive browser refreshes.
+ */
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import api, { setActiveSocietyId } from "../lib/api";
@@ -12,9 +33,20 @@ const useSocietyStore = create(
       status: "idle",
       isUpgradeModalOpen: false,
 
+      /** Opens/closes the subscription plan upgrade modal globally. */
       openUpgradeModal: () => set({ isUpgradeModalOpen: true }),
       closeUpgradeModal: () => set({ isUpgradeModalOpen: false }),
 
+      /**
+       * Fetches the user's memberships from `/memberships/my-societies` and
+       * reconciles `activeSocietyId`.
+       *
+       * Selection priority:
+       * 1. If a super admin is already managing a society, keep that virtual
+       *    context intact and return early.
+       * 2. Keep the persisted `activeSocietyId` if the user still belongs to it.
+       * 3. Otherwise default to the first available society, or `null` if none.
+       */
       loadMySocieties: async () => {
         set({ status: "loading" });
         try {
@@ -49,6 +81,11 @@ const useSocietyStore = create(
         }
       },
 
+      /**
+       * Switches the active society to another authorized membership, updates
+       * the API header context, and invalidates all React Query caches so
+       * mounted pages refetch data for the newly selected society.
+       */
       setActiveSociety: (societyId) => {
         const { societies, activeSocietyId } = get();
         const target = societies.find((s) => s.society.id === societyId);
@@ -60,6 +97,12 @@ const useSocietyStore = create(
         queryClient.invalidateQueries();
       },
 
+      /**
+       * Enters a society in super-admin management mode by prepending a virtual
+       * membership record (granting `super_admin` + `society_admin` roles with
+       * no bound units). Replaces any prior entry with the same id to avoid
+       * duplicates, switches API headers, and invalidates cached queries.
+       */
       enterSocietyAsSuperAdmin: (society) => {
         const socId = society.id || society._id;
         const virtualEntry = {
@@ -95,6 +138,11 @@ const useSocietyStore = create(
         queryClient.invalidateQueries();
       },
 
+      /**
+       * Patches subscription/billing fields on the active society inside local
+       * state (checking both `id` and `_id`) and invalidates queries so gated
+       * features reflect plan upgrades immediately without a full reload.
+       */
       updateActiveSocietySubscription: (updates) => {
         const { societies, activeSocietyId } = get();
         const nextSocieties = societies.map((s) => {
@@ -113,6 +161,10 @@ const useSocietyStore = create(
         queryClient.invalidateQueries();
       },
 
+      /**
+       * Leaves super-admin society management mode by clearing the active
+       * society header and flag, then invalidating React Query caches.
+       */
       exitSuperAdminSocietyMode: () => {
         setActiveSocietyId(null);
         set({
@@ -122,6 +174,11 @@ const useSocietyStore = create(
         queryClient.invalidateQueries();
       },
 
+      /**
+       * Fully clears society context, resets status back to `"idle"` (so the
+       * next login re-hydrates via `AuthProvider`), and purges React Query's
+       * entire cache to prevent cross-account data leaks.
+       */
       reset: () => {
         setActiveSocietyId(null);
         set({ societies: [], activeSocietyId: null, isSuperAdminManaging: false, status: "idle" });
@@ -130,6 +187,8 @@ const useSocietyStore = create(
     }),
     {
       name: "residentone.active-society",
+      // Avoid caching regular users' full membership lists in localStorage;
+      // only persist `societies` when a super admin is managing a virtual entry.
       partialize: (state) => ({
         activeSocietyId: state.activeSocietyId,
         isSuperAdminManaging: state.isSuperAdminManaging,
@@ -139,13 +198,22 @@ const useSocietyStore = create(
   )
 );
 
+// ---------------------------------------------------------------------------
+// Store Selectors
+// Reusable derived selectors to keep consuming components concise and aligned.
+// ---------------------------------------------------------------------------
+
+/** Returns all membership entries currently available in the store. */
 export const selectAvailableSocieties = (state) => state.societies;
 
+/** Returns the membership entry matching `activeSocietyId`, or `null`. */
 export const selectActiveMembership = (state) =>
   state.societies.find((s) => s.society.id === state.activeSocietyId) || null;
 
+/** Returns the active society metadata object, or `null` if none is selected. */
 export const selectActiveSociety = (state) => selectActiveMembership(state)?.society || null;
 
+/** Returns the user's first linked unit in the active society, or `null`. */
 export const selectPrimaryUnit = (state) => {
   const membership = selectActiveMembership(state);
   return membership?.units?.[0] || null;

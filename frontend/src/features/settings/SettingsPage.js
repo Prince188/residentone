@@ -1,3 +1,23 @@
+/**
+ * @file SettingsPage.js
+ * @description Account settings and security center organized into three tabs:
+ * Security & Password, Notification Preferences, and Session & Devices.
+ *
+ * API & store usage:
+ * - Uses React Query mutations with `changePassword` and `deleteAccount` from
+ *   `../../lib/userSettings`, formatting errors via `extractApiError`.
+ * - Reads `logout` from `useAuthStore` to clear authentication state on sign-out
+ *   or after permanent account deletion, redirecting to `/login`.
+ * - Persists notification alert toggles locally in `localStorage` under the
+ *   `residentone_notification_prefs` key.
+ *
+ * User flows:
+ * - Change password with visibility toggles and a live 3-tier strength meter.
+ * - Permanently delete account via password-confirmed danger-zone modal.
+ * - Toggle alert categories for notices, maintenance, complaints, amenities,
+ *   polls, and visitor gate entries.
+ * - Inspect the active browser session and log out.
+ */
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
@@ -5,6 +25,7 @@ import useAuthStore from "../../stores/auth.store";
 import { changePassword, deleteAccount, extractApiError } from "../../lib/userSettings";
 
 export default function SettingsPage() {
+  // Active tab selection plus password form values, visibility toggles, and banners
   const [activeTab, setActiveTab] = useState("security"); // "security" | "notifications" | "session"
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -15,7 +36,8 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Notification Preferences (stored in localStorage or user settings)
+  // Notification Preferences (stored in localStorage or user settings).
+  // Lazily initialized once on mount with all categories enabled by default.
   const [preferences, setPreferences] = useState(() => {
     const saved = localStorage.getItem("residentone_notification_prefs");
     if (saved) {
@@ -39,6 +61,8 @@ export default function SettingsPage() {
   const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
 
+  // Flips a single notification category flag, immediately persists the full
+  // preferences object to localStorage, and displays a brief "saved" pill.
   const handleTogglePref = (key) => {
     setPreferences((prev) => {
       const updated = { ...prev, [key]: !prev[key] };
@@ -49,6 +73,8 @@ export default function SettingsPage() {
     });
   };
 
+  // Mutation: Validates current/new password fields client-side before sending
+  // the update request. Clears all password inputs and errors on success.
   const changePasswordMutation = useMutation({
     mutationFn: async () => {
       if (!currentPassword) throw new Error("Please enter your current password.");
@@ -71,6 +97,7 @@ export default function SettingsPage() {
     },
   });
 
+  // Form submit wrapper that clears prior alerts and triggers the password mutation
   const handleSubmitPassword = (e) => {
     e.preventDefault();
     setError("");
@@ -78,17 +105,20 @@ export default function SettingsPage() {
     changePasswordMutation.mutate();
   };
 
+  // Clears auth store session state and routes the user back to the login screen
   const handleLogout = () => {
     logout();
     navigate("/login");
   };
 
-  // Delete Account State & Mutation
+  // Delete Account State & Mutation (requires password re-entry inside a modal)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteConfirmPassword, setDeleteConfirmPassword] = useState("");
   const [showDeletePassword, setShowDeletePassword] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
+  // Calls the destructive account-deletion endpoint with the confirmed password;
+  // on success, immediately signs out and redirects to login.
   const deleteAccountMutation = useMutation({
     mutationFn: async () => {
       return deleteAccount({ password: deleteConfirmPassword });
@@ -102,6 +132,7 @@ export default function SettingsPage() {
     },
   });
 
+  // Resets confirmation modal fields and error state each time the modal opens
   const handleOpenDeleteModal = () => {
     setDeleteConfirmPassword("");
     setDeleteError("");
@@ -109,13 +140,15 @@ export default function SettingsPage() {
     setIsDeleteModalOpen(true);
   };
 
+  // Handles submission of the permanent account deletion confirmation form
   const handleConfirmDeleteAccount = (e) => {
     e.preventDefault();
     setDeleteError("");
     deleteAccountMutation.mutate();
   };
 
-  // Password strength calculation
+  // Computes a 1-3 strength rating based on length, uppercase letters, digits,
+  // and special characters, returning Tailwind utility classes for the meter UI.
   const getPasswordStrength = (pass) => {
     if (!pass) return { score: 0, label: "", color: "" };
     let score = 0;
@@ -134,7 +167,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      {/* Header */}
+      {/* Header: Back link to dashboard and page heading */}
       <div>
         <Link
           to="/dashboard"
@@ -154,7 +187,7 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      {/* Tabs */}
+      {/* Tabs: Horizontal switcher for Security, Notifications, and Session sections */}
       <div className="flex border-b border-outline-variant/60 gap-4 sm:gap-6 overflow-x-auto pb-0.5 scrollbar-thin">
         <button
           type="button"
@@ -196,7 +229,7 @@ export default function SettingsPage() {
         </button>
       </div>
 
-      {/* TAB 1: Security & Password */}
+      {/* TAB 1: Security & Password (status banner, password change form, and danger zone) */}
       {activeTab === "security" && (
         <div className="space-y-6">
           {/* Security Banner */}
@@ -214,7 +247,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* Change Password Card */}
+          {/* Change Password Card: Controlled form with visibility toggles and strength bar */}
           <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-7 shadow-sm">
             <h2 className="text-title-md font-bold text-on-surface flex items-center gap-2">
               <span className="material-symbols-outlined text-primary">key</span>
@@ -372,7 +405,7 @@ export default function SettingsPage() {
             </form>
           </div>
 
-          {/* Danger Zone: Delete Account */}
+          {/* Danger Zone: Delete Account trigger opening password-confirmed modal */}
           <div className="rounded-2xl border border-error/30 bg-error/5 p-5 sm:p-7 shadow-sm">
             <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
               <div>
@@ -397,7 +430,7 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* TAB 2: Notification Preferences */}
+      {/* TAB 2: Notification Preferences (localStorage-backed per-category alert toggles) */}
       {activeTab === "notifications" && (
         <div className="space-y-6">
           <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-7 shadow-sm space-y-6">
@@ -565,7 +598,7 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* TAB 3: Session & Devices */}
+      {/* TAB 3: Session & Devices (current JWT browser session info and logout button) */}
       {activeTab === "session" && (
         <div className="space-y-6">
           <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-7 shadow-sm space-y-5">
@@ -607,7 +640,7 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Delete Account Modal */}
+      {/* Delete Account Modal: Password-gated confirmation for permanent removal */}
       {isDeleteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-6 shadow-xl border border-outline-variant animate-in fade-in zoom-in-95">

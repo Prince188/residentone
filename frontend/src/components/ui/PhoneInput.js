@@ -7,6 +7,40 @@ import {
   validatePhoneNumber,
 } from "../../lib/countries";
 
+/**
+ * International phone number input with a searchable country-code selector, pinned popular
+ * countries, smart paste parsing, digit counter badge, and validation metadata.
+ *
+ * For backward compatibility with existing APIs, Indian numbers (`code === "IN"`) emit bare
+ * national digits while all other countries emit `${dialCode}${nationalDigits}`.
+ *
+ * Variants (`size`): `"sm"`, `"md"` (default), `"lg"`.
+ * Consumers: `RegisterPage`, `FamilyMembersPage`, `AssignHouseModal`, `HouseDetailPage`,
+ * `HouseInvitePage`, `ProfilePage`, `SocietyFormFields`, `ManageStaffPage`, `GateTerminalPage`,
+ * `PreApproveModal`.
+ *
+ * @param {object} props
+ * @param {string} [props.value=""] - Controlled phone string (national digits or E.164-like `+code...`).
+ * @param {(event: object) => void} [props.onChange] - Receives a synthetic event carrying both `target.*` and top-level `value`, `nationalNumber`, `country`, `isValid`.
+ * @param {string} [props.countryCode] - Optional controlled ISO country code (e.g. `"IN"`, `"AE"`).
+ * @param {(code: string) => void} [props.onCountryChange] - Called when the user selects or pastes a different country.
+ * @param {string} [props.defaultCountry="IN"] - Fallback country code when `countryCode` and `value` omit one.
+ * @param {boolean} [props.disabled=false] - Disables both country dropdown trigger and number input.
+ * @param {boolean} [props.required=false] - Marks input required and renders a red asterisk on the label.
+ * @param {string} [props.id] - Input element ID (defaults to `name`).
+ * @param {string} [props.name="phone"] - Input element name attribute.
+ * @param {string} [props.placeholder] - Placeholder text (defaults to `"Enter mobile number"`).
+ * @param {string} [props.label] - Optional visible label above the control.
+ * @param {string} [props.error] - Validation error text; styles border red and suppresses `helperText`.
+ * @param {string} [props.helperText] - Secondary hint displayed when `error` is absent.
+ * @param {boolean} [props.showDigitCounter=true] - Shows `current/max` counter or green checkmark icon inside input.
+ * @param {string} [props.className=""] - Outer wrapper classes.
+ * @param {string} [props.inputClassName=""] - Extra classes applied to the unified bordered input box.
+ * @param {boolean} [props.autoFocus=false] - Passed through to the national number `<input>`.
+ * @param {"sm"|"md"|"lg"} [props.size="md"] - Controls vertical padding and font size of trigger and input.
+ */
+
+// Frequently used ISO country codes pinned to the top of the picker when the search query is empty.
 const PINNED_COUNTRY_CODES = ["IN", "AE", "US", "GB", "SG", "CA", "AU", "SA", "QA", "OM"];
 
 export default function PhoneInput({
@@ -44,7 +78,7 @@ export default function PhoneInput({
   const dropdownRef = useRef(null);
   const searchInputRef = useRef(null);
 
-  // Sync internal state when external value or countryCode changes
+  // Keep internal country state aligned when the parent controls `countryCode` explicitly.
   useEffect(() => {
     if (countryCode) {
       const c = getCountryByCode(countryCode);
@@ -52,6 +86,8 @@ export default function PhoneInput({
     }
   }, [countryCode]);
 
+  // Re-parse external `value` updates (e.g. form reset or async prefill) into national digits
+  // and inferred country without looping on internal keystroke changes.
   useEffect(() => {
     const p = parsePhoneNumber(value, selectedCountry.code);
     if (p.nationalNumber !== nationalNumber) {
@@ -77,14 +113,14 @@ export default function PhoneInput({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isDropdownOpen]);
 
-  // Focus search input when dropdown opens
+  // Delay search input focus slightly so the popover finishes mounting before receiving focus.
   useEffect(() => {
     if (isDropdownOpen && searchInputRef.current) {
       setTimeout(() => searchInputRef.current?.focus(), 50);
     }
   }, [isDropdownOpen]);
 
-  // Filter countries by search query
+  // Match country name, dial code, or ISO code against the trimmed search query.
   const filteredCountries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return COUNTRIES;
@@ -96,11 +132,14 @@ export default function PhoneInput({
     );
   }, [searchQuery]);
 
+  // Surface pinned popular countries at the top only while the user is not actively searching.
   const pinnedCountries = useMemo(() => {
     if (searchQuery.trim()) return [];
     return COUNTRIES.filter((c) => PINNED_COUNTRY_CODES.includes(c.code));
   }, [searchQuery]);
 
+  // Sanitize input to digits capped at the country's max length, validate, and emit a dual-shape
+  // payload compatible with both standard `e.target.value` handlers and richer phone callbacks.
   const emitChange = (newDigits, country) => {
     const targetCountry = country || selectedCountry;
     // Strip non-digits and cap at max allowed
@@ -135,6 +174,7 @@ export default function PhoneInput({
     }
   };
 
+  // Update selected country, close the dropdown, notify parent, and trim existing digits if needed.
   const handleCountrySelect = (country) => {
     setSelectedCountry(country);
     setIsDropdownOpen(false);
@@ -146,11 +186,13 @@ export default function PhoneInput({
     emitChange(trimmed, country);
   };
 
+  // Forward raw keystrokes through `emitChange` to strip formatting characters and enforce length limits.
   const handleInputChange = (e) => {
     let inputVal = e.target.value;
     emitChange(inputVal, selectedCountry);
   };
 
+  // Intercept paste events to auto-detect international dial codes (e.g. "+971 50...") and switch countries automatically.
   const handlePaste = (e) => {
     e.preventDefault();
     const pasted = e.clipboardData.getData("text");

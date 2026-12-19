@@ -1,26 +1,48 @@
+/**
+ * @file AdminAnalyticsPage.js
+ * @description Superadmin historical platform analytics page displaying multi-year
+ * revenue, society onboarding, housing unit scaling, and transaction volume trends.
+ *
+ * API & State:
+ * - Fetches aggregated monthly telemetry via `getHistoricalAnalytics` (`src/lib/societies.js`)
+ *   managed by TanStack Query keyed on `[startYear, endYear]`.
+ * - Reads and updates the `chart` URL search param so admins can jump directly to a
+ *   specific metric view from the dashboard.
+ *
+ * Admin Workflow:
+ * - Select a year window (or use quick presets), switch between the four bar-chart
+ *   metrics, hover/click bars to inspect individual months, and review the reverse-
+ *   chronological monthly ledger table below.
+ */
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getHistoricalAnalytics } from "../../lib/societies";
 
+/** Formats a numeric amount into Indian Rupee notation (e.g. ₹1,25,000). */
 function formatCurrency(amount = 0) {
   return "₹" + Number(amount || 0).toLocaleString("en-IN");
 }
 
 export default function AdminAnalyticsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  // Seed the initial metric tab from `?chart=...` when navigated from dashboard cards.
   const initialChart = searchParams.get("chart") || "revenue";
 
   const [activeTab, setActiveTab] = useState(initialChart); // 'revenue' | 'societies' | 'units' | 'transactions'
   const [startYear, setStartYear] = useState(2024);
   const [endYear, setEndYear] = useState(2026);
+  // Tracks which timeline bar is currently inspected; null defaults to the latest month.
   const [selectedMonthIdx, setSelectedMonthIdx] = useState(null);
 
+  // Query monthly historical telemetry from the backend whenever the selected year range
+  // changes. The API returns `{ summary, timeline, timeRange }`.
   const analyticsQuery = useQuery({
     queryKey: ["superadmin-historical-analytics", startYear, endYear],
     queryFn: async () => (await getHistoricalAnalytics({ startYear, endYear })).data.data,
   });
 
+  // Safe fallbacks keep charts and KPI tiles rendered cleanly before the response arrives.
   const data = analyticsQuery.data || {
     summary: {},
     timeline: [],
@@ -30,12 +52,15 @@ export default function AdminAnalyticsPage() {
   const timeline = data.timeline || [];
   const summary = data.summary || {};
 
-  // Find maximum values for scaling bars
+  // Compute per-metric ceiling values (floored at 1 to avoid division by zero) so each
+  // bar's percentage height scales relative to the highest month in the active window.
   const maxRevenue = Math.max(1, ...timeline.map((t) => t.totalRevenue || 0));
   const maxCumulativeSocieties = Math.max(1, ...timeline.map((t) => t.cumulativeSocieties || 0));
   const maxCumulativeUnits = Math.max(1, ...timeline.map((t) => t.cumulativeUnits || 0));
   const maxTransactions = Math.max(1, ...timeline.map((t) => t.transactionCount || 0));
 
+  // Resolve the month shown in the inspection pill; fall back to the most recent entry
+  // if no bar has been hovered/selected or the index is out of bounds after a range change.
   const activeMonth = selectedMonthIdx !== null && timeline[selectedMonthIdx]
     ? timeline[selectedMonthIdx]
     : timeline[timeline.length - 1] || {};
@@ -64,7 +89,7 @@ export default function AdminAnalyticsPage() {
           </p>
         </div>
 
-        {/* Time Period / Year Range Filter Controls */}
+        {/* Time Period / Year Range Filter Controls: explicit dropdowns plus quick presets */}
         <div className="flex items-center gap-2.5 rounded-2xl border border-outline-variant bg-surface-container-lowest p-2 shadow-sm">
           <span className="material-symbols-outlined text-[20px] text-primary ml-1">date_range</span>
           <span className="text-label-sm font-bold text-on-surface-variant">Period:</span>
@@ -118,7 +143,7 @@ export default function AdminAnalyticsPage() {
         </div>
       </div>
 
-      {/* Summary KPI Ribbon for Selected Time Range */}
+      {/* Summary KPI Ribbon for Selected Time Range: six headline metrics aggregated server-side */}
       <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
         <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-4 shadow-sm">
           <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Range Revenue</span>
@@ -243,7 +268,7 @@ export default function AdminAnalyticsPage() {
           </div>
         </div>
 
-        {/* Dynamic Expanded Chart Canvas */}
+        {/* Dynamic Expanded Chart Canvas: CSS-height scaled bar chart with interactive month selection */}
         {analyticsQuery.isLoading ? (
           <div className="h-72 flex items-center justify-center text-body-md text-on-surface-variant">
             Loading historical data from MongoDB...
@@ -256,6 +281,8 @@ export default function AdminAnalyticsPage() {
           <div className="space-y-4">
             <div className="flex h-64 items-end gap-1.5 sm:gap-2 overflow-x-auto pb-2 pt-8">
               {timeline.map((item, idx) => {
+                // Derive bar height, palette, and tooltip label based on the active metric tab.
+                // Minimum visible height (6%, or 2% for zero-revenue months) keeps bars clickable.
                 let heightPercent = 6;
                 let barColor = "bg-primary/20 hover:bg-primary/40";
                 let activeColor = "bg-gradient-to-t from-primary via-primary to-primary-container shadow-md";
@@ -329,7 +356,7 @@ export default function AdminAnalyticsPage() {
         )}
       </div>
 
-      {/* Complete Historical Monthly Breakdown Table */}
+      {/* Complete Historical Monthly Breakdown Table: reverse-chronological copy of timeline */}
       <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 sm:p-7 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-outline-variant/60 pb-3">
           <div>

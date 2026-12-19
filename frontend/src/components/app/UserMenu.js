@@ -7,6 +7,19 @@ import { getUnreadNotificationCount } from "../../lib/notifications";
 import sound from "../../lib/sound";
 import MyReferralsModal from "../../features/profile/MyReferralsModal";
 
+/**
+ * Account avatar trigger and dropdown menu positioned on the right edge of the portal `Header`.
+ *
+ * Layout role:
+ * - Provides quick access to Profile, the Refer & Earn modal, Notifications (with unread badge),
+ *   Settings, and Logout.
+ * - On tablet/mobile viewports (`< lg`), absorbs the unread notification indicator on the avatar
+ *   and exposes an inline Sound Alerts toggle since those header icons are hidden below `lg`.
+ *
+ * Props: None (reads auth/society stores, polls unread count via TanStack Query, and listens to
+ * global audio mute state).
+ * Consumers: `src/components/app/Header.js`.
+ */
 export default function UserMenu() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
@@ -19,10 +32,12 @@ export default function UserMenu() {
   const [isMuted, setIsMuted] = useState(sound.isMuted());
   const containerRef = useRef(null);
 
+  // Stay synced with global audio mute changes made from the desktop header toggle.
   useEffect(() => {
     return sound.subscribeMute((muted) => setIsMuted(muted));
   }, []);
 
+  // Toggle sound alerts without bubbling up to close the menu, playing a chime when unmuting.
   const handleToggleSound = (e) => {
     e.stopPropagation();
     const next = sound.toggleMute();
@@ -31,7 +46,8 @@ export default function UserMenu() {
     }
   };
 
-  // Unread notification count query (shared cache with NotificationBell)
+  // Poll unread notifications every 30s (shares cache key with `NotificationBell` and is
+  // invalidated instantaneously by `AppLayout` Socket.IO notification events).
   const countQuery = useQuery({
     queryKey: ["notifications-unread-count", activeSocietyId],
     queryFn: async () => {
@@ -43,6 +59,7 @@ export default function UserMenu() {
   });
   const unreadCount = countQuery.data || 0;
 
+  // Close the dropdown menu on outside clicks or Escape presses while open.
   useEffect(() => {
     if (!isOpen) return;
 
@@ -63,16 +80,19 @@ export default function UserMenu() {
     };
   }, [isOpen]);
 
+  // Close the menu, clear auth session state, and route back to the login screen.
   const handleLogout = () => {
     setIsOpen(false);
     logout();
     navigate("/login");
   };
 
+  // Display only the first token of the user's name in the header chip (fallback "Account").
   const firstName = user?.name?.split(" ")[0] || "Account";
 
   return (
     <div ref={containerRef} className="relative">
+      {/* Avatar button with mobile-only unread notification pulse badge */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
@@ -113,6 +133,7 @@ export default function UserMenu() {
         </span>
       </button>
 
+      {/* Account action dropdown menu */}
       {isOpen && (
         <div
           role="menu"

@@ -1,3 +1,20 @@
+/**
+ * VerifyReceiptPage
+ *
+ * Public/in-app verification tool for checking the authenticity of digital
+ * society receipts (maintenance bills, donations, transfer fees, and vouchers)
+ * via receipt number, QR code payload/link, or signed JWT token.
+ *
+ * Route: /verify (optional query params: `?t=` or `?token=` for auto-verify).
+ * Store: `useSocietyStore` (passes active `societyId` for cross-society checks).
+ * API: `verifyReceiptToken(token, societyId)` and `parseQrPayload(rawInput)`.
+ *
+ * User flows:
+ * - Scanning a QR code opens the URL with `?t=`/`?token=` and verifies on mount.
+ * - Users can also manually enter a receipt number or paste a QR URL/JWT.
+ * - Displays distinct states for authentic, voided/reversed, wrong-society,
+ *   and not-found receipts.
+ */
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import useSocietyStore, { selectActiveSociety } from "../../stores/society.store";
@@ -28,6 +45,8 @@ export default function VerifyReceiptPage() {
     }
   }, [searchParams]);
 
+  // Extract any QR token/receipt code from the input URL or text and validate it
+  // against the backend, mapping HTTP/error codes into specific alert banners.
   const performVerification = async (rawInput) => {
     if (!rawInput.trim()) return;
     setLoading(true);
@@ -64,11 +83,13 @@ export default function VerifyReceiptPage() {
     }
   };
 
+  // Submit handler for manual receipt number or pasted QR token lookups.
   const handleFormSubmit = (e) => {
     e.preventDefault();
     performVerification(inputVal);
   };
 
+  // Treat explicitly voided, cancelled, or invalid receipts under the warning header.
   const isVoided = result?.isVoided || result?.status === "voided" || result?.valid === false;
 
   return (

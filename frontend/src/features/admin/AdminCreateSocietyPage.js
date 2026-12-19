@@ -1,3 +1,15 @@
+/**
+ * @file AdminCreateSocietyPage.js
+ * @description Superadmin manual society onboarding page. Reuses the shared
+ * `SocietyFormFields` component to register a society directly as active without going
+ * through the self-service approval/payment flow.
+ *
+ * API & Navigation:
+ * - Validates fields client-side with `validateSocietyForm` and maps values via `toApiPayload`.
+ * - Submits via `createSocietyManually` (`src/lib/societies.js`), surfacing field-level
+ *   and top-level API errors through `extractFieldErrors` / `extractApiError`.
+ * - Navigates to the newly created society's detail page (or falls back to the list view).
+ */
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -18,12 +30,16 @@ export default function AdminCreateSocietyPage() {
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState("");
 
+  // Updates a single form field while clearing its inline validation message and any
+  // stale banner error so admins receive immediate feedback as they correct inputs.
   const handleChange = (field, value) => {
     setValues((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
     if (formError) setFormError("");
   };
 
+  // Runs client-side validation before posting the normalized payload. On failure,
+  // merges server field errors into local state so offending inputs stay highlighted.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
@@ -53,6 +69,7 @@ export default function AdminCreateSocietyPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Page header with back navigation to the admin societies directory */}
       <div>
         <Link
           to="/admin/societies"
@@ -67,6 +84,7 @@ export default function AdminCreateSocietyPage() {
         </p>
       </div>
 
+      {/* Manual Society Registration Form Card: uses `noValidate` to rely on custom inline errors */}
       <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6">
         {formError && (
           <div className="mb-stack-md rounded-lg border border-error-container bg-error-container/40 px-4 py-3">

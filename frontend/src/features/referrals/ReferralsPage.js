@@ -1,11 +1,30 @@
+/**
+ * @file ReferralsPage.js
+ * @description Full-page "Refer & Earn Rewards" dashboard where users can
+ * share their ResidentOne referral code, monitor invite and gift metrics, and
+ * filter the list of societies that registered with their code.
+ *
+ * API & caching: Uses React Query (`useQuery` with key `["my-referrals"]`)
+ * backed by `getMyReferralInfo()` in `../../lib/referrals`. Shares the same
+ * cache key as `ProfilePage` so referral data stays consistent across pages.
+ *
+ * User flows:
+ * - View and copy the referral code (with visual copied confirmation).
+ * - Manually refresh referral metrics and history from the server.
+ * - Inspect summary KPI cards (invited, subscribed, pending/dispatched gifts).
+ * - Filter referred societies by All, Subscribed, or Trial / Pending status.
+ */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getMyReferralInfo } from "../../lib/referrals";
 
 export default function ReferralsPage() {
+  // Tracks transient clipboard confirmation and active table status filter tab
   const [copied, setCopied] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
 
+  // Fetch the authenticated user's referral code, KPI counters, and invite list.
+  // Supports both nested (`res.data.data`) and flat (`res.data`) response shapes.
   const { data: referralData, isLoading, refetch } = useQuery({
     queryKey: ["my-referrals"],
     queryFn: async () => {
@@ -14,6 +33,7 @@ export default function ReferralsPage() {
     },
   });
 
+  // Derive display-safe values and defaults when referral data is still loading
   const referralCode = referralData?.referralCode || "REF-SOCIETY";
   const stats = referralData?.stats || {
     totalReferred: 0,
@@ -24,6 +44,8 @@ export default function ReferralsPage() {
   };
   const referrals = Array.isArray(referralData?.referrals) ? referralData.referrals : [];
 
+  // Copies the referral code to the clipboard and displays confirmation copy for
+  // 3 seconds. Swallows errors silently when clipboard permissions are unavailable.
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(referralCode);
@@ -34,6 +56,8 @@ export default function ReferralsPage() {
     }
   };
 
+  // Client-side filter matching the selected segmented tab (`all`, `paid`, `pending`).
+  // Checks both `status` and boolean `isSubscriptionPaid` flags from API records.
   const filteredReferrals = referrals.filter((item) => {
     if (statusFilter === "all") return true;
     if (statusFilter === "paid") return item.status === "paid" || item.isSubscriptionPaid;
@@ -43,7 +67,7 @@ export default function ReferralsPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 md:px-8 space-y-6">
-      {/* Header */}
+      {/* Header: Page title, program description, and manual refresh trigger */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -64,7 +88,7 @@ export default function ReferralsPage() {
         </button>
       </div>
 
-      {/* Referral Code Share Card */}
+      {/* Referral Code Share Card: Hero banner displaying code and copy-to-clipboard button */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-purple-800 via-indigo-900 to-slate-900 p-6 md:p-8 text-white shadow-xl">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="space-y-2">
@@ -104,7 +128,7 @@ export default function ReferralsPage() {
         </div>
       </div>
 
-      {/* Stats Cards */}
+      {/* Stats Cards: Four-column KPI summary of invites, conversions, and gift fulfillment */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
           <div className="flex items-center justify-between">
@@ -143,7 +167,7 @@ export default function ReferralsPage() {
         </div>
       </div>
 
-      {/* Referrals List */}
+      {/* Referrals List: Filterable table with loading, empty, and populated row states */}
       <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest shadow-sm overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-outline-variant bg-surface-container-low px-5 py-3.5 gap-2">
           <div>
@@ -151,6 +175,7 @@ export default function ReferralsPage() {
             <p className="text-xs text-on-surface-variant">Societies that signed up using your code</p>
           </div>
 
+          {/* Segmented filter controls to slice referred societies by subscription status */}
           <div className="flex items-center gap-1 rounded-xl bg-surface p-1 border border-outline-variant text-xs font-semibold">
             <button
               onClick={() => setStatusFilter("all")}
@@ -200,6 +225,7 @@ export default function ReferralsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
+                {/* Render each filtered referral with formatted registration date and reward badge */}
                 {filteredReferrals.map((r, idx) => {
                   const isPaid = r.status === "paid" || r.isSubscriptionPaid;
                   const giftStatus = r.giftStatus || (isPaid ? "Eligible" : "Pending Activation");

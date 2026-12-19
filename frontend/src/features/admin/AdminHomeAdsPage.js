@@ -1,3 +1,19 @@
+/**
+ * @file AdminHomeAdsPage.js
+ * @description Superadmin manager for the 16:9 Featured / Sponsored ad cards displayed
+ * inside the Home screen strip on both the Mobile App and Web Dashboard.
+ *
+ * API & State:
+ * - Reads current `homeAds` settings via `getAdminAppConfig` (`src/lib/appConfig.js`).
+ * - Uploads 16:9 creative assets via `uploadHomeAdImage` and saves the entire ordered ad
+ *   list plus global visibility flag via `updateHomeAds`.
+ * - Reuses `HomeAdSlot` (`src/features/dashboard/HomeAdSlot.js`) to preview the live strip.
+ *
+ * Admin Workflow:
+ * - Toggle the global ads section on/off, upload or paste an image URL with optional headline,
+ *   CTA, and target link (max 20 items), reorder/pause/edit/delete entries, and inspect both
+ *   the single-card draft preview and the full live strip preview.
+ */
 import { useState, useEffect, useRef } from "react";
 import {
   getAdminAppConfig,
@@ -6,6 +22,7 @@ import {
 } from "../../lib/appConfig";
 import HomeAdSlot from "../dashboard/HomeAdSlot";
 
+// Default blank values for the add/edit ad creative form.
 const EMPTY_FORM = {
   imageUrl: "",
   title: "",
@@ -27,6 +44,7 @@ export default function AdminHomeAdsPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const fileInputRef = useRef(null);
 
+  // Normalizes the server's `homeAds` payload into local visibility, items, and audit metadata.
   const applyServerState = (homeAdsData) => {
     const safe = homeAdsData || { enabled: true, items: [] };
     setEnabled(safe.enabled ?? true);
@@ -37,6 +55,7 @@ export default function AdminHomeAdsPage() {
     });
   };
 
+  // Fetches remote home-ads configuration from `/app-config` on mount or manual refresh.
   const fetchConfig = async () => {
     setLoading(true);
     setErrorMessage("");
@@ -55,6 +74,8 @@ export default function AdminHomeAdsPage() {
     fetchConfig();
   }, []);
 
+  // Sends the full normalized ad list (re-indexed via `order: idx`) and global `enabled`
+  // flag to the backend. Returns a boolean so callers know whether to clear the form.
   const persistAds = async (nextEnabled, nextItems, successText) => {
     setSaving(true);
     setSuccessMessage("");
@@ -89,6 +110,8 @@ export default function AdminHomeAdsPage() {
     }
   };
 
+  // Uploads the selected creative file and stores the returned public URL in the form.
+  // Resets the hidden `<input type="file">` afterward so the same file can be re-picked.
   const handleImageFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -116,6 +139,8 @@ export default function AdminHomeAdsPage() {
     }
   };
 
+  // Validates that the image URL (and optional click-through target URL) use http/https,
+  // then appends a new ad or replaces the item being edited and publishes immediately.
   const handleSubmitAd = async (e) => {
     e.preventDefault();
     const cleanImage = form.imageUrl.trim();
@@ -161,6 +186,7 @@ export default function AdminHomeAdsPage() {
     }
   };
 
+  // Persists the global visibility switch for the entire Featured/Sponsored strip.
   const handleToggleGlobal = async () => {
     const nextEnabled = !enabled;
     await persistAds(
@@ -172,6 +198,7 @@ export default function AdminHomeAdsPage() {
     );
   };
 
+  // Pauses or reactivates a single ad card while preserving its position and metadata.
   const handleToggleItemActive = async (index) => {
     const nextItems = items.map((item, idx) =>
       idx === index ? { ...item, isActive: item.isActive === false } : item
@@ -184,6 +211,7 @@ export default function AdminHomeAdsPage() {
     );
   };
 
+  // Moves an ad one slot backward (`-1`) or forward (`+1`) and persists the new ordering.
   const handleMoveItem = async (index, direction) => {
     const target = index + direction;
     if (target < 0 || target >= items.length) return;
@@ -193,6 +221,7 @@ export default function AdminHomeAdsPage() {
     await persistAds(enabled, nextItems, "Ad order updated.");
   };
 
+  // Removes an ad at `index`, keeping `editingIndex` aligned if another row was open in the form.
   const handleDeleteItem = async (index) => {
     const nextItems = items.filter((_, idx) => idx !== index);
     if (editingIndex === index) {
@@ -204,6 +233,7 @@ export default function AdminHomeAdsPage() {
     await persistAds(enabled, nextItems, "Ad removed.");
   };
 
+  // Populates the form with an existing ad's fields for editing.
   const startEditItem = (index) => {
     const item = items[index];
     if (!item) return;
@@ -219,6 +249,7 @@ export default function AdminHomeAdsPage() {
     setSuccessMessage("");
   };
 
+  // Subset of ads currently eligible to render in the live resident strip preview.
   const activeAdsForPreview = enabled
     ? items.filter((item) => item.isActive !== false && item.imageUrl)
     : [];
@@ -280,7 +311,7 @@ export default function AdminHomeAdsPage() {
         </div>
       )}
 
-      {/* Global Toggle Bar */}
+      {/* Global Toggle Bar: controls whether the Featured/Sponsored strip renders on Home */}
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -328,7 +359,7 @@ export default function AdminHomeAdsPage() {
         </button>
       </div>
 
-      {/* Add / Edit Ad Form + Card Preview */}
+      {/* Add / Edit Ad Form + 16:9 Single-Card Draft Preview (capped at 20 ads) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <form
           onSubmit={handleSubmitAd}
@@ -502,7 +533,7 @@ export default function AdminHomeAdsPage() {
         </div>
       </div>
 
-      {/* Configured Ads List */}
+      {/* Configured Ads List: reorder, pause/activate, edit, or delete saved creatives */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-bold text-slate-900">
@@ -620,7 +651,7 @@ export default function AdminHomeAdsPage() {
         )}
       </div>
 
-      {/* Live HomeAdSlot Strip Preview */}
+      {/* Live HomeAdSlot Strip Preview: renders active ads exactly as residents see them */}
       {activeAdsForPreview.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
           <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">

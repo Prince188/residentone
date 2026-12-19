@@ -1,3 +1,21 @@
+/**
+ * SocietyDuesPage
+ *
+ * Admin management console (`/dues`) for creating maintenance billing cycles
+ * and tracking payment status across all houses/flats in the active society.
+ * Supports both Row House (flat owner/renter rate) and Apartment (wing-scoped
+ * and BHK flat-type rate table) billing models, including Wing Admin isolation.
+ *
+ * - Query params: `?period=<cycleId>` to select a cycle and `?wing=<block>` to
+ *   scope to a wing.
+ * - Store/API usage: reads `activeSociety` and `activeMembership` from
+ *   `useSocietyStore`; checks `manage_maintenance` via `/societies/permissions`;
+ *   calls `getHouseCards` (apartments), `getCycles`, `getCycleUnits`, and
+ *   `createCycle`.
+ * - User flows: switch wing filter tabs, inspect per-unit status cards with
+ *   status pills, debounced search, and pagination, drill into `/dues/:unitId`,
+ *   navigate to `/dues/history`, or create a new billing cycle via modal.
+ */
 import { useMemo, useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +34,13 @@ import api from "../../lib/api";
 import { hasPermission, isPureWingAdmin, getMembershipRoles } from "../../lib/permissions";
 import HouseCard from "../../components/cards/HouseCard";
 
+/**
+ * DuesCard
+ *
+ * Adapts a cycle-unit billing item to the shared `HouseCard` billing variant
+ * with resident/renter labeling, settlement or due date line, and link to the
+ * admin unit detail page (`/dues/:unitId?cycle=...`).
+ */
 function DuesCard({ unit, cycle }) {
   const isSettled = ["paid", "late_paid"].includes(unit.status);
   const dateLine = isSettled
@@ -45,6 +70,7 @@ function DuesCard({ unit, cycle }) {
   );
 }
 
+// Supported flat configuration rows rendered in the apartment BHK rate table.
 const BHK_OPTIONS = [
   { id: "1bhk", label: "1 BHK", icon: "door_front" },
   { id: "2bhk", label: "2 BHK", icon: "door_front" },
@@ -54,6 +80,15 @@ const BHK_OPTIONS = [
   { id: "other", label: "Default / Other", icon: "home" },
 ];
 
+/**
+ * CreateMaintenanceModal
+ *
+ * Modal form for creating a new maintenance billing cycle. Automatically
+ * suggests a 3-month period starting after the latest existing cycle, computes
+ * duration in months, multiplies per-month rates by duration before submit, and
+ * branches between Row House (single owner/renter pair) and Apartment (optional
+ * target wing + per-BHK owner/renter rate table).
+ */
 function CreateMaintenanceModal({
   onClose,
   onCreate,
@@ -68,6 +103,8 @@ function CreateMaintenanceModal({
 }) {
   const isApartment = societyType !== "row_house";
 
+  // Compute the suggested start month/year right after the most recent cycle
+  // (accounting for multi-month durations); defaults to current month if none.
   const nextStart = useMemo(() => {
     if (!latestCycle) {
       const today = new Date();
@@ -122,6 +159,7 @@ function CreateMaintenanceModal({
     "other": { ownerAmount: "", renterAmount: "" },
   });
 
+  // Inclusive month count between From and To inputs (e.g., Jan–Mar = 3 months).
   const duration = useMemo(() => {
     if (!fromMonthStr || !toMonthStr) return 0;
     const [fY, fM] = fromMonthStr.split("-").map(Number);
@@ -139,6 +177,8 @@ function CreateMaintenanceModal({
     }));
   };
 
+  // Validate date range, due date, and rates, then multiply monthly amounts by
+  // `duration` before dispatching the cycle payload for Row House or Apartment.
   const handleSubmit = (e) => {
     e.preventDefault();
 
@@ -571,6 +611,8 @@ export default function SocietyDuesPage() {
   });
   const houses = useMemo(() => housesQuery.data || [], [housesQuery.data]);
 
+  // Extract sorted unique wing/block codes from house cards for filter tabs
+  // and target-wing selection in apartment societies.
   const availableWings = useMemo(() => {
     const set = new Set();
     houses.forEach((h) => {
@@ -581,6 +623,7 @@ export default function SocietyDuesPage() {
     return Array.from(set).sort();
   }, [houses]);
 
+  // Fetch billing cycles scoped by wing when a wing tab or wing admin is active.
   const cyclesQuery = useQuery({
     queryKey: ["maintenance", "cycles", activeSociety?.id, selectedWingFilter],
     queryFn: async () => {
@@ -605,6 +648,8 @@ export default function SocietyDuesPage() {
   const cycle =
     cycles.find((c) => c.id === selectedCycleId) || cycles[0] || null;
 
+  // Fetch paginated houses/flats for the active cycle with server-side status,
+  // search, and wing filtering plus aggregate counts and collection stats.
   const unitsQuery = useQuery({
     queryKey: [
       "maintenance",
@@ -643,6 +688,8 @@ export default function SocietyDuesPage() {
   const stats = unitsQuery.data?.stats || {};
   const pagination = unitsQuery.data?.pagination || { page: 1, totalPages: 1, totalCount: 0, hasNextPage: false, hasPrevPage: false };
 
+  // Create a new billing cycle, invalidate all maintenance queries, select the
+  // newly created cycle immediately, and display a confirmation toast.
   const createMutation = useMutation({
     mutationFn: (payload) => createCycle(payload).then((r) => r.data.data),
     onSuccess: (created) => {
@@ -656,6 +703,7 @@ export default function SocietyDuesPage() {
     },
   });
 
+  // Gate access behind `manage_maintenance` permission.
   if (!canManageMaintenance) {
     return (
       <div className="mx-auto max-w-6xl">
@@ -687,6 +735,7 @@ export default function SocietyDuesPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Header: breadcrumbs, society subtitle, History link, and Create Maintenance CTA */}
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link
@@ -720,6 +769,7 @@ export default function SocietyDuesPage() {
         </div>
       </section>
 
+      {/* Confirmation toast after successfully creating a new billing cycle */}
       {toast && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-body-sm font-semibold text-emerald-800">
           <span className="material-symbols-outlined text-[20px]">check_circle</span>
@@ -790,6 +840,7 @@ export default function SocietyDuesPage() {
             </div>
           )}
 
+          {/* Selected cycle metadata strip: period, wing badge, rates, and paid count */}
           {cycle && (
             <div className="flex flex-wrap items-center gap-2 text-label-sm text-outline">
               <span className="text-body-md font-semibold text-on-surface">
@@ -829,8 +880,10 @@ export default function SocietyDuesPage() {
             </div>
           )}
 
+          {/* Selected cycle metadata strip: period, wing badge, rates, and paid count */}
           {cycle && (units.length > 0 || unitsQuery.isLoading) && (
             <>
+              {/* Status filter chips (desktop) / select (mobile) and debounced search bar */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="hidden sm:flex flex-wrap gap-2">
@@ -894,6 +947,7 @@ export default function SocietyDuesPage() {
                 </div>
               </div>
 
+              {/* Unit status cards grid with skeleton loading and pagination footer */}
               <section>
                 {unitsQuery.isLoading ? (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -951,6 +1005,7 @@ export default function SocietyDuesPage() {
         </>
       )}
 
+      {/* Create Maintenance cycle modal dialog */}
       {showCreate && (
         <CreateMaintenanceModal
           onClose={() => setShowCreate(false)}

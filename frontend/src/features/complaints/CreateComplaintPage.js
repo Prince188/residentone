@@ -1,3 +1,18 @@
+/**
+ * @file CreateComplaintPage.js
+ * @description Form screen allowing residents or admins to file a new society complaint.
+ *
+ * Route: /complaints/new (no URL route params).
+ * API usage:
+ *  - `createComplaint(payload)` (`lib/complaints`)
+ *  - `CATEGORIES` and `PRIORITIES` dropdown options from `lib/complaints`
+ *
+ * User flows:
+ *  1. Enter a title (min 3, max 150 chars) and detailed description (min 10, max 2000 chars).
+ *  2. Choose category and priority level.
+ *  3. Pick visibility: Private (visible only to submitter + Admin) or Public (visible to entire society).
+ *  4. Submit; on success invalidates `["complaints"]` queries and redirects back to `/complaints`.
+ */
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +29,7 @@ export default function CreateComplaintPage() {
   const [isPublic, setIsPublic] = useState(false);
   const [error, setError] = useState("");
 
+  // Submit the new complaint payload; invalidate all complaint list/stats caches before returning to the list.
   const mutation = useMutation({
     mutationFn: (payload) => createComplaint(payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -23,6 +39,7 @@ export default function CreateComplaintPage() {
     onError: (err) => setError(extractApiError(err, "Failed to create complaint.")),
   });
 
+  // Validate minimum trimmed lengths client-side before invoking the create mutation.
   const handleSubmit = (e) => {
     e.preventDefault();
     setError("");
@@ -51,6 +68,7 @@ export default function CreateComplaintPage() {
         <p className="page-subtitle">Choose Public or Private - who can see it.</p>
       </div>
 
+      {/* Main complaint submission form: text fields, category/priority selects, and visibility toggle */}
       <form onSubmit={handleSubmit} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-6 space-y-4">
         <div>
           <label htmlFor="c-title" className="mb-1 block text-label-md font-medium text-on-surface">
@@ -120,6 +138,7 @@ export default function CreateComplaintPage() {
           </div>
         </div>
 
+        {/* Visibility selector: Private restricts access to submitter + Admin; Public shares society-wide */}
         <div className="rounded-xl border border-outline-variant bg-surface-container-high p-4">
           <p className="text-label-md font-semibold text-on-surface">Who can see this complaint?</p>
           <p className="mt-1 text-label-sm text-on-surface-variant">Private = only you + Admin. Public = all members in your society can see.</p>

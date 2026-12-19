@@ -1,3 +1,18 @@
+/**
+ * ForgotPasswordPage
+ *
+ * Allows a ResidentOne user to request a password reset link by entering their
+ * registered 10-digit Indian (+91) mobile number. The backend emails a
+ * time-limited reset link to the email address linked to that phone number.
+ *
+ * API usage:
+ * - POST `/auth/forgot-password/send-link` with `{ phone }`
+ *
+ * User flows:
+ * - Pre-fills up to 10 trailing digits if navigated from LoginPage with `location.state.phone`.
+ * - Enforces a 45-second resend cooldown timer after each successful send.
+ * - Toggles between the phone entry form and the email-sent confirmation view.
+ */
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import api from "../../lib/api";
@@ -5,6 +20,7 @@ import SEO from "../../components/SEO";
 
 export default function ForgotPasswordPage() {
   const location = useLocation();
+  // Seed the input with the last 10 numeric digits passed via route state (e.g., from LoginPage).
   const initialDigits = String(location.state?.phone || "").replace(/\D/g, "").slice(-10);
 
   const [phone, setPhone] = useState(initialDigits);
@@ -13,12 +29,15 @@ export default function ForgotPasswordPage() {
   const [sentInfo, setSentInfo] = useState(null); // { maskedEmail, expiresInMinutes, message }
   const [cooldown, setCooldown] = useState(0);
 
+  // Tick down the resend cooldown once per second until it reaches zero.
   useEffect(() => {
     if (cooldown <= 0) return;
     const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
     return () => clearTimeout(t);
   }, [cooldown]);
 
+  // Validates the 10-digit phone number and requests a reset link email from the API.
+  // Also reused by the "Resend Reset Link" button on the confirmation state.
   const sendResetLink = async (e) => {
     if (e?.preventDefault) e.preventDefault();
     setError("");
@@ -70,6 +89,7 @@ export default function ForgotPasswordPage() {
               </span>
             </div>
 
+            {/* Conditional card content: mobile entry form vs. confirmation instructions */}
             {!sentInfo ? (
               <>
                 <h1 className="text-[24px] sm:text-[26px] font-bold tracking-tight text-on-surface leading-tight">
@@ -142,6 +162,7 @@ export default function ForgotPasswordPage() {
                 </form>
               </>
             ) : (
+              /* Email-sent confirmation state with masked recipient, expiry notice, and resend controls */
               <>
                 <h1 className="text-[24px] font-bold tracking-tight text-on-surface leading-tight">
                   Check your email
@@ -194,6 +215,7 @@ export default function ForgotPasswordPage() {
               </>
             )}
 
+            {/* Footer link back to sign in */}
             <div className="mt-6 pt-5 border-t border-outline-variant/20 text-center">
               <Link
                 to="/login"

@@ -15,7 +15,24 @@ import toast from "../../lib/toast";
 import GateCallModal from "../visitors/GateCallModal";
 import SubscriptionUpgradeModal from "../../features/dashboard/SubscriptionUpgradeModal";
 
+/**
+ * Authenticated application shell wrapping every portal route rendered via `<Outlet />`.
+ *
+ * Responsibilities & layout role:
+ * - Coordinates responsive chrome: collapsible desktop `Sidebar` (`md:ml-20` / `md:ml-64`),
+ *   mobile slide-over drawer, sticky `Header`, and padded main content outlet.
+ * - Marks all portal routes `noindex` via `<SEO />`.
+ * - Maintains the single authenticated Socket.IO connection for the active society,
+ *   invalidating TanStack Query caches on real-time domain events, triggering notification
+ *   sounds/toasts, and launching the live `GateCallModal` intercom for incoming visitor
+ *   approval requests targeting the user's unit.
+ * - Mounts the global `SubscriptionUpgradeModal`.
+ *
+ * Props: None.
+ * Consumers: Authenticated route tree in `src/App.js`.
+ */
 export default function AppLayout() {
+  // Sidebar layout state (desktop rail collapse and mobile drawer open) plus active gate intercom state.
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [incomingVisitorCall, setIncomingVisitorCall] = useState(null);
@@ -26,6 +43,8 @@ export default function AppLayout() {
   const activeSocietyId = useSocietyStore((state) => state.activeSocietyId);
   const activeMembership = useSocietyStore((state) => state.activeMembership);
 
+  // Mirror rapidly changing user, membership, and active-call values into refs so long-lived
+  // Socket.IO listener callbacks always read fresh data without reconnecting the socket.
   const userRef = useRef(currentUser);
   const membershipRef = useRef(activeMembership);
   const incomingCallRef = useRef(incomingVisitorCall);
@@ -42,15 +61,18 @@ export default function AppLayout() {
     incomingCallRef.current = incomingVisitorCall;
   }, [incomingVisitorCall]);
 
+  // Simple sidebar/drawer toggles passed down to `Sidebar` and `Header`.
   const toggleCollapse = () => setIsCollapsed((prev) => !prev);
   const openDrawer = () => setIsDrawerOpen(true);
   const closeDrawer = () => setIsDrawerOpen(false);
 
-  // Request browser desktop push permission once on initial user session
+  // Request browser desktop notification permission once when the portal shell mounts;
+  // silently ignore rejections if the browser blocks or doesn't support the Notifications API.
   useEffect(() => {
     sound.requestDesktopPermission().catch(() => {});
   }, []);
 
+  // Gate intercom action handler: approve visitor entry, clear modal, and refresh visitor caches.
   const handleApproveCall = useCallback(async (visitorId) => {
     setIsRespondingCall(true);
     try {
@@ -66,6 +88,7 @@ export default function AppLayout() {
     }
   }, [queryClient]);
 
+  // Gate intercom action handler: instruct guard to hold delivery/parcel at the gate.
   const handleLeaveAtGateCall = useCallback(async (visitorId) => {
     setIsRespondingCall(true);
     try {
@@ -81,6 +104,7 @@ export default function AppLayout() {
     }
   }, [queryClient]);
 
+  // Gate intercom action handler: reject visitor entry, clear modal, and refresh visitor caches.
   const handleDenyCall = useCallback(async (visitorId) => {
     setIsRespondingCall(true);
     try {
@@ -96,6 +120,9 @@ export default function AppLayout() {
     }
   }, [queryClient]);
 
+  // Open and maintain the real-time Socket.IO connection scoped to the active society.
+  // Reconnects whenever `activeSocietyId` changes so the server joins the right society room,
+  // and disconnects cleanly (stopping any active intercom ring) on teardown.
   useEffect(() => {
     const token = getAccessToken();
     if (!token) return;
@@ -107,6 +134,7 @@ export default function AppLayout() {
       transports: ["websocket"],
     });
 
+    // --- Core society domain events: invalidate matching TanStack Query caches ---
     socket.on("unit:change", (data) => {
       queryClient.invalidateQueries({ queryKey: ["house-cards"] });
       if (data?.id) {
@@ -185,6 +213,9 @@ export default function AppLayout() {
       }
     });
 
+    // --- Society lifecycle, role, and membership events ---
+    // In addition to query invalidation, reload the Zustand societies list when membership
+    // or society metadata changes so selectors, badges, and sidebar permissions stay in sync.
     socket.on("society:change", (data) => {
       queryClient.invalidateQueries({ queryKey: ["societies"] });
       queryClient.invalidateQueries({ queryKey: ["society"] });
@@ -251,6 +282,7 @@ export default function AppLayout() {
       queryClient.invalidateQueries({ queryKey: ["society-permissions"] });
     });
 
+    // --- In-app notification events: refresh badge/list queries, play chime, and pop toast ---
     socket.on("notification:new", (data) => {
       queryClient.invalidateQueries({ queryKey: ["notifications-unread-count"] });
       queryClient.invalidateQueries({ queryKey: ["notifications-dropdown"] });
@@ -271,6 +303,10 @@ export default function AppLayout() {
       }
     });
 
+    // --- Visitor gate intercom events ---
+    // Filters incoming approval requests against `userRef` and `membershipRef` so only
+    // residents of the target unit (or the explicit host, never security guards) see the
+    // live intercom modal, desktop alert, and toast.
     socket.on("visitor:approval_request", (data) => {
       queryClient.invalidateQueries({ queryKey: ["visitors"] });
       queryClient.invalidateQueries({ queryKey: ["visitor-stats"] });
@@ -306,6 +342,8 @@ export default function AppLayout() {
       }
     });
 
+    // Dismiss the local intercom modal and silence ringing if another household member
+    // or guard already responded to the same visitor request.
     socket.on("visitor:approval_response", (data) => {
       queryClient.invalidateQueries({ queryKey: ["visitors"] });
       queryClient.invalidateQueries({ queryKey: ["visitor-stats"] });
@@ -316,6 +354,7 @@ export default function AppLayout() {
       }
     });
 
+    // Refresh visitor tables and surface a success chime/toast once a visitor checks in at the gate.
     socket.on("visitor:checked_in", (data) => {
       queryClient.invalidateQueries({ queryKey: ["visitors"] });
       queryClient.invalidateQueries({ queryKey: ["visitor-stats"] });
@@ -357,12 +396,14 @@ export default function AppLayout() {
       {/* Global Subscription Plan Upgrade Modal */}
       <SubscriptionUpgradeModal />
 
+      {/* Fixed/drawer navigation rail synced with desktop collapse and mobile drawer state */}
       <Sidebar
         isCollapsed={isCollapsed}
         onToggleCollapse={toggleCollapse}
         isDrawerOpen={isDrawerOpen}
         onDrawerClose={closeDrawer}
       />
+      {/* Content column shifts right on `md+` to clear the fixed sidebar width */}
       <div
         className={`flex min-h-screen flex-col transition-[margin] duration-300 ease-in-out ${
           isCollapsed ? "md:ml-20" : "md:ml-64"

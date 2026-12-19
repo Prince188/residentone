@@ -4,17 +4,37 @@ import { getNotificationTypeConfig } from "../../lib/notifications";
 import { respondVisitorApproval } from "../../lib/visitors";
 import sound from "../../lib/sound";
 
+/**
+ * Global toast notification overlay rendered in the top-right corner of the viewport.
+ *
+ * Uses a lightweight module-level `Set` of listener callbacks so non-React modules (such as
+ * `lib/toast.js`) can trigger toasts via `showNotificationToast()` without prop drilling or context.
+ * Stacks up to 5 visible toasts, auto-dismisses each after 4.5 seconds, navigates on click when
+ * `link` is supplied, and renders inline visitor approval buttons when a `visitorId` is present.
+ *
+ * Variants: Styled per notification `type` via `getNotificationTypeConfig()`.
+ * Consumers: Mounted once in `App.js`; `showNotificationToast` is called by `AppLayout.js` and `lib/toast.js`.
+ */
+
 // Global lightweight event emitter for toasts
 const toastListeners = new Set();
 
+/**
+ * Broadcasts a toast message (string or notification object) to all mounted toast containers.
+ *
+ * @param {string|object} notification - Plain message string or notification payload (`title`, `body`, `type`, `link`, `visitorId`, etc.).
+ */
 export function showNotificationToast(notification) {
   toastListeners.forEach((listener) => listener(notification));
 }
 
 export default function NotificationToastContainer() {
+  // Active toast queue ordered newest-first (capped at 5 items).
   const [toasts, setToasts] = useState([]);
   const navigate = useNavigate();
 
+  // Subscribe to the module-level toast emitter on mount, normalize incoming string or object payloads,
+  // prepend to the stack, and schedule automatic dismissal after 4.5 seconds.
   useEffect(() => {
     const handleNewToast = (notification) => {
       if (!notification) return;
@@ -49,10 +69,12 @@ export default function NotificationToastContainer() {
     };
   }, []);
 
+  // Remove a toast immediately by its generated `toastId`.
   const handleDismiss = (toastId) => {
     setToasts((prev) => prev.filter((t) => t.toastId !== toastId));
   };
 
+  // Dismiss the clicked toast and navigate to its target route if a deep link was provided.
   const handleClick = (toast) => {
     handleDismiss(toast.toastId);
     if (toast.link) {
@@ -60,6 +82,9 @@ export default function NotificationToastContainer() {
     }
   };
 
+  // Handle one-tap visitor approval actions directly from a toast notification.
+  // Stops click propagation, dismisses the triggering toast immediately, calls the approval API,
+  // plays feedback audio, and emits a follow-up status toast (or error toast on failure).
   const handleVisitorAction = async (e, toast, visitorId, action) => {
     e.stopPropagation();
     handleDismiss(toast.toastId);
@@ -96,12 +121,15 @@ export default function NotificationToastContainer() {
     }
   };
 
+  // Avoid mounting an empty fixed overlay container when no toasts are active.
   if (toasts.length === 0) return null;
 
   return (
+    /* Fixed top-right stack; wrapper disables pointer events so underlying UI stays clickable. */
     <div className="fixed top-4 right-4 sm:top-5 sm:right-5 z-[9999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-3">
       {toasts.map((toast) => {
         const config = getNotificationTypeConfig(toast.type);
+        // Visitor IDs arrive under different field shapes depending on the event source.
         const visitorId =
           toast.visitorId ||
           toast.metadata?.visitorId ||

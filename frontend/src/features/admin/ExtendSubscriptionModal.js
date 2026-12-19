@@ -1,3 +1,18 @@
+/**
+ * @file ExtendSubscriptionModal.js
+ * @description Reusable Super Admin modal for extending a society's SaaS
+ * subscription validity or granting trial/grace periods, either via preset
+ * durations or a custom expiry date, with optional offline payment recording.
+ *
+ * Props:
+ *   - `society` — target society document (needs `_id`, `name`, `subscriptionBilling`, etc.)
+ *   - `onClose` — callback to dismiss the modal without saving
+ *   - `onSuccess` — callback invoked after the backend successfully extends validity
+ *
+ * API usage:
+ *   - `extendSocietySubscription(societyId, payload)` from `../../lib/societies`
+ *   - `getSubscriptionRenewalMeta(society)` to display current expiry status
+ */
 import { useState } from "react";
 import { extendSocietySubscription } from "../../lib/societies";
 import { getSubscriptionRenewalMeta } from "../dashboard/SubscriptionStatusCard";
@@ -14,8 +29,11 @@ export default function ExtendSubscriptionModal({ society, onClose, onSuccess })
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  // Compute formatted renewal date and remaining/overdue days for the banner.
   const currentMeta = getSubscriptionRenewalMeta(society);
 
+  // Quick-select extension durations: short grace/trial periods use `days`,
+  // while multi-month billing tiers use `months` (36m preset grants 40m total).
   const presets = [
     { id: "7_days", label: "+7 Days Grace", days: 7, months: 0, badge: "Quick Grace" },
     { id: "15_days", label: "+15 Days Trial", days: 15, months: 0, badge: "Trial Extension" },
@@ -26,6 +44,9 @@ export default function ExtendSubscriptionModal({ society, onClose, onSuccess })
     { id: "36_months", label: "+36 Months (+4 Mos Extra)", days: 0, months: 40, badge: "40 Mos Total Validity" },
   ];
 
+  // Builds the extension payload from either the selected preset (`days`/`months`)
+  // or a validated `customDate`, records optional offline payment metadata, and
+  // notifies the parent to invalidate society caches on success.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -86,6 +107,7 @@ export default function ExtendSubscriptionModal({ society, onClose, onSuccess })
           </button>
         </div>
 
+        {/* Current validity summary showing expiry date and remaining/overdue days */}
         <div className="mt-4 flex items-center justify-between rounded-xl bg-surface-container-low/70 p-3 text-label-sm">
           <span className="text-on-surface-variant">Current Validity:</span>
           <span className="font-bold text-on-surface">
@@ -108,6 +130,7 @@ export default function ExtendSubscriptionModal({ society, onClose, onSuccess })
           </div>
         )}
 
+        {/* Extension mode selector (preset chips or custom date), billing cycle, paid toggle, and offline payment notes */}
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
             <label className="block text-label-sm font-semibold text-on-surface mb-2">

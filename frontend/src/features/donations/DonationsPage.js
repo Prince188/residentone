@@ -1,3 +1,22 @@
+/**
+ * @file DonationsPage.js
+ * @description Management and ledger screen for society donations and charity drives
+ * (festivals, temple maintenance, welfare funds, etc.).
+ *
+ * Route: /donations (no URL route params; uses local search, purpose filter, and modal states).
+ * Store/API usage:
+ *  - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`)
+ *  - `hasPermission(..., "collect_donations")` controls Record, Export Excel, and Cancel Receipt actions
+ *  - `getDonations`, `createDonation`, `cancelDonation`, `exportDonationsExcel` (`lib/donations`)
+ *  - `getHouseCards()` (`lib/houses`) to prefill donor name/phone when linking a receipt to a flat
+ *
+ * User flows:
+ *  1. Review KPI summary cards (total collected, receipt count, active causes).
+ *  2. Search by donor name, phone, flat number, or receipt ID and filter by cause/purpose.
+ *  3. Collectors can record new donations (cash/UPI/bank transfer), cancel receipts with a reason,
+ *     or export filtered date-range reports to `.xlsx` via `ExcelDateRangeModal`.
+ *  4. Any resident can navigate to `/donations/my` for their personal contribution history.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -51,6 +70,7 @@ export default function DonationsPage() {
     notes: "",
   });
 
+  // Fetch up to 100 donation records for the active society (used for both table and KPI totals).
   // Queries
   const { data: donationsRes, isLoading } = useQuery({
     queryKey: ["donations", societyId],
@@ -60,6 +80,7 @@ export default function DonationsPage() {
 
   const donations = Array.isArray(donationsRes?.data) ? donationsRes.data : Array.isArray(donationsRes?.data?.data) ? donationsRes.data.data : [];
 
+  // Load society units/flats so collectors can optionally link a donation to a flat and autofill donor info.
   const { data: unitsRes } = useQuery({
     queryKey: ["units", societyId],
     queryFn: () => getHouseCards(),
@@ -68,6 +89,8 @@ export default function DonationsPage() {
 
   const units = Array.isArray(unitsRes?.data?.data) ? unitsRes.data.data : Array.isArray(unitsRes?.data) ? unitsRes.data : [];
 
+  // Record a new donation receipt and invalidate both donations and wallet summary caches.
+  // Resets the modal form back to default values on success.
   // Mutations
   const collectMutation = useMutation({
     mutationFn: (payload) => createDonation(payload),
@@ -93,6 +116,7 @@ export default function DonationsPage() {
     },
   });
 
+  // Cancel an existing donation receipt with a cancellation reason; refreshes donations and wallet summary.
   const cancelMutation = useMutation({
     mutationFn: ({ id, reason }) => cancelDonation(id, reason),
     onSuccess: () => {
@@ -109,6 +133,7 @@ export default function DonationsPage() {
     },
   });
 
+  // When selecting a flat in the Record Donation modal, auto-populate donor name/phone if available.
   const handleUnitSelect = (e) => {
     const selectedId = e.target.value;
     const selectedUnit = units.find((u) => (u._id || u.id) === selectedId);
@@ -120,6 +145,8 @@ export default function DonationsPage() {
     }));
   };
 
+  // Export donations within an optional `from`/`to` date range as an `.xlsx` spreadsheet Blob
+  // and trigger a browser download with a date-tagged filename.
   const handleExport = async ({ from, to } = {}) => {
     try {
       setExporting(true);
@@ -150,6 +177,7 @@ export default function DonationsPage() {
     }
   };
 
+  // Client-side validation for positive amount before assembling optional fields and submitting.
   const handleSubmit = (e) => {
     e.preventDefault();
     const amt = parseFloat(form.amount);
@@ -171,6 +199,7 @@ export default function DonationsPage() {
     collectMutation.mutate(payload);
   };
 
+  // Client-side filter by search term (donor, phone, receipt #, flat #) and selected purpose/cause.
   // Filtered donations
   const filteredDonations = useMemo(() => {
     return donations.filter((item) => {
@@ -189,6 +218,7 @@ export default function DonationsPage() {
     });
   }, [donations, search, selectedPurpose]);
 
+  // Sum all non-cancelled donations currently loaded in state for the Total Collections KPI card.
   const totalCollected = useMemo(() => {
     return donations
       .filter((d) => d.status !== "cancelled")
@@ -598,6 +628,7 @@ export default function DonationsPage() {
         </div>
       )}
 
+      {/* Date-range picker modal that triggers the Excel export download */}
       <ExcelDateRangeModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}

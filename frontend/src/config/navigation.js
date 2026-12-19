@@ -1,3 +1,24 @@
+/**
+ * Sidebar navigation configuration for the authenticated app shell.
+ *
+ * Exports two declarative menu trees consumed by the layout sidebar/drawer:
+ * - `RESIDENT_NAV_SECTIONS`: default navigation for society residents and
+ *   society-level members (admins, committee, etc.).
+ * - `ADMIN_NAV_SECTIONS`: platform-wide navigation shown to super admins when
+ *   not managing an individual society.
+ *
+ * Each section has a stable `id`, display `label`, and array of route `items`
+ * using Material Symbol icon names. Route paths must stay aligned with the
+ * `<Route>` definitions in `src/App.js`. Fine-grained role-based visibility
+ * (e.g., committee/admin-only management screens) is handled elsewhere in the
+ * layout or feature pages rather than duplicated here.
+ */
+
+/**
+ * Navigation groups displayed for resident/society workspace users.
+ * Organized into daily operations (`main`), treasury and payment flows
+ * (`finances`), and personal unit/account utilities (`account`).
+ */
 export const RESIDENT_NAV_SECTIONS = [
   {
     id: "main",
@@ -13,6 +34,8 @@ export const RESIDENT_NAV_SECTIONS = [
     ],
   },
   {
+    // Links society financial modules; note that Collections points residents
+    // directly to the payment view (`/collections/pay`) rather than management.
     id: "finances",
     label: "Finances & Treasury",
     items: [
@@ -39,6 +62,13 @@ export const RESIDENT_NAV_SECTIONS = [
   },
 ];
 
+/**
+ * Navigation groups displayed for platform super admins.
+ * Exposes multi-society management, analytics, approvals, growth/promo tools
+ * (referrals, coupons), and remote app-content controls (launcher icon, daily
+ * thought, and home ads). All `/admin/*` targets are additionally gated by
+ * `<SuperAdminRoute>` in `src/App.js`.
+ */
 export const ADMIN_NAV_SECTIONS = [
   {
     id: "main",

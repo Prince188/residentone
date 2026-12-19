@@ -1,3 +1,22 @@
+/**
+ * @file SocietyBankDetailsPage.js
+ * Bank account & direct settlement configuration page for Cashfree Easy Split.
+ *
+ * Access & Store:
+ * - Uses `useSocietyStore` for `activeSociety` and `activeMembership`.
+ * - Fetches role permission matrix (`GET /societies/permissions`) and society record
+ *   (`GET /societies/me`). Restricted to `society_admin`, `super_admin`, or members
+ *   granted the `manage_bank_details` permission.
+ *
+ * Key Flows:
+ * - Real-time IFSC verification calls Razorpay's public IFSC lookup API once 11
+ *   alphanumeric characters are entered, displaying bank/branch info and auto-filling
+ *   `bankName`.
+ * - Validates account holder name, matching numeric account numbers, 11-char IFSC,
+ *   and 10-char PAN before persisting via `PATCH /societies/me` (`{ bankDetails }`).
+ * - Supports both official society accounts and a designated office-bearer's personal
+ *   bank account + PAN.
+ */
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -11,19 +30,20 @@ export default function SocietyBankDetailsPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const activeMembership = useSocietyStore(selectActiveMembership);
 
-  // Permissions check
+  // Fetch the society's configurable RBAC matrix to check delegated `manage_bank_details` access.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
     enabled: Boolean(activeSociety),
   });
 
+  // Admins always have access; other committee roles require the explicit permission flag.
   const canManageBank =
     activeMembership?.role === "society_admin" ||
     activeMembership?.role === "super_admin" ||
     hasPermissionForMembership(activeMembership, "manage_bank_details", permissionsQuery.data);
 
-  // Fetch Society data
+  // Fetch society record including saved `bankDetails` and `cashfreeVendorId` sync status.
   const societyQuery = useQuery({
     queryKey: ["society-me", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/me")).data.data,
@@ -48,7 +68,8 @@ export default function SocietyBankDetailsPage() {
   const [err, setErr] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  // Populate existing bank details
+  // Populate existing bank details from the loaded society record and trigger an
+  // IFSC lookup so the branch verification badge appears immediately on revisit.
   useEffect(() => {
     if (society) {
       const bank = society.bankDetails || {};
@@ -66,7 +87,9 @@ export default function SocietyBankDetailsPage() {
     }
   }, [society]);
 
-  // Real-time IFSC lookup
+  // Queries Razorpay's public IFSC directory to verify an 11-character code and
+  // populate the branch badge + `bankName`. Clears info if length is incomplete
+  // or returns a user-facing error if the API rejects the code.
   const lookupIfsc = async (code) => {
     const clean = code.trim().toUpperCase();
     if (clean.length !== 11) {
@@ -95,6 +118,8 @@ export default function SocietyBankDetailsPage() {
     }
   };
 
+  // Sanitizes IFSC input to uppercase alphanumeric (max 11 chars) and triggers
+  // live lookup once the full code is entered.
   const handleIfscChange = (val) => {
     const clean = val.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 11);
     setForm((p) => ({ ...p, ifsc: clean }));
@@ -106,12 +131,14 @@ export default function SocietyBankDetailsPage() {
     }
   };
 
+  // Sanitizes PAN input to uppercase alphanumeric capped at 10 characters.
   const handlePanChange = (val) => {
     const clean = val.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
     setForm((p) => ({ ...p, pan: clean }));
   };
 
-  // Mutation
+  // Saves normalized `bankDetails` to the backend, which synchronizes the society's
+  // Easy Split settlement vendor configuration.
   const saveMutation = useMutation({
     mutationFn: async (payload) => {
       return (await api.patch("/societies/me", { bankDetails: payload })).data;
@@ -129,6 +156,8 @@ export default function SocietyBankDetailsPage() {
     },
   });
 
+  // Performs client-side validation for required bank fields, account number match,
+  // 11-char IFSC length, and 10-char PAN length before dispatching the save mutation.
   const handleSubmit = (e) => {
     e.preventDefault();
     setErr("");
@@ -164,6 +193,7 @@ export default function SocietyBankDetailsPage() {
     });
   };
 
+  // Unauthorized fallback screen shown when the member lacks bank-management access.
   if (!canManageBank) {
     return (
       <div className="max-w-2xl mx-auto py-16 px-4 text-center">

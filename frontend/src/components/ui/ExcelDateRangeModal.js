@@ -2,6 +2,24 @@ import { useEffect, useState } from "react";
 
 /**
  * Shared modal for choosing All Records vs From/To Date Range before downloading Excel.
+ *
+ * Resets scope to `"all"` and seeds the date inputs with the current month-to-date range every
+ * time the modal opens. Validates that both dates are present and ordered (`from <= to`) when
+ * exporting a range.
+ *
+ * Variants: Internal `"all"` (no filter args) vs `"range"` (`{ from, to }`) export scope modes.
+ * Consumers: `AmenityBookingsPage`, `DonationsPage`, `EventExpenseDetailsPage`,
+ * `ManageExpensesPage`, `TransferFeesPage`, `SocietyWalletPage`.
+ *
+ * @param {object} props
+ * @param {boolean} props.open - Controls modal visibility; resets local state whenever opened.
+ * @param {() => void} props.onClose - Callback invoked on backdrop click (when idle), close button, or Cancel.
+ * @param {(range: { from?: string, to?: string }) => void} props.onExport - Invoked with `{}` for All Records or `{ from, to }` for Date Range.
+ * @param {boolean} [props.isExporting=false] - Disables closing/submitting and updates CTA label while downloading.
+ * @param {string} [props.title="Export Excel Report"] - Modal heading.
+ * @param {string} [props.subtitle="Choose all records or filter by date range"] - Supporting text under the title.
+ * @param {string} [props.infoText=""] - Optional informational callout rendered above the footer buttons.
+ * @param {string} [props.error=""] - External export error displayed when no local validation error is active.
  */
 export default function ExcelDateRangeModal({
   open,
@@ -13,11 +31,13 @@ export default function ExcelDateRangeModal({
   infoText = "",
   error = "",
 }) {
+  // Export scope ("all" | "range"), ISO date bounds (YYYY-MM-DD), and inline validation message.
   const [mode, setMode] = useState("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [validationError, setValidationError] = useState("");
 
+  // Whenever the modal opens, reset to "all" mode and default the range picker to month-to-date (UTC).
   useEffect(() => {
     if (open) {
       const today = new Date().toISOString().slice(0, 10);
@@ -31,6 +51,7 @@ export default function ExcelDateRangeModal({
 
   if (!open) return null;
 
+  // Validate date range bounds when in "range" mode and delegate the chosen filter payload to `onExport`.
   const handleSubmit = (e) => {
     e.preventDefault();
     if (isExporting) return;
@@ -51,6 +72,7 @@ export default function ExcelDateRangeModal({
     onExport({});
   };
 
+  // Prefer client-side validation messages over parent/API errors until corrected.
   const displayError = validationError || error;
 
   return (
@@ -60,6 +82,7 @@ export default function ExcelDateRangeModal({
         onClick={isExporting ? undefined : onClose}
       />
       <div className="relative w-full max-w-md rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-xl sm:p-6 space-y-4">
+        {/* Modal header: download icon, title/subtitle, and close button */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <span className="material-symbols-outlined text-primary text-[24px] mt-0.5">
@@ -89,6 +112,7 @@ export default function ExcelDateRangeModal({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Segmented export scope selector: All Records vs Date Range */}
           <div className="space-y-2">
             <label className="text-label-sm font-semibold text-on-surface block">
               Export Scope
@@ -125,6 +149,7 @@ export default function ExcelDateRangeModal({
             </div>
           </div>
 
+          {/* Conditional From/To date pickers shown only in "range" scope mode */}
           {mode === "range" && (
             <div className="space-y-3 rounded-xl border border-outline-variant/60 bg-surface-container-low/50 p-3.5">
               <div className="grid grid-cols-2 gap-3">

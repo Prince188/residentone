@@ -1,3 +1,21 @@
+/**
+ * @file CommunityPage.js
+ * @description Unified Community Hub combining three tabs for the active society:
+ *  - Circulars & Notices (with modal reader view)
+ *  - Live Polls (with inline voting and percentage progress bars after voting/closing)
+ *  - Resident Directory (with quick Call and WhatsApp actions)
+ *
+ * Route: /community (no URL route params; uses local tab & search state).
+ * Store/API usage:
+ *  - `useSocietyStore` (`selectActiveSociety`)
+ *  - `getNotices(40)` (`lib/notices`), `getPolls()` & `votePoll()` (`lib/polls`), `getSocietyDirectory()` (`lib/directory`)
+ *
+ * User flows:
+ *  1. Switch between Notices, Live Polls, and Directory tabs (switching clears the search query).
+ *  2. Filter the active tab's items client-side by keyword.
+ *  3. Open a full circular in a modal overlay or cast a vote on an active poll.
+ *  4. Jump directly to `/notices/new` or `/polls/new` from the header CTAs.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -20,7 +38,8 @@ export default function CommunityPage() {
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Queries
+  // Queries: each normalizes multiple possible API response envelopes (`data.data`, `data`, or raw array)
+  // to guard against inconsistent backend wrapper shapes. All three are gated on `societyId`.
   const { data: noticesData = [], isLoading: loadingNotices } = useQuery({
     queryKey: ["notices", societyId],
     queryFn: async () => {
@@ -32,6 +51,7 @@ export default function CommunityPage() {
   });
   const notices = Array.isArray(noticesData) ? noticesData : [];
 
+  // Fetch community polls (active and closed) for the active society.
   const { data: pollsRes, isLoading: loadingPolls } = useQuery({
     queryKey: ["polls", societyId],
     queryFn: () => getPolls(),
@@ -46,6 +66,7 @@ export default function CommunityPage() {
     ? pollsRes
     : [];
 
+  // Fetch the society directory for the third tab; cached under the shared `["directory", societyId]` key.
   const { data: dirRes, isLoading: loadingDir } = useQuery({
     queryKey: ["directory", societyId],
     queryFn: () => getSocietyDirectory(),
@@ -60,7 +81,8 @@ export default function CommunityPage() {
     ? dirRes
     : [];
 
-  // Mutations
+  // Cast a vote for a poll option and invalidate the polls cache to refresh totals and `userVoted` state.
+  // Displays transient toast banners for both success and error states (3.5s auto-dismiss).
   const voteMutation = useMutation({
     mutationFn: ({ pollId, optionIdx }) => votePoll(pollId, optionIdx),
     onSuccess: () => {
@@ -81,7 +103,7 @@ export default function CommunityPage() {
     voteMutation.mutate({ pollId, optionIdx });
   };
 
-  // Filtered Notices
+  // Client-side filter for notices matching title, body content, or category.
   const filteredNotices = useMemo(() => {
     const list = Array.isArray(notices) ? notices : [];
     if (!search.trim()) return list;
@@ -94,7 +116,7 @@ export default function CommunityPage() {
     );
   }, [notices, search]);
 
-  // Filtered Polls
+  // Client-side filter for polls matching question text or description.
   const filteredPolls = useMemo(() => {
     const list = Array.isArray(polls) ? polls : [];
     if (!search.trim()) return list;
@@ -106,7 +128,7 @@ export default function CommunityPage() {
     );
   }, [polls, search]);
 
-  // Filtered Directory
+  // Client-side filter for directory cards matching name, phone, unit number, or wing name.
   const filteredDirectory = useMemo(() => {
     const list = Array.isArray(directory) ? directory : [];
     if (!search.trim()) return list;

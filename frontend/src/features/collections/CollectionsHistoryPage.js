@@ -1,3 +1,14 @@
+/**
+ * CollectionsHistoryPage
+ *
+ * Displays a grid of all collections (past and active) for the active society at
+ * `/collections/history`. Provides a shortcut to create a new collection for members
+ * with `manage_collections` permission, and links each card to `CollectionDetailPage`.
+ *
+ * Route params: none.
+ * API/store usage: `useSocietyStore` (active society & membership),
+ * `GET /societies/permissions`, and `getCollections`.
+ */
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveSociety, selectActiveMembership } from "../../stores/society.store";
@@ -5,6 +16,11 @@ import { getCollections, extractApiError, formatAmount, formatDate, CATEGORY_UI,
 import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 
+/**
+ * Summary card representing a single collection fund in the history grid.
+ * Derives its left status stripe, category icon tint, and status badge from
+ * `CATEGORY_UI` and `STATUS_UI` mappings, then navigates to `/collections/:id`.
+ */
 function CollectionCard({ col }) {
   const cat = CATEGORY_UI[col.category] || CATEGORY_UI.other;
   const status = col.status === "closed" ? STATUS_UI.closed : col.isOverdue ? STATUS_UI.overdue : STATUS_UI.active;
@@ -47,6 +63,8 @@ function CollectionCard({ col }) {
 export default function CollectionsHistoryPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const membership = useSocietyStore(selectActiveMembership);
+  // Check whether the active member can create/manage collections to toggle the
+  // back-link destination, Create Collection CTA, and empty-state copy.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -54,6 +72,8 @@ export default function CollectionsHistoryPage() {
   });
   const canCreate = hasPermission(membership?.role, "manage_collections", permissionsQuery.data);
 
+  // Fetch the society's collections list with a 3-minute cache. Handles multiple
+  // response envelope shapes (`data.data`, `data.items`, or raw `data` array).
   const collectionsQuery = useQuery({
     queryKey: ["collections", activeSociety?.id],
     queryFn: async () => {
@@ -68,6 +88,7 @@ export default function CollectionsHistoryPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Header: role-aware back link, page title, and optional Create button */}
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link
@@ -93,6 +114,7 @@ export default function CollectionsHistoryPage() {
 
 
 
+      {/* Loading skeleton grid, error banner, empty state, and populated cards */}
       {collectionsQuery.isLoading && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (

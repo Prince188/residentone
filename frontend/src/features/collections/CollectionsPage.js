@@ -1,3 +1,14 @@
+/**
+ * CollectionsPage
+ *
+ * Overview landing page listing all festival, event, and special-drive collections
+ * for the active society. Members with `manage_collections` permission see a Create
+ * Collection action; clicking any card navigates to `CollectionDetailPage` (`/collections/:id`).
+ *
+ * Route params: none.
+ * API/store usage: `useSocietyStore` (active society & membership),
+ * `GET /societies/permissions`, and `getCollections`.
+ */
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveSociety, selectActiveMembership } from "../../stores/society.store";
@@ -5,6 +16,11 @@ import { getCollections, extractApiError, formatAmount, formatDate, CATEGORY_UI,
 import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 
+/**
+ * Summary card for an individual collection fund, displaying category icon/pill,
+ * status stripe/badge (active, overdue, or closed), per-house amount, due date,
+ * and creator metadata.
+ */
 function CollectionCard({ col }) {
   const cat = CATEGORY_UI[col.category] || CATEGORY_UI.other;
   const status = col.status === "closed" ? STATUS_UI.closed : col.isOverdue ? STATUS_UI.overdue : STATUS_UI.active;
@@ -47,6 +63,8 @@ function CollectionCard({ col }) {
 export default function CollectionsPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const membership = useSocietyStore(selectActiveMembership);
+  // Check `manage_collections` permission to conditionally show the Create CTA
+  // and admin-oriented empty-state guidance.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -54,6 +72,8 @@ export default function CollectionsPage() {
   });
   const canCreate = hasPermission(membership?.role, "manage_collections", permissionsQuery.data);
 
+  // Fetch all collections for the active society, normalizing differing API wrapper
+  // shapes (`data.data`, `data.items`, or bare array) and caching for 3 minutes.
   const collectionsQuery = useQuery({
     queryKey: ["collections", activeSociety?.id],
     queryFn: async () => {
@@ -68,6 +88,7 @@ export default function CollectionsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Header: dashboard back link, title, and optional Create Collection button */}
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link to="/dashboard" className="mb-1 inline-flex items-center gap-1 text-label-md text-on-surface-variant no-underline hover:text-primary">
@@ -90,6 +111,7 @@ export default function CollectionsPage() {
 
 
 
+      {/* Loading skeleton grid, error banner, empty state, and populated cards */}
       {collectionsQuery.isLoading && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (

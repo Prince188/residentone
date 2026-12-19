@@ -1,6 +1,22 @@
+/**
+ * @file AdminAppIconPage.js
+ * @description Superadmin console for remotely switching the active mobile app home
+ * screen launcher icon across installed ResidentOne Android builds.
+ *
+ * API & State:
+ * - Loads current `launcherIcon` configuration via `getAdminAppConfig` (`src/lib/appConfig.js`).
+ * - Updates the active icon key via `updateLauncherIcon`, incrementing the server config
+ *   version so mobile clients detect and apply the new bundled alias on sync.
+ *
+ * Admin Workflow:
+ * - Review the currently live icon and its version/audit timestamp, browse the catalog of
+ *   bundled production and placeholder icon slots, and confirm a switch via the modal dialog.
+ */
 import { useState, useEffect } from "react";
 import { getAdminAppConfig, updateLauncherIcon } from "../../lib/appConfig";
 
+// Static catalog describing every bundled launcher icon slot exposed by the backend.
+// Keys must match the server/mobile launcher-icon alias names; images load from `/public`.
 const ICON_METADATA = [
   {
     key: "default",
@@ -85,6 +101,8 @@ export default function AdminAppIconPage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Fetches the latest remote launcher icon configuration from `/app-config` and syncs
+  // the local selection highlight with whichever icon key is currently active.
   const fetchConfig = async () => {
     setLoading(true);
     setErrorMessage("");
@@ -105,11 +123,14 @@ export default function AdminAppIconPage() {
     fetchConfig();
   }, []);
 
+  // Pre-selects the target icon key and opens the confirmation dialog before mutating global config.
   const handleOpenConfirm = (key) => {
     setSelectedKey(key);
     setShowConfirmModal(true);
   };
 
+  // Persists the chosen icon key with `enabled: true`, closes the modal, and re-fetches
+  // config so the displayed version number, timestamp, and author stay in sync with the server.
   const handleApplyIcon = async () => {
     setSaving(true);
     setSuccessMessage("");
@@ -135,6 +156,8 @@ export default function AdminAppIconPage() {
     }
   };
 
+  // Resolve metadata cards for the live icon and the pending confirmation target, falling
+  // back to the default classic icon if the server returns an unrecognized key.
   const currentActiveMeta =
     ICON_METADATA.find((i) => i.key === config?.activeKey) || ICON_METADATA[0];
   const targetMeta =
@@ -199,7 +222,7 @@ export default function AdminAppIconPage() {
         </div>
       )}
 
-      {/* CURRENTLY ACTIVE ICON CARD */}
+      {/* CURRENTLY ACTIVE ICON CARD: displays live version, audit info, and quick reset to default */}
       <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/80 via-white to-emerald-50/30 p-6 shadow-sm">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-5">
@@ -255,7 +278,7 @@ export default function AdminAppIconPage() {
         </div>
       </div>
 
-      {/* AVAILABLE ICONS GRID */}
+      {/* AVAILABLE ICONS GRID: clicking a card highlights it; Activate button opens confirmation */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">
@@ -348,7 +371,7 @@ export default function AdminAppIconPage() {
         </div>
       </div>
 
-      {/* CONFIRMATION MODAL */}
+      {/* CONFIRMATION MODAL: previews the next icon and version increment before updating */}
       {showConfirmModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95">

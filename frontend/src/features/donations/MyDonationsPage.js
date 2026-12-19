@@ -1,3 +1,19 @@
+/**
+ * @file MyDonationsPage.js
+ * @description Read-only personal history screen showing the signed-in user's own
+ * donation receipts and total contributions within the active society.
+ *
+ * Route: /donations/my (no URL route params).
+ * Store/API usage:
+ *  - `useSocietyStore` (`selectActiveSociety`)
+ *  - `getMyDonations()` (`lib/donations`)
+ *  - `DONATION_PURPOSES`, `formatAmount`, `formatDate` (`lib/donations`)
+ *
+ * User flows:
+ *  1. View total non-cancelled amount contributed and total receipt count in the KPI card.
+ *  2. Browse a table of personal receipts showing purpose, receipt #, date, mode, amount, and status.
+ *  3. Navigate back to `/donations` to view all society donation drives.
+ */
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveSociety } from "../../stores/society.store";
@@ -7,12 +23,14 @@ export default function MyDonationsPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const societyId = activeSociety?.id || activeSociety?._id;
 
+  // Load the current user's personal donation receipts for the active society.
   const { data: donationsRes, isLoading } = useQuery({
     queryKey: ["my-donations", societyId],
     queryFn: () => getMyDonations(),
     enabled: Boolean(societyId),
   });
 
+  // Exclude cancelled receipts when summing the user's total contribution amount.
   const donations = donationsRes?.data || [];
   const totalContributed = donations
     .filter((d) => d.status !== "cancelled")

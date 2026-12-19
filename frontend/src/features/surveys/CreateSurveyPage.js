@@ -1,3 +1,20 @@
+/**
+ * CreateSurveyPage
+ *
+ * Admin form for creating a new society-wide or wing-scoped survey with 1–10
+ * questions (single choice, multiple choice, free text, or 1–5 star rating).
+ *
+ * Route: /surveys/new (no URL params).
+ * Store: `useSocietyStore` (active society and membership/roles).
+ * API: GET `/societies/permissions`, `getHouseCards()` (wing list discovery),
+ * and `createSurvey(payload)` mutation.
+ *
+ * User flows:
+ * - Users without `create_survey` permission see a fallback notice.
+ * - Pure wing admins (no society/super admin role) are locked to wing scope
+ *   and restricted to their assigned wings.
+ * - Valid submission invalidates the `["surveys"]` cache and returns to `/surveys`.
+ */
 import { useState, useMemo, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +29,7 @@ export default function CreateSurveyPage() {
   const queryClient = useQueryClient();
   const activeSociety = useSocietyStore(selectActiveSociety);
   const membership = useSocietyStore(selectActiveMembership);
+  // Fetch dynamic society role permissions so delegated roles can create surveys.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -20,12 +38,14 @@ export default function CreateSurveyPage() {
   const canCreateSurvey = hasPermissionForMembership(membership, "create_survey", permissionsQuery.data);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  // Default closing date to 7 days from now at end of day (formatted for datetime-local).
   const [endDate, setEndDate] = useState(() => { const d = new Date(); d.setDate(d.getDate()+7); d.setHours(23,59,0,0); return d.toISOString().slice(0,16); });
   const [questions, setQuestions] = useState([{ text: "", type: "single", options: ["", ""] }]);
   const [scope, setScope] = useState("society");
   const [wing, setWing] = useState("");
   const [error, setError] = useState("");
 
+  // Load house cards to derive the distinct wing/block list available in this society.
   const housesQuery = useQuery({
     queryKey: ["house-cards", activeSociety?.id],
     queryFn: async () => (await getHouseCards()).data.data,
@@ -33,6 +53,7 @@ export default function CreateSurveyPage() {
   });
   const roles = getMembershipRoles(membership);
   const isPureWingAdmin = roles.includes("wing_admin") && !roles.includes("society_admin") && !roles.includes("super_admin");
+  // Build sorted uppercase wing names, narrowing to assignedWings for pure wing admins.
   const availableWings = useMemo(() => {
     const houses = housesQuery.data || [];
     const set = new Set();
@@ -45,19 +66,23 @@ export default function CreateSurveyPage() {
     }
     return all;
   }, [housesQuery.data, membership, roles]);
+  // Force wing scope for pure wing admins and auto-select if they manage only one wing.
   useEffect(() => {
     if (isPureWingAdmin && scope !== "wing") setScope("wing");
     if (isPureWingAdmin && availableWings.length === 1 && !wing) setWing(availableWings[0]);
   }, [isPureWingAdmin, availableWings, scope, wing]);
 
+  // Create the survey, refresh the surveys list cache, and redirect back to the index.
   const mutation = useMutation({
     mutationFn: (payload) => createSurvey(payload).then((r) => r.data.data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["surveys"] }); navigate("/surveys"); },
     onError: (e) => setError(extractApiError(e, "Failed to create survey")),
   });
 
+  // Gate the form behind the resolved `create_survey` permission check.
   if (!canCreateSurvey) return <div className="mx-auto max-w-6xl py-12 text-center"><p className="text-error">You don’t have permission to create surveys.</p><p className="text-body-sm text-on-surface-variant">Ask your Society Admin for <strong>Create Survey</strong> permission.</p><Link to="/surveys" className="mt-4 inline-block text-primary hover:underline">Back to Surveys</Link></div>;
 
+  // Question builder helpers: enforce 1–10 questions and 2–4 options per choice question.
   const updateQ = (idx, patch) => setQuestions((prev) => prev.map((q,i) => i===idx ? { ...q, ...patch } : q));
   const addQuestion = () => { if (questions.length < 10) setQuestions([...questions, { text: "", type: "single", options: ["",""] }]); };
   const removeQuestion = (idx) => { if (questions.length > 1) setQuestions(questions.filter((_,i)=>i!==idx)); };
@@ -65,6 +90,8 @@ export default function CreateSurveyPage() {
   const removeOption = (qIdx, oIdx) => { const q = questions[qIdx]; if (q.options.length > 2) updateQ(qIdx, { options: q.options.filter((_,i)=>i!==oIdx) }); };
   const updateOption = (qIdx, oIdx, val) => { const q = questions[qIdx]; const opts = [...q.options]; opts[oIdx]=val; updateQ(qIdx,{ options: opts }); };
 
+  // Validate metadata, scope, and every question/option before sending the ISO payload.
+  // Free-text and rating questions strip options since they accept user input or 1–5 stars.
   const handleSubmit = (e) => {
     e.preventDefault();
     setError("");
@@ -100,8 +127,10 @@ export default function CreateSurveyPage() {
         <h1 className="page-title flex items-center gap-2"><span className="material-symbols-outlined text-primary">assignment</span> Create Survey</h1>
         <p className="page-subtitle">Multiple questions - single, multiple, text or rating 1-5 stars. One response per flat.</p>
       </div>
+      {/* Survey Creation Form: metadata, audience scope, dynamic questions, and submit controls */}
       <form onSubmit={handleSubmit} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6 space-y-6 shadow-sm">
         {error && <div className="rounded-lg border border-error/30 bg-error/10 p-3 text-body-sm text-error">{error}</div>}
+        {/* Core survey metadata fields */}
         <div>
           <label className="text-label-md font-medium">Title *</label>
           <input value={title} onChange={(e)=>setTitle(e.target.value)} placeholder="e.g., Diwali Feedback" maxLength={150} className="mt-1 w-full rounded-lg border border-outline-variant px-3 py-2.5 text-body-md focus:border-primary focus:outline-none" />
@@ -114,6 +143,7 @@ export default function CreateSurveyPage() {
           <label className="text-label-md font-medium">Close Date *</label>
           <input type="datetime-local" value={endDate} min={minDate} onChange={(e)=>setEndDate(e.target.value)} className="mt-1 w-full rounded-lg border border-outline-variant px-3 py-2.5 text-body-md focus:border-primary focus:outline-none" />
         </div>
+        {/* Audience scope selector: society-wide (disabled for pure wing admins) or specific wing */}
         <div>
           <label className="text-label-md font-medium">Scope *</label>
           <div className="mt-2 flex gap-2">
@@ -141,6 +171,7 @@ export default function CreateSurveyPage() {
           )}
         </div>
 
+        {/* Dynamic question builder supporting single, multiple, text, and 1–5 star rating types */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-title-sm font-semibold">Questions ({questions.length}/10)</h3>
@@ -175,6 +206,7 @@ export default function CreateSurveyPage() {
           ))}
         </div>
 
+        {/* Form footer actions: cancel navigation and submit button */}
         <div className="flex gap-3">
           <Link to="/surveys" className="flex-1 rounded-full border border-outline-variant py-2.5 text-center text-label-md">Cancel</Link>
           <button type="submit" disabled={mutation.isPending} className="flex-1 rounded-full bg-primary py-2.5 text-label-md font-semibold text-on-primary disabled:opacity-50">{mutation.isPending ? "Creating..." : "Create Survey"}</button>

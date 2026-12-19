@@ -1,7 +1,28 @@
+/**
+ * @file LandingPage.js
+ * @description Primary public marketing homepage for ResidentOne featuring a
+ * hero split with an animated smartphone app preview, an interactive tabbed
+ * deep-dive across four core modules, platform stats, a 3-step onboarding
+ * summary, and a final conversion banner.
+ *
+ * SEO & Schema:
+ * - Renders `<SEO>` with canonical path `/`, product keywords, and a `WebPage`
+ *   JSON-LD schema embedding a `SoftwareApplication` entity (`landingSchema`).
+ *
+ * Interactive State & User Flows:
+ * - `eventIdx` rotates through `LIVE_GATE_EVENTS` every 3.8s to animate the
+ *   live activity card inside the hero phone mockup (static buttons only).
+ * - `activeTab` switches between the four `PRODUCT_MODULES` tabs and swaps
+ *   both the benefit copy and the corresponding illustrative UI canvas.
+ * - Primary CTAs funnel users to society creation (`/register`), custom quote
+ *   configuration (`/pricing`), and detailed feature docs (`/features`).
+ */
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 
+// Rotating sample notifications displayed in the hero smartphone mockup's
+// live gate activity card to illustrate real-time resident alerts.
 const LIVE_GATE_EVENTS = [
   {
     tag: "Gate 1 Pass",
@@ -32,6 +53,8 @@ const LIVE_GATE_EVENTS = [
   },
 ];
 
+// Metadata for the four interactive module tabs (copy, benefits, and CTA link).
+// Each `id` also gates which static UI preview canvas renders on the right.
 const PRODUCT_MODULES = [
   {
     id: "finance",
@@ -103,6 +126,7 @@ const PRODUCT_MODULES = [
   },
 ];
 
+// Three-step onboarding flow cards rendered in the "How It Works" section.
 const steps = [
   {
     n: "01",
@@ -124,6 +148,7 @@ const steps = [
   },
 ];
 
+// JSON-LD structured data describing the homepage and SoftwareApplication entity.
 const landingSchema = {
   "@context": "https://schema.org",
   "@type": "WebPage",
@@ -144,10 +169,13 @@ const landingSchema = {
 };
 
 export default function LandingPage() {
+  // Index of the currently visible notification inside the hero phone preview.
   const [eventIdx, setEventIdx] = useState(0);
+  // Index of the selected tab in the "Core Platform Architecture" deep-dive.
   const [activeTab, setActiveTab] = useState(0);
 
-  // Cycle realistic activity alerts in the smartphone preview
+  // Rotate sample gate/payment/intercom alerts on a fixed 3.8s timer so the
+  // smartphone preview feels live; clean up the interval on unmount.
   useEffect(() => {
     const eventTimer = setInterval(() => {
       setEventIdx((prev) => (prev + 1) % LIVE_GATE_EVENTS.length);
@@ -738,7 +766,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 🍏 Apple Ambient Stats Strip with Animated Glow */}
+      {/* Ambient Stats Strip: dark emerald banner with hover-scale glow highlighting headline metrics */}
       <section className="py-14 md:py-20 bg-surface">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
           <div className="rounded-3xl bg-gradient-to-br from-[#004730] via-[#006948] to-[#002117] text-white p-8 md:p-14 shadow-apple-hero relative overflow-hidden group">
@@ -766,7 +794,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 🍏 How It Works Steps */}
+      {/* How It Works: three-column onboarding progression from setup to daily resident usage */}
       <section className="py-20 md:py-28 bg-surface">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
           <div className="text-center max-w-2xl mx-auto mb-14 md:mb-18">
@@ -809,7 +837,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 🍏 Final High-Conversion CTA Banner */}
+      {/* Final Conversion CTA Banner: routes visitors to /register or the /pricing quote configurator */}
       <section className="py-20 md:py-28 bg-white border-t border-black/[0.06]">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
           <div className="rounded-3xl bg-surface-container p-8 md:p-14 border border-black/[0.06] text-center flex flex-col items-center shadow-apple relative overflow-hidden group">

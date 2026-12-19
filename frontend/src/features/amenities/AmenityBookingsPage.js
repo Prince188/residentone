@@ -1,3 +1,24 @@
+/**
+ * @file AmenityBookingsPage.js
+ * @description Admin/authorized-member management console for viewing all
+ * society amenity booking records, filtering by amenity/status/date/search,
+ * viewing payment receipts, cancelling bookings to free slots, and exporting
+ * filtered records to an Excel (`.xlsx`) report.
+ *
+ * Route: /amenities/bookings (guarded by `manage_amenities` permission)
+ * API & store usage:
+ *   - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`)
+ *   - `GET /societies/permissions` — permission check for `manage_amenities`
+ *   - `getAmenities`, `getAllBookings`, `cancelBooking`, `getBookingReceipt`,
+ *     and `exportAmenityBookingsExcel` (returns binary `.xlsx` stream).
+ *
+ * Primary user flows:
+ *   1. Filter bookings server-side (amenity, status, from/to date) and client-side
+ *      via text search (resident, phone, flat, receipt, slot, amenity).
+ *   2. View KPI totals computed from the filtered bookings list.
+ *   3. Open `AmenityReceiptModal` for any booking or cancel booked slots.
+ *   4. Download Excel report via `ExcelDateRangeModal`.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +41,7 @@ import ExcelDateRangeModal from "../../components/ui/ExcelDateRangeModal";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import AmenityReceiptModal from "../../components/amenities/AmenityReceiptModal";
 
+// Prepends "Flat " unless the label already starts with "House" or "Flat".
 function formatUnitLabel(label) {
   if (!label) return "";
   return /^(house|flat)\b/i.test(label) ? label : `Flat ${label}`;
@@ -31,6 +53,7 @@ export default function AmenityBookingsPage() {
   const queryClient = useQueryClient();
   const societyId = activeSociety?.id || activeSociety?._id;
 
+  // Load society role permissions before enabling booking queries or rendering UI.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", societyId],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -57,12 +80,14 @@ export default function AmenityBookingsPage() {
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
+  // Load amenity catalog for the dropdown filter (only when permitted).
   const amenitiesQuery = useQuery({
     queryKey: ["amenities", societyId],
     queryFn: async () => (await getAmenities()).data.data,
     enabled: Boolean(societyId) && canManageAmenities,
   });
 
+  // Load society booking records matching server-side amenity, status, and date filters.
   const bookingsQuery = useQuery({
     queryKey: ["amenity-all-bookings", societyId, selectedAmenity, selectedStatus, fromDate, toDate],
     queryFn: async () => {
@@ -76,6 +101,7 @@ export default function AmenityBookingsPage() {
     enabled: Boolean(societyId) && canManageAmenities,
   });
 
+  // Cancels a resident's booking, frees the slot, and refreshes all related caches.
   const cancelMut = useMutation({
     mutationFn: (bookingId) => cancelBooking(bookingId).then((r) => r.data.data),
     onSuccess: () => {
@@ -95,6 +121,8 @@ export default function AmenityBookingsPage() {
   const amenities = amenitiesQuery.data || [];
   const bookings = bookingsQuery.data || [];
 
+  // Client-side substring filter over amenity name, resident, phone, unit,
+  // receipt number, and slot string on top of the server-filtered dataset.
   const filteredBookings = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return bookings;
@@ -116,6 +144,7 @@ export default function AmenityBookingsPage() {
     });
   }, [bookings, search]);
 
+  // Summary KPIs derived from the currently visible `filteredBookings` list.
   const stats = useMemo(() => {
     const total = filteredBookings.length;
     const booked = filteredBookings.filter((b) => b.status === "booked").length;
@@ -141,6 +170,8 @@ export default function AmenityBookingsPage() {
     setToDate("");
   };
 
+  // Requests a binary `.xlsx` report from the backend using modal date bounds
+  // plus active amenity/status filters, then triggers a browser file download.
   const handleExport = async ({ from, to } = {}) => {
     try {
       setExporting(true);
@@ -181,6 +212,8 @@ export default function AmenityBookingsPage() {
     }
   };
 
+  // Opens the receipt modal immediately with loading state and fetches the
+  // itemized receipt document for the selected booking.
   const handleOpenReceipt = async (bookingId) => {
     setReceiptOpen(true);
     setReceiptLoading(true);
@@ -459,7 +492,7 @@ export default function AmenityBookingsPage() {
         </div>
       )}
 
-      {/* Bookings List */}
+      {/* Bookings List: per-record card showing status stripe, resident/unit pills, receipt trigger, and cancel action */}
       {bookingsQuery.isSuccess && filteredBookings.length > 0 && (
         <div className="space-y-3">
           {filteredBookings.map((b) => {
@@ -608,7 +641,7 @@ export default function AmenityBookingsPage() {
         </div>
       )}
 
-      {/* Date Filter Excel Download Modal */}
+      {/* Date Filter Excel Download Modal: exports server-side filtered `.xlsx` report */}
       <ExcelDateRangeModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}

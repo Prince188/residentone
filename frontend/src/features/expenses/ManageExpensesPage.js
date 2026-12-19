@@ -1,3 +1,29 @@
+/**
+ * @file ManageExpensesPage.js
+ * @description Central society expense ledger with dual views: grouped event/fund cards
+ * (parity with the mobile app) and a filterable master table of all expense vouchers.
+ *
+ * Route params: None (reads active society and membership role from `useSocietyStore`).
+ *
+ * API & Store usage:
+ * - Store: `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`).
+ * - Permissions: `hasPermission(role, "manage_expenses")` gates add, edit, and cancel actions.
+ * - Queries:
+ *   - `getExpenses()` — loads all society vouchers for grouping, KPIs, and table filtering.
+ *   - `getEvents()` — loads society events to link vouchers and populate event selector options.
+ * - Mutations:
+ *   - `createExpense()` / `updateExpense()` — saves voucher edits and invalidates expense/wallet queries.
+ *   - `deleteExpense()` — soft-cancels a voucher with a reason recorded in the audit log.
+ * - Uploads & Exports:
+ *   - `uploadSocietyLogo()` — reuses the image/file upload endpoint to attach bill receipts.
+ *   - `exportWalletExcel()` / `exportExpensesExcel()` — server `.xlsx` exports with `downloadClientExpenseCsv()` fallback.
+ *
+ * Key user flows:
+ * - Toggle between event/fund card view and the full filterable vouchers table.
+ * - Record, edit, or cancel expense vouchers with optional event tagging and bill uploads.
+ * - Preview attached receipts in a modal lightbox.
+ * - Export either all society expenses or a single event/fund spreadsheet filtered by date range.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -33,15 +59,15 @@ export default function ManageExpensesPage() {
   const societyName = activeSociety?.name || "Society";
   const canManage = hasPermission(activeMembership?.role, "manage_expenses");
 
-  // View Mode: 'events' (default cards view matching mobile app) or 'all' (master table view)
+  // View mode toggle: "events" shows grouped fund cards; "all" shows the master ledger table.
   const [viewMode, setViewMode] = useState("events");
 
-  // Filter States
+  // Search and dropdown filters shared across the event cards and master table views.
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedEventId, setSelectedEventId] = useState("all");
 
-  // Modal & Export States
+  // Modal visibility, active record targets, export progress indicators, and toast feedback.
   const [isAddEditOpen, setIsAddEditOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState(null);
@@ -53,7 +79,7 @@ export default function ManageExpensesPage() {
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Form State
+  // Controlled form state for creating or editing an expense voucher.
   const [form, setForm] = useState({
     title: "",
     amount: "",
@@ -67,7 +93,7 @@ export default function ManageExpensesPage() {
   });
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
 
-  // Queries
+  // Loads all expense vouchers for the active society, normalizing differing API envelopes.
   const { data: expensesData = [], isLoading: loadingExpenses } = useQuery({
     queryKey: ["expenses", societyId],
     queryFn: async () => {
@@ -81,6 +107,8 @@ export default function ManageExpensesPage() {
     return Array.isArray(expensesData) ? expensesData : [];
   }, [expensesData]);
 
+  // Loads society events to build event fund cards, display linked event chips,
+  // and populate the event assignment dropdown in the voucher form.
   const { data: eventsData = [] } = useQuery({
     queryKey: ["events", societyId],
     queryFn: async () => {
@@ -94,7 +122,11 @@ export default function ManageExpensesPage() {
     return Array.isArray(eventsData) ? eventsData : [];
   }, [eventsData]);
 
-  // Group Expenses by Event / Fund Cards (Parity with Mobile App)
+  // Aggregates non-cancelled expense outflows into event/fund cards:
+  // 1) A synthetic "General Operations & Utilities" card for untagged vouchers.
+  // 2) One card per DB event, seeded with metadata and budget.
+  // 3) Matching event vouchers by explicit ID first, then by normalized tag/name;
+  //    legacy tags without a matching DB event dynamically create an extra card.
   const eventCards = useMemo(() => {
     // 1. General Society Operations & Utilities Card
     const generalExpenses = expenses.filter(
@@ -193,7 +225,8 @@ export default function ManageExpensesPage() {
     });
   }, [expenses, events, search]);
 
-  // Mutations
+  // Creates a new expense voucher or updates the currently selected voucher,
+  // then refreshes both the expenses ledger and treasury wallet summary caches.
   const saveMutation = useMutation({
     mutationFn: async (payload) => {
       if (editingExpense) {
@@ -215,6 +248,8 @@ export default function ManageExpensesPage() {
     },
   });
 
+  // Soft-cancels an expense voucher along with an audit reason, then refreshes
+  // both the expenses list and the society wallet summary.
   const deleteMutation = useMutation({
     mutationFn: async ({ id, reason }) => deleteExpense(id, reason),
     onSuccess: () => {
@@ -231,6 +266,7 @@ export default function ManageExpensesPage() {
     },
   });
 
+  // Resets the voucher form to defaults and opens the modal in "create" mode.
   const handleOpenAdd = () => {
     setEditingExpense(null);
     setForm({
@@ -247,6 +283,8 @@ export default function ManageExpensesPage() {
     setIsAddEditOpen(true);
   };
 
+  // Hydrates the voucher form from an existing row (handling legacy field aliases)
+  // and opens the modal in "edit" mode.
   const handleOpenEdit = (exp) => {
     setEditingExpense(exp);
     setForm({
@@ -265,6 +303,9 @@ export default function ManageExpensesPage() {
     setIsAddEditOpen(true);
   };
 
+  // Uploads a selected bill image or PDF via the shared file upload helper
+  // (using the multipart field name expected by the backend endpoint) and stores
+  // the returned URL in the form state.
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -285,6 +326,8 @@ export default function ManageExpensesPage() {
     }
   };
 
+  // Validates required fields (non-empty title and positive numeric amount)
+  // before building the API payload and triggering `saveMutation`.
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!form.title.trim()) {
@@ -312,7 +355,9 @@ export default function ManageExpensesPage() {
     saveMutation.mutate(payload);
   };
 
-  // Master Export All Society Expenses
+  // Exports all non-cancelled society expenses (optionally filtered by From/To dates)
+  // via the server Excel workbook endpoint, falling back to a client-side CSV download
+  // if the backend export fails.
   const handleExportAllExcel = async ({ from, to } = {}) => {
     const dateTag = from && to ? `${from}_to_${to}` : from ? `from_${from}` : to ? `to_${to}` : new Date().toISOString().slice(0, 10);
     const params = {};
@@ -353,7 +398,8 @@ export default function ManageExpensesPage() {
     }
   };
 
-  // Single Event Card Excel Export Handler
+  // Exports an Excel workbook scoped strictly to a single event/fund card,
+  // with an automatic fallback to client-side CSV generation if the API call fails.
   const handleDownloadCardExcel = async (card, { from, to } = {}) => {
     const dateTag = from && to ? `${from}_to_${to}` : from ? `from_${from}` : to ? `to_${to}` : new Date().toISOString().slice(0, 10);
     const params = { eventId: card.id };
@@ -397,7 +443,7 @@ export default function ManageExpensesPage() {
     }
   };
 
-  // Filtered expenses for 'All' table view
+  // Filters active vouchers for the master table view by keyword, category pill, and event dropdown.
   const filteredExpenses = useMemo(() => {
     return expenses.filter((item) => {
       if (item.isCancelled) return false;
@@ -419,7 +465,8 @@ export default function ManageExpensesPage() {
     });
   }, [expenses, search, selectedCategory, selectedEventId]);
 
-  // Aggregate stats
+  // Top-level KPI outflow totals across non-cancelled vouchers: overall spending,
+  // untagged general operations, and event/festival-tagged spending.
   const totalSpent = useMemo(() => {
     return expenses.reduce((sum, item) => {
       if (item.isCancelled) return sum;
@@ -441,7 +488,7 @@ export default function ManageExpensesPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 md:px-8 space-y-6">
-      {/* Toast notifications */}
+      {/* Inline feedback banners for save, cancel, upload, and export outcomes */}
       {statusMsg && (
         <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 border border-emerald-200/80 p-4 text-emerald-800 text-sm font-medium shadow-sm">
           <span className="material-symbols-outlined text-emerald-600">check_circle</span>
@@ -455,7 +502,7 @@ export default function ManageExpensesPage() {
         </div>
       )}
 
-      {/* Header Bar */}
+      {/* Header bar with view-mode toggle, global Excel export, wallet link, and record CTA */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
@@ -529,7 +576,7 @@ export default function ManageExpensesPage() {
         </div>
       </div>
 
-      {/* Summary KPI Cards */}
+      {/* Four summary KPI cards: total spending, general operations, events, and fund count */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-black/[0.05] bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
@@ -586,7 +633,7 @@ export default function ManageExpensesPage() {
         </div>
       </div>
 
-      {/* Search & Filter Bar */}
+      {/* Shared search input plus optional event filter dropdown (table mode only) */}
       <div className="rounded-2xl border border-black/[0.05] bg-white p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <span className="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-[20px]">
@@ -965,7 +1012,7 @@ export default function ManageExpensesPage() {
         </div>
       )}
 
-      {/* Record / Edit Expense Modal */}
+      {/* Modal: create or edit an expense voucher with optional event tagging and bill upload */}
       {isAddEditOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="relative max-w-lg w-full rounded-2xl bg-white p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
@@ -1150,7 +1197,7 @@ export default function ManageExpensesPage() {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* Modal: confirm voucher cancellation with an audit-log reason */}
       {deleteConfirmId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="relative max-w-md w-full rounded-2xl bg-white p-6 shadow-2xl">
@@ -1198,7 +1245,7 @@ export default function ManageExpensesPage() {
         </div>
       )}
 
-      {/* Bill Preview Modal */}
+      {/* Modal: preview an attached receipt/bill image with full-size open/download link */}
       {receiptPreviewUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="relative max-w-2xl w-full rounded-2xl bg-white p-4 shadow-2xl">
@@ -1240,6 +1287,7 @@ export default function ManageExpensesPage() {
         </div>
       )}
 
+      {/* Shared date-range modal routing either the global treasury export or a single card export */}
       <ExcelDateRangeModal
         open={Boolean(exportModalTarget)}
         onClose={() => setExportModalTarget(null)}

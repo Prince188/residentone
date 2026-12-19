@@ -1,3 +1,21 @@
+/**
+ * @file ManageCommitteePage.js
+ * @description Administration screen for viewing, assigning, updating, and removing
+ * society committee roles, as well as configuring the per-society role permissions matrix.
+ *
+ * Route: /committee (no URL route params; strictly scoped to the active society in Zustand).
+ * Store/API usage:
+ *  - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`)
+ *  - `GET /societies/permissions` & `PUT /societies/permissions` (role permission matrix)
+ *  - `GET /memberships` & `PATCH /memberships/:id` (with explicit `x-society-id` header)
+ *  - `getSocietyDirectory` (prefetched, currently unused) and `getHouseCards` (for wing list)
+ *
+ * User flows:
+ *  1. Browse current committee members grouped by role hierarchy (supports dual roles).
+ *  2. Search society members and promote them to a committee role (with wing assignment for Wing Admin).
+ *  3. Inline-edit an existing committee member's role/wings or demote/remove them.
+ *  4. Open the Permissions Matrix modal (Society Admin / Super Admin only) to toggle role capabilities.
+ */
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +25,8 @@ import api from "../../lib/api";
 import { hasPermissionForMembership, getMembershipRoles, PERMISSIONS as SHARED_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS as SHARED_DEFAULTS } from "../../lib/permissions";
 import { getHouseCards } from "../../lib/houses";
 
+// Selectable committee roles shown in the Create/Edit role dropdowns.
+// Note: `society_admin` is appended in the UI selects and `super_admin` is read-only/system-level.
 const COMMITTEE_ROLES = [
   { value: "wing_admin", label: "Wing Admin" },
   { value: "committee_member", label: "Committee Member" },
@@ -17,6 +37,7 @@ const COMMITTEE_ROLES = [
   { value: "auditor", label: "Auditor" },
 ];
 
+// Pull a user-friendly error message from the backend error envelope, falling back to a default label.
 function extractError(e, fallback) {
   return e?.response?.data?.error?.message || fallback;
 }
@@ -25,6 +46,9 @@ export default function ManageCommitteePage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const activeMembership = useSocietyStore(selectActiveMembership);
   const queryClient = useQueryClient();
+  // Fetch the active society's customized permission matrix (overrides default role capabilities).
+  // `canManageCommittee` respects overrides via `hasPermissionForMembership` (supports dual/additional roles),
+  // whereas editing the permission matrix itself is restricted to Society Admin / Super Admin.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -55,6 +79,8 @@ export default function ManageCommitteePage() {
     setErr("");
   }, [activeSociety?.id]);
 
+  // Load all memberships for the currently selected society.
+  // Passes `x-society-id` explicitly to guarantee strict isolation during society switches.
   const membersQuery = useQuery({
     queryKey: ["committee-full", activeSociety?.id],
     queryFn: async () => {
@@ -64,6 +90,7 @@ export default function ManageCommitteePage() {
     enabled: Boolean(activeSociety),
   });
 
+  // Directory data is fetched for cache parity/legacy use; not currently read in this view.
   // eslint-disable-next-line no-unused-vars
   const directoryQuery = useQuery({
     queryKey: ["directory", activeSociety?.id],
@@ -130,6 +157,9 @@ export default function ManageCommitteePage() {
     }).slice(0, 8);
   }, [allMemberships, search]);
 
+  // Assign a committee role to a searched society member via PATCH /memberships/:id.
+  // Wing Admins require at least one assigned wing before submitting.
+  // Invalidates both committee and directory caches so role changes reflect across views.
   const createMut = useMutation({
     mutationFn: async () => {
       if (!selected) throw new Error("Select a person");
@@ -152,6 +182,8 @@ export default function ManageCommitteePage() {
     onError: (e) => setErr(extractError(e, "Failed to update role")),
   });
 
+  // Update an existing committee member's role and (when switching to Wing Admin) assigned wings.
+  // Enforces the minimum-one-wing rule client-side before sending the PATCH request.
   const updateMut = useMutation({
     mutationFn: async ({ id, newRole, wings }) => {
       const payload = newRole === "wing_admin" ? { role: newRole, assignedWings: wings || editWings } : { role: newRole };
@@ -169,6 +201,9 @@ export default function ManageCommitteePage() {
     onError: (e) => setErr(extractError(e, "Failed to change role")),
   });
 
+  // Remove a member from the committee.
+  // If removing a virtual additional `wing_admin` card, PATCH back to the member's `originalRole`
+  // so the backend strips `wing_admin` while preserving their primary role; otherwise demote to `owner`.
   const removeMut = useMutation({
     mutationFn: async ({ id, virtualRole, isAdditional, originalRole }) => {
       // For additional wing_admin virtual card, remove only wing_admin additional, keep primary
@@ -192,6 +227,7 @@ export default function ManageCommitteePage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Page header with society member count, Permissions Matrix trigger, and Create Committee toggle */}
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link to="/dashboard" className="mb-1 inline-flex items-center gap-1 text-label-md text-on-surface-variant no-underline hover:text-primary">
@@ -223,6 +259,7 @@ export default function ManageCommitteePage() {
       {msg && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-label-md text-emerald-800">{msg}</p>}
       {err && <p className="rounded-lg bg-error-container px-3 py-2 text-label-md text-on-error-container">{err}</p>}
 
+      {/* Create Committee modal: society-scoped member search, role picker, and optional wing checkboxes */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40" onClick={() => setShowForm(false)} />
@@ -317,6 +354,7 @@ export default function ManageCommitteePage() {
         </div>
       )}
 
+      {/* Current committee grid grouped by ROLE_ORDER; dual-role members render once per role card */}
       <section className="space-y-6">
         <h2 className="text-body-lg font-semibold">Current Committee — grouped by role</h2>
         {committeeMembers.length === 0 && <p className="rounded-xl border border-dashed p-10 text-center text-body-md text-on-surface-variant">No committee yet. Society Admin is default. Use Create Committee to add.</p>}
@@ -526,6 +564,7 @@ export default function ManageCommitteePage() {
         })}
       </section>
 
+      {/* Role Permissions Matrix modal (only reachable by Society Admin / Super Admin) */}
       {showPermissions && (
         <PermissionsModal
           societyId={activeSociety?.id}
@@ -540,6 +579,13 @@ export default function ManageCommitteePage() {
 const PERMISSIONS = SHARED_PERMISSIONS;
 const ROLE_PERMISSIONS_DEFAULT = SHARED_DEFAULTS;
 
+/**
+ * Modal editor for the per-society role-to-permission matrix.
+ * Fetches the active matrix from `GET /societies/permissions`, merges it with
+ * `DEFAULT_ROLE_PERMISSIONS` so newly introduced permissions appear automatically,
+ * keeps `society_admin` and `super_admin` locked to all permissions, and persists
+ * updates via `PUT /societies/permissions`.
+ */
 function PermissionsModal({ societyId, societyName, onClose }) {
   const queryClient = useQueryClient();
   const { data: fetchedPermissions, isLoading } = useQuery({
@@ -561,6 +607,7 @@ function PermissionsModal({ societyId, societyName, onClose }) {
     }
   }, [fetchedPermissions]);
 
+  // Persist the current role-permission map to the backend and refresh all cached permission queries.
   const saveMutation = useMutation({
     mutationFn: async (perms) => (await api.put("/societies/permissions", { permissions: perms })).data.data,
     onSuccess: (data) => {
@@ -572,6 +619,7 @@ function PermissionsModal({ societyId, societyName, onClose }) {
     },
   });
 
+  // Toggle a single permission key on/off for the specified role using a Set to avoid duplicates.
   const toggle = (role, permKey) => {
     setPermissions((prev) => {
       const next = { ...prev };
@@ -614,6 +662,7 @@ function PermissionsModal({ societyId, societyName, onClose }) {
           </button>
         </div>
 
+        {/* Scrollable permissions matrix table with sticky permission label column and sticky role headers */}
         <div className="flex-1 overflow-auto">
             <table className="w-full min-w-[900px] text-left">
               <thead className="sticky top-0 z-20 bg-surface-container-low border-b border-outline-variant">
@@ -668,6 +717,7 @@ function PermissionsModal({ societyId, societyName, onClose }) {
           </p>
         </div>
 
+        {/* Modal footer: reset-to-defaults action, save status indicators, and primary save button */}
         <div className="flex items-center justify-between gap-3 border-t border-outline-variant bg-surface-container-lowest px-5 py-4">
           <button type="button" onClick={handleReset} disabled={saveMutation.isPending || isLoading} className="rounded-full border border-outline-variant px-4 py-2 text-label-md text-on-surface hover:bg-surface-container-high disabled:opacity-50">
             Reset to defaults

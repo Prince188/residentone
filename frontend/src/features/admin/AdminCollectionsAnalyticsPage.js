@@ -1,12 +1,30 @@
+/**
+ * @file AdminCollectionsAnalyticsPage.js
+ * @description Superadmin analytics dashboard for special society fund collections
+ * (festival drives, events, repairs, and welfare campaigns), comparing online Cashfree
+ * split payments against offline cash handovers across all residential societies.
+ *
+ * API & State:
+ * - Queries aggregated metrics, campaign breakdowns, society rankings, 12-month trend
+ *   data, and paginated receipts via `getPlatformCollectionsAnalytics` (`src/lib/societies.js`).
+ * - Uses TanStack Query with a 20-second polling interval for near-real-time audit tracking.
+ *
+ * Admin Workflow:
+ * - Filter by time period, payment method, society, or campaign; inspect KPI cards,
+ *   online-vs-offline ratio bar, stacked monthly velocity chart, campaign/society tables,
+ *   and paginated transaction ledger; export the currently visible table rows to CSV.
+ */
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getPlatformCollectionsAnalytics } from "../../lib/societies";
 
+/** Formats a numeric value into Indian Rupee notation (e.g. ₹45,000). */
 function formatCurrency(amount = 0) {
   return "₹" + Number(amount || 0).toLocaleString("en-IN");
 }
 
+/** Formats an ISO/date string as a localized Indian short date, or "N/A" if invalid. */
 function formatDate(dateStr) {
   if (!dateStr) return "N/A";
   const d = new Date(dateStr);
@@ -18,6 +36,7 @@ function formatDate(dateStr) {
   });
 }
 
+/** Formats an ISO/date string into a 2-digit hour/minute timestamp for receipt logs. */
 function formatTime(dateStr) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
@@ -28,6 +47,7 @@ function formatTime(dateStr) {
   });
 }
 
+/** Maps a fund collection category name to Tailwind badge utility classes. */
 function getCategoryBadge(category = "") {
   const cat = (category || "").toLowerCase();
   switch (cat) {
@@ -55,7 +75,7 @@ export default function AdminCollectionsAnalyticsPage() {
   const [page, setPage] = useState(1);
   const [limit] = useState(20);
 
-  // Compute month / year query parameters based on selectedPeriod
+  // Convert the active period pill into `{ year, month? }` query parameters for the API.
   const periodParams = useMemo(() => {
     const now = new Date();
     if (selectedPeriod === "this_month") {
@@ -71,6 +91,7 @@ export default function AdminCollectionsAnalyticsPage() {
     return {};
   }, [selectedPeriod]);
 
+  // Combined query payload sent to the backend; changing any filter resets `page` to 1.
   const queryParams = {
     ...periodParams,
     societyId: selectedSocietyId || undefined,
@@ -80,12 +101,14 @@ export default function AdminCollectionsAnalyticsPage() {
     limit,
   };
 
+  // Poll every 20s so newly cleared online/offline receipts surface without manual refresh.
   const analyticsQuery = useQuery({
     queryKey: ["superadmin-collections-analytics", queryParams],
     queryFn: async () => (await getPlatformCollectionsAnalytics(queryParams)).data.data,
     refetchInterval: 20000,
   });
 
+  // Safe empty defaults keep charts, summary cards, and tables stable while loading.
   const data = analyticsQuery.data || {
     summary: {},
     byCollection: [],
@@ -116,7 +139,8 @@ export default function AdminCollectionsAnalyticsPage() {
   const allCollections = data.allCollections || [];
   const pagination = data.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 };
 
-  // Filter transactions in memory if user typed a search term
+  // Client-side search across the currently loaded page of receipts (receipt number,
+  // campaign title, society, unit label, resident name, or phone number).
   const filteredTransactions = useMemo(() => {
     if (!searchQuery.trim()) return transactions;
     const q = searchQuery.toLowerCase().trim();
@@ -131,10 +155,10 @@ export default function AdminCollectionsAnalyticsPage() {
     );
   }, [transactions, searchQuery]);
 
-  // Find max monthly trend for chart scaling
+  // Ceiling value (floored at 1) used to normalize stacked monthly bar heights.
   const maxMonthlyAmount = Math.max(1, ...monthlyTrend.map((m) => m.total || 0));
 
-  // Export filtered transactions to CSV
+  // Build and download a CSV snapshot from `filteredTransactions` using a data URI link.
   const handleExportCSV = () => {
     if (!transactions.length) return;
     const headers = [
@@ -228,7 +252,7 @@ export default function AdminCollectionsAnalyticsPage() {
         </div>
       </div>
 
-      {/* Filter Bar */}
+      {/* Filter Bar: period pills plus payment method, society, and campaign selectors */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-3.5 shadow-xs">
         {/* Time Period Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -311,7 +335,7 @@ export default function AdminCollectionsAnalyticsPage() {
         </div>
       </section>
 
-      {/* 4 Primary Metric Summary Cards */}
+      {/* 4 Primary Metric Summary Cards: total raised, online Cashfree, offline cash, active drives */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Card 1: Total Collections Raised */}
         <div className="relative overflow-hidden rounded-3xl border-2 border-indigo-500/20 bg-gradient-to-br from-surface-container-lowest via-surface-container-lowest to-indigo-500/5 p-6 shadow-sm transition-all hover:border-indigo-500/50 hover:shadow-md">
@@ -412,7 +436,7 @@ export default function AdminCollectionsAnalyticsPage() {
         </div>
       </section>
 
-      {/* Visual Share Bar: Online vs Offline */}
+      {/* Visual Share Bar: Online vs Offline split using proportional flex-child widths */}
       <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -450,7 +474,7 @@ export default function AdminCollectionsAnalyticsPage() {
         </div>
       </section>
 
-      {/* 12-Month Historical Collections Trend */}
+      {/* 12-Month Historical Collections Trend: stacked bars splitting online vs cash per month */}
       <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-xs space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -510,7 +534,7 @@ export default function AdminCollectionsAnalyticsPage() {
         </div>
       </section>
 
-      {/* Campaigns / Drives Breakdown Table */}
+      {/* Campaigns / Drives Breakdown Table: per-drive totals, gateway split, and target progress */}
       <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -627,7 +651,7 @@ export default function AdminCollectionsAnalyticsPage() {
         </div>
       </section>
 
-      {/* Society-wise Performance Table */}
+      {/* Society-wise Performance Table: ranks societies by total collected and online adoption */}
       <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -714,7 +738,7 @@ export default function AdminCollectionsAnalyticsPage() {
         </div>
       </section>
 
-      {/* Detailed Fund Collection Transactions Ledger */}
+      {/* Detailed Fund Collection Transactions Ledger: paginated receipts with live search */}
       <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>

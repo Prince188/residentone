@@ -1,3 +1,27 @@
+/**
+ * @file AdminSocietyDetailPage.js
+ * @description Super Admin detail view for inspecting a single society's
+ * metadata, SaaS subscription tier/validity, and performing lifecycle actions
+ * (approve, reject, freeze/suspend, reactivate, archive, restore, or hard delete).
+ *
+ * Route: /admin/societies/:id (`id` read from `useParams`)
+ * API & store usage:
+ *   - `useSocietyStore` — enters active society mode or exits it if the
+ *     currently impersonated society is archived or permanently deleted.
+ *   - `getSociety`, `updateSociety`, `approveSociety`, `rejectSociety`,
+ *     `suspendSociety`, `activateSociety`, `archiveSociety`, `unarchiveSociety`,
+ *     `deleteSocietyPermanently`.
+ *   - Pricing helpers (`calculateSocietySubscriptionAmount`, `normalizeBillingCycle`)
+ *     and `getSubscriptionRenewalMeta` drive live fee/validity previews.
+ *
+ * Primary user flows:
+ *   1. Approve/re-approve or reject pending/rejected society registrations
+ *      (displaying newly created Primary Society Admin credentials once).
+ *   2. Freeze/suspend live societies or reactivate suspended ones.
+ *   3. Adjust subscription plan or billing frequency inline, or open
+ *      `ExtendSubscriptionModal` for manual extensions and grace periods.
+ *   4. Archive (soft-delete), restore, or permanently delete (typed name match).
+ */
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -34,6 +58,7 @@ function formatDate(value) {
   });
 }
 
+// Key-value display row used inside the society details card.
 function DetailRow({ label, children }) {
   return (
     <div className="border-b border-outline-variant/60 py-3 last:border-0">
@@ -58,11 +83,14 @@ export default function AdminSocietyDetailPage() {
   const [approvedAccount, setApprovedAccount] = useState(null);
   const [extendModalOpen, setExtendModalOpen] = useState(false);
 
+  // Fetch full society document for the route `:id` param.
   const societyQuery = useQuery({
     queryKey: ["society", id],
     queryFn: async () => (await getSociety(id)).data.data,
   });
 
+  // Invalidates all society list, detail, and Super Admin dashboard caches after
+  // any lifecycle or billing mutation, and closes any open confirmation dialog.
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["society", id] });
     queryClient.invalidateQueries({ queryKey: ["societies"] });
@@ -72,6 +100,8 @@ export default function AdminSocietyDetailPage() {
     closeDialog();
   };
 
+  // Approval mutation: activates the society and captures any newly provisioned
+  // Primary Society Admin credentials so the banner can display them once.
   const approveMutation = useMutation({
     mutationFn: (sid) => approveSociety(sid),
     onSuccess: (response) => {
@@ -82,24 +112,29 @@ export default function AdminSocietyDetailPage() {
     onError: (error) => setActionError(extractApiError(error, "Failed to approve society.")),
   });
 
+  // Rejects a pending society with a mandatory audit reason.
   const rejectMutation = useMutation({
     mutationFn: ({ sid, reason }) => rejectSociety(sid, reason),
     onSuccess: invalidate,
     onError: (error) => setActionError(extractApiError(error, "Failed to reject society.")),
   });
 
+  // Freezes an active society (locks resident/admin actions while keeping login).
   const suspendMutation = useMutation({
     mutationFn: (sid) => suspendSociety(sid),
     onSuccess: invalidate,
     onError: (error) => setActionError(extractApiError(error, "Failed to suspend society.")),
   });
 
+  // Reactivates a suspended/frozen society back to full platform access.
   const activateMutation = useMutation({
     mutationFn: (sid) => activateSociety(sid),
     onSuccess: invalidate,
     onError: (error) => setActionError(extractApiError(error, "Failed to activate society.")),
   });
 
+  // Soft-deletes (archives) the society while preserving historical ledgers.
+  // Exits Super Admin impersonation mode if this society is currently open.
   const archiveMutation = useMutation({
     mutationFn: (sid) => archiveSociety(sid),
     onSuccess: (res) => {
@@ -111,12 +146,15 @@ export default function AdminSocietyDetailPage() {
     onError: (error) => setActionError(extractApiError(error, "Failed to archive society.")),
   });
 
+  // Restores a previously archived society back to active status.
   const unarchiveMutation = useMutation({
     mutationFn: (sid) => unarchiveSociety(sid),
     onSuccess: invalidate,
     onError: (error) => setActionError(extractApiError(error, "Failed to restore society.")),
   });
 
+  // Irreversibly hard-deletes the society and all linked records from MongoDB,
+  // clears impersonation mode if active, and returns to the directory list.
   const permanentDeleteMutation = useMutation({
     mutationFn: (sid) => deleteSocietyPermanently(sid),
     onSuccess: () => {
@@ -129,6 +167,7 @@ export default function AdminSocietyDetailPage() {
     onError: (error) => setActionError(extractApiError(error, "Failed to delete society permanently.")),
   });
 
+  // Persists inline SaaS subscription plan or billing frequency dropdown edits.
   const planMutation = useMutation({
     mutationFn: ({ sid, subscriptionPlan, subscriptionBilling }) =>
       updateSociety(sid, { subscriptionPlan, subscriptionBilling }),
@@ -169,6 +208,7 @@ export default function AdminSocietyDetailPage() {
     );
   }
 
+  // Disables lifecycle action buttons while any status/deletion request runs.
   const busy =
     approveMutation.isPending ||
     rejectMutation.isPending ||
@@ -209,6 +249,7 @@ export default function AdminSocietyDetailPage() {
         </div>
       </div>
 
+      {/* One-time banner showing Primary Society Admin credentials after approval */}
       {approvedAccount && (
         <section className="rounded-xl border border-tertiary-fixed bg-tertiary-fixed/30 px-4 py-4">
           <div className="flex items-start gap-3">
@@ -244,6 +285,8 @@ export default function AdminSocietyDetailPage() {
         </section>
       )}
 
+      {/* Status action banners: context-specific controls for pending/rejected,
+          active (freeze), suspended (reactivate), and archived (restore) states */}
       {(society.status === "pending" || society.status === "rejected") && (
         <section className={`flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 ${
           society.status === "rejected"
@@ -352,6 +395,7 @@ export default function AdminSocietyDetailPage() {
         </section>
       )}
 
+      {/* Core society profile, address, contact, and audit timestamp metadata */}
       <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm">
         <h2 className="mb-2 text-label-md font-semibold uppercase tracking-wide text-on-surface-variant">
           Details
@@ -383,7 +427,7 @@ export default function AdminSocietyDetailPage() {
         <DetailRow label="Last Updated">{formatDate(society.updatedAt)}</DetailRow>
       </section>
 
-      {/* Subscription Plan & Billing Management */}
+      {/* Subscription Plan & Billing Management: inline plan/cycle updates, live dues estimate, and manual extension trigger */}
       <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-outline-variant pb-3">
           <div>
@@ -536,7 +580,7 @@ export default function AdminSocietyDetailPage() {
         })()}
       </section>
 
-      {/* Danger Zone / Lifecycle Controls */}
+      {/* Danger Zone / Lifecycle Controls: soft-delete (archive/restore) and hard-delete (requires typing society name) */}
       <section className="rounded-xl border border-error/30 bg-surface-container-lowest p-6 shadow-sm space-y-4">
         <div className="border-b border-outline-variant pb-3">
           <h2 className="text-title-sm font-bold text-error flex items-center gap-2">
@@ -612,7 +656,7 @@ export default function AdminSocietyDetailPage() {
         </div>
       </section>
 
-      {/* Confirmation Dialogs */}
+      {/* Confirmation Dialogs for reject (reason required), suspend, archive, and permanent delete (name match required) */}
       <ConfirmDialog
         open={dialog === "reject"}
         title={`Reject ${society.name}?`}

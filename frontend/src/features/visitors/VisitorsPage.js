@@ -1,3 +1,25 @@
+/**
+ * VisitorsPage — Resident and staff hub for managing visitors, passes, and gate parcels.
+ *
+ * URL query params:
+ * - `tab`: Optional initial/synced tab (`inside`, `expected`, `pending`, `parcels`, `history`).
+ *
+ * Store, API & real-time usage:
+ * - Reads `activeSociety` / `activeMembership` from `useSocietyStore` and `user` from `useAuthStore`.
+ * - Checks `/societies/permissions` to show the Gate Terminal link for guards/admins.
+ * - Queries `getVisitorStats` (15s poll), `getGateParcels` with `scope: "my"` (10s poll),
+ *   and paginated `getVisitors` (10s poll) when not on the `parcels` tab.
+ * - Subscribes to Socket.IO visitor and parcel events (`visitor:approval_request`,
+ *   `visitor:approval_response`, `visitor:checked_in`, `visitor:checked_out`,
+ *   `visitor:pre_approved`, `parcel:new`, `parcel:collected`, `parcel:change`) to
+ *   invalidate cached queries immediately.
+ * - Mutations: `respondVisitorApproval` (approve/reject/leave_at_gate) and `cancelVisitorPass`.
+ *
+ * User flows:
+ * - Pre-approve new guests/deliveries via `PreApproveModal` and share passes on WhatsApp.
+ * - Respond to live walk-in gate approval requests from the banner or pending tab cards.
+ * - View pickup PINs for parcels waiting at the security desk and browse past collections.
+ */
 import { useState, useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -34,6 +56,7 @@ export default function VisitorsPage() {
   const [selectedType, setSelectedType] = useState("all");
   const [page, setPage] = useState(1);
 
+  // Sync active tab when navigated with a `?tab=...` query parameter (e.g., from notifications).
   useEffect(() => {
     const tabParam = searchParams.get("tab");
     if (tabParam && ["inside", "expected", "pending", "parcels", "history"].includes(tabParam)) {
@@ -41,6 +64,7 @@ export default function VisitorsPage() {
     }
   }, [searchParams]);
 
+  // Fetch society permission rules to decide whether to expose the Gate Terminal shortcut.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -56,6 +80,7 @@ export default function VisitorsPage() {
 
   const myHouses = activeMembership?.units || [];
 
+  // Summary counters for the top KPI cards and tab badges; polls every 15s as a socket fallback.
   // Query Stats
   const statsQuery = useQuery({
     queryKey: ["visitor-stats", activeSociety?.id],
@@ -72,6 +97,8 @@ export default function VisitorsPage() {
     enabled: Boolean(activeSociety?.id),
     refetchInterval: 10000,
   });
+  // Filter parcels client-side so residents only see packages addressed to their assigned
+  // unit(s) or explicitly hosted under their user ID.
   const rawParcels = parcelsQuery.data;
   const residentParcels = useMemo(() => {
     const list = rawParcels || [];
@@ -90,12 +117,15 @@ export default function VisitorsPage() {
     });
   }, [rawParcels, activeMembership, user]);
 
+  // Subset of parcels currently held at the gate awaiting resident pickup.
   const waitingParcels = useMemo(() => {
     return residentParcels.filter(
       (p) => p.status === "left_at_gate" && !p.parcelDetails?.collectedAt
     );
   }, [residentParcels]);
 
+  // Fetch paginated visitor records for the active status tab, type filter, and search term.
+  // Disabled on the `parcels` tab since parcel data is served by `parcelsQuery`.
   // Query Visitors List
   const visitorsQuery = useQuery({
     queryKey: [
@@ -123,7 +153,10 @@ export default function VisitorsPage() {
   const visitors = visitorsQuery.data?.data || [];
   const pagination = visitorsQuery.data?.pagination || { page: 1, totalPages: 1 };
 
+  // Real-time Socket.IO subscription: invalidates visitor lists, stats, and resident
+  // parcels whenever gate activity or approval changes occur in the active society.
   // Real-time socket events for visitor approvals & entries
+  // Sync active tab when navigated with a `?tab=...` query parameter (e.g., from notifications).
   useEffect(() => {
     if (!activeSociety?.id) return;
     const socket = getSocket(activeSociety.id);
@@ -156,6 +189,8 @@ export default function VisitorsPage() {
     };
   }, [activeSociety?.id, queryClient]);
 
+  // Handles resident decision for a walk-in visitor ('approve' | 'reject' | 'leave_at_gate')
+  // and updates cached visitor/stats queries.
   // Mutation: Respond to Walk-In Approval
   const respondMutation = useMutation({
     mutationFn: async ({ id, action }) => {
@@ -175,6 +210,7 @@ export default function VisitorsPage() {
     },
   });
 
+  // Revokes a pre-approved visitor pass and refreshes the expected list and counters.
   // Mutation: Cancel Pass
   const cancelMutation = useMutation({
     mutationFn: async (id) => {
@@ -195,6 +231,7 @@ export default function VisitorsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      {/* Header actions: open pre-approval wizard or jump to security Gate Terminal */}
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -275,6 +312,7 @@ export default function VisitorsPage() {
         </div>
       </div>
 
+      {/* Real-time banner displaying walk-in visitors awaiting approval with Approve/Deny/Gate Drop actions */}
       {/* REAL-TIME GATE APPROVAL BANNER (When visitor is at the gate) */}
       {stats.pending > 0 && (
         <div className="rounded-3xl border-2 border-amber-400 bg-gradient-to-r from-amber-50 via-surface-container-lowest to-amber-50/40 p-5 shadow-md space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
@@ -419,6 +457,8 @@ export default function VisitorsPage() {
           </div>
         </div>
 
+        {/* Parcel tab renders pickup-PIN cards for waiting items plus recent collected history;
+            other tabs render the paginated visitor card grid with contextual actions */}
         {/* PARCEL VIEW vs REGULAR VISITOR CARDS GRID */}
         {activeTab === "parcels" ? (
           <div className="space-y-6">
@@ -736,6 +776,7 @@ export default function VisitorsPage() {
         )}
       </div>
 
+      {/* Pre-approve visitor modal scoped to the resident's assigned houses */}
       {/* PRE-APPROVE MODAL */}
       {isPreApproveOpen && (
         <PreApproveModal

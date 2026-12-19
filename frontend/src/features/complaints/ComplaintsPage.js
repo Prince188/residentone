@@ -1,3 +1,19 @@
+/**
+ * @file ComplaintsPage.js
+ * @description Paginated list view for browsing and filtering society complaints.
+ * Marks the `complaints` navigation badge as seen on mount via `useBadgeSeen("complaints")`.
+ *
+ * Route: /complaints (no URL route params; uses local filter, visibility, search, and page state).
+ * Store/API usage:
+ *  - `useSocietyStore` (`selectActiveSociety`)
+ *  - `getComplaints(params)` & `getComplaintStats()` (`lib/complaints`)
+ *
+ * User flows:
+ *  1. Filter complaints by status chip (Open, In Progress, Resolved, Closed).
+ *  2. Narrow visibility scope (`all`, `public` only, or `private` only) and search title/description.
+ *  3. Paginate through results (18 per page, preserving previous data while fetching next page).
+ *  4. Click any card to open `/complaints/:id` or use "New Complaint" to navigate to `/complaints/new`.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -5,6 +21,7 @@ import useSocietyStore, { selectActiveSociety } from "../../stores/society.store
 import { getComplaints, getComplaintStats, STATUS_UI, timeAgo, extractApiError } from "../../lib/complaints";
 import useBadgeSeen from "../../hooks/useBadgeSeen";
 
+// Status filter chips displayed above the complaint grid; changing one resets pagination to page 1.
 const FILTERS = [
   { key: "open", label: "Open" },
   { key: "in_progress", label: "In Progress" },
@@ -12,6 +29,7 @@ const FILTERS = [
   { key: "closed", label: "Closed" },
 ];
 
+// Compact summary card linking to `/complaints/:id` with status accent stripe and visibility badge.
 function ComplaintCard({ c }) {
   const ui = STATUS_UI[c.status] || STATUS_UI.open;
   return (
@@ -47,6 +65,7 @@ export default function ComplaintsPage() {
   const [publicFilter, setPublicFilter] = useState("all");
   const [page, setPage] = useState(1);
 
+  // Filter change handlers always reset `page` back to 1 so users never land on an empty out-of-range page.
   const handleFilterChange = (newFilter) => {
     setFilter(newFilter);
     setPage(1);
@@ -62,6 +81,9 @@ export default function ComplaintsPage() {
     setPage(1);
   };
 
+  // Server-side filtered and paginated complaints query (18 items per page).
+  // Uses `placeholderData` to keep the previous grid visible while loading the next page/filter,
+  // with a 3-minute `staleTime` to avoid redundant refetches when navigating back from a detail page.
   const query = useQuery({
     queryKey: ["complaints", activeSociety?.id, filter, publicFilter, search, page],
     queryFn: async () => {
@@ -78,6 +100,7 @@ export default function ComplaintsPage() {
     placeholderData: (prev) => prev,
   });
 
+  // Aggregate counts (open, resolved, etc.) shown in the page subtitle.
   const statsQuery = useQuery({
     queryKey: ["complaints", "stats", activeSociety?.id],
     queryFn: async () => (await getComplaintStats()).data.data,
@@ -85,6 +108,7 @@ export default function ComplaintsPage() {
     staleTime: 1000 * 60 * 3,
   });
 
+  // Normalize response envelope in case the endpoint returns `{ data }`, `{ items }`, or a bare array.
   const rawData = query.data;
   const complaints = Array.isArray(rawData?.data)
     ? rawData.data
@@ -98,6 +122,7 @@ export default function ComplaintsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Page header with live open/resolved stats and link to create a new complaint */}
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link to="/dashboard" className="mb-1 inline-flex items-center gap-1 text-label-md text-on-surface-variant no-underline hover:text-primary">
@@ -117,6 +142,7 @@ export default function ComplaintsPage() {
         </Link>
       </section>
 
+      {/* Status filter pills */}
       <section className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
           <button
@@ -130,6 +156,7 @@ export default function ComplaintsPage() {
         ))}
       </section>
 
+      {/* Visibility selector (All / Public / My Private) and keyword search input */}
       <section className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
           <span className="text-label-sm text-on-surface-variant">Show:</span>
@@ -177,6 +204,7 @@ export default function ComplaintsPage() {
         </div>
       )}
 
+      {/* Responsive complaint card grid and server-driven Previous/Next pagination controls */}
       {query.isSuccess && complaints.length > 0 && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,26 +1,49 @@
+/**
+ * Global design system and Tailwind stylesheet for ResidentOne.
+ *
+ * Owns:
+ * - Tailwind directive entry points (`base`, `components`, `utilities`).
+ * - Document-level base styling (font smoothing, surface colors, heading
+ *   typography, text selection colors, and custom thin scrollbars).
+ * - Reusable component utility classes styled with an Apple/iOS-inspired
+ *   frosted-glass, squircle card, tactile button, and emerald-gradient theme.
+ *
+ * All visual tokens (`bg-surface`, `text-on-surface`, `bg-primary`,
+ * `shadow-apple`, `font-display`, `font-body`, etc.) are defined in the
+ * project's Tailwind configuration and referenced here via `@apply`.
+ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* -------------------------------------------------------------------------- */
+/* Base Document Styles & Typography                                          */
+/* -------------------------------------------------------------------------- */
 @layer base {
+  /* Enable subpixel/grayscale antialiasing and set fallback canvas color
+     matching the app shell so overscroll bounces do not flash pure white. */
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     background-color: #F4F6F5;
   }
+  /* Apply default body typeface with automatic optical sizing for readability. */
   body {
     @apply font-body text-on-surface bg-surface;
     font-optical-sizing: auto;
   }
+  /* Standardize heading font family, tracking, and ink color across pages. */
   h1, h2, h3, h4, h5, h6 {
     @apply font-display tracking-tight text-on-surface;
   }
+  /* Brand-tinted text highlight matching the primary emerald palette. */
   ::selection {
     @apply bg-primary text-on-primary;
   }
 
-  /* Slender Apple-style smooth scrollbars */
+  /* Slender Apple-style smooth scrollbars for WebKit/Chromium browsers.
+     Uses subtle translucent emerald-black thumbs that deepen on hover. */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -37,7 +60,11 @@
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Reusable Component Utilities                                               */
+/* -------------------------------------------------------------------------- */
 @layer components {
+  /* Standard page header typography scaling between mobile and desktop. */
   .page-title {
     @apply text-[22px] font-bold leading-snug text-on-surface sm:text-headline-md font-display tracking-tight;
   }
@@ -45,6 +72,10 @@
     @apply mt-0.5 text-xs text-on-surface-variant sm:mt-1 sm:text-body-sm;
   }
 
+  /* Frosted Glass Surfaces
+     Translucent layers with backdrop blur for floating navbars, modals, and
+     sticky headers. Both prefixed and unprefixed blur rules are included for
+     Safari/iOS WebKit compatibility. */
   /* 🍏 Apple Frosted Glass */
   .apple-glass, .ios-glass {
     background: rgba(255, 255, 255, 0.85);
@@ -52,12 +83,14 @@
     -webkit-backdrop-filter: blur(20px);
   }
 
+  /* Dark translucent overlay variant (e.g., bottom bars, dark popovers). */
   .ios-glass-dark {
     background: rgba(12, 17, 15, 0.82);
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
   }
 
+  /* Sticky top header variant with a subtle emerald-tinted bottom hairline. */
   .ios-glass-header {
     background: rgba(248, 250, 249, 0.82);
     backdrop-filter: blur(20px);
@@ -65,6 +98,9 @@
     border-bottom: 1px solid rgba(0, 33, 22, 0.06);
   }
 
+  /* Squircle Cards
+     Elevated white containers with hairline borders and soft Apple shadows.
+     Standard cards lift slightly on hover; hero cards use deeper elevation. */
   /* 🍏 Apple Squircle Card */
   .apple-card, .ios-card {
     @apply rounded-2xl bg-white border border-black/[0.05] shadow-apple transition-all duration-200;
@@ -78,11 +114,15 @@
     @apply rounded-3xl bg-white border border-black/[0.05] shadow-apple-hero;
   }
 
+  /* Tactile Press Feedback
+     Subtle scale-down on active press to mimic native iOS button physics. */
   /* 🍏 Apple Tactile Interactions */
   .apple-button-tactile, .ios-tactile {
     @apply transition-transform duration-150 active:scale-[0.97];
   }
 
+  /* Capsule Action Buttons
+     Pill-shaped primary and secondary CTAs sharing tactile active feedback. */
   /* 🍏 Apple Capsule Buttons */
   .ios-btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-full bg-primary text-white font-semibold shadow-[0_2px_10px_rgba(0,105,72,0.22)] hover:bg-primary-hover active:scale-[0.97] transition-all;
@@ -92,11 +132,16 @@
     @apply inline-flex items-center justify-center gap-2 rounded-full bg-white text-on-surface font-semibold border border-black/[0.08] shadow-xs hover:bg-surface-container active:scale-[0.97] transition-all;
   }
 
+  /* Form Controls
+     Full-width rounded text inputs with a soft emerald focus ring. */
   /* 🍏 Apple Form Inputs */
   .ios-input {
     @apply w-full rounded-xl bg-white border border-black/[0.10] px-4 py-3 text-on-surface text-body-sm placeholder:text-on-surface-muted transition-all focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10;
   }
 
+  /* Animated Emerald Gradients & Text Shimmer
+     Clips linear gradients to text glyphs for marketing headlines and highlights.
+     The shimmer variant sweeps background-position continuously via keyframes. */
   /* 🍏 Apple Animated Gradients & Text Shimmer */
   .text-gradient-emerald {
     background: linear-gradient(135deg, #004730 0%, #006948 45%, #10B981 100%);
@@ -117,6 +162,10 @@
     100% { background-position: 200% center; }
   }
 
+  /* Pulsing Ripple Beacon
+     Expands a translucent emerald ring around live security/intercom status
+     indicators. Note: the host element should keep inner content layered above
+     `z-index: 0` if needed so the ::after ring stays behind foreground glyphs. */
   /* 🍏 Apple Pulsing Ripple Beacon for Live Security/Intercom */
   .beacon-ripple {
     position: relative;
@@ -136,6 +185,9 @@
     100% { transform: scale(2.4); opacity: 0; }
   }
 
+  /* Subtle Floating Animation
+     Gentle vertical bobbing with a 1.5s start delay so paired decorative
+     cards move out of phase rather than rising and falling in unison. */
   /* 🍏 Floating Animation with Micro Stagger */
   .floating-delayed {
     animation: floatDelayed 6s ease-in-out 1.5s infinite;

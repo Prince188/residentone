@@ -1,3 +1,21 @@
+/**
+ * @file PendingApprovalsPage.js
+ * @description Super Admin review queue listing all society registrations
+ * with status `"pending"`. Allows approving registrations (activating the
+ * society immediately and surfacing newly created admin credentials) or
+ * rejecting them with a mandatory audit reason.
+ *
+ * Route: /admin/societies/pending (Super Admin only, no route params)
+ * API usage (via `../../lib/societies`):
+ *   - `listSocieties({ status: "pending" })` — fetches awaiting registrations
+ *   - `approveSociety(id)` — activates society and may provision Primary Admin
+ *   - `rejectSociety(id, reason)` — records rejection with reason text
+ *
+ * Primary user flows:
+ *   1. Inspect pending society summaries and contact info, or open full details.
+ *   2. Confirm approval via `ConfirmDialog` and share temporary admin password.
+ *   3. Reject a registration via `ConfirmDialog` with a required reason string.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -11,6 +29,7 @@ import {
 import StatusBadge from "../../components/ui/StatusBadge";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
+// Formats ISO timestamp into an Indian short date string (e.g., "5 Mar 2026").
 function formatDate(value) {
   if (!value) return "-";
   return new Date(value).toLocaleDateString("en-IN", {
@@ -27,11 +46,14 @@ export default function PendingApprovalsPage() {
   const [actionError, setActionError] = useState("");
   const [approvedAccount, setApprovedAccount] = useState(null);
 
+  // Load all pending society registrations awaiting Super Admin review.
   const pendingQuery = useQuery({
     queryKey: ["societies", "pending"],
     queryFn: async () => (await listSocieties({ status: "pending" })).data.data,
   });
 
+  // Approves a pending society, refreshes list/stats caches, and captures any
+  // newly generated Primary Society Admin account details for one-time display.
   const approveMutation = useMutation({
     mutationFn: (id) => approveSociety(id),
     onSuccess: (response) => {
@@ -45,6 +67,7 @@ export default function PendingApprovalsPage() {
       setActionError(extractApiError(error, "Failed to approve society.")),
   });
 
+  // Rejects a pending society with a required reason and refreshes caches.
   const rejectMutation = useMutation({
     mutationFn: ({ id, reason }) => rejectSociety(id, reason),
     onSuccess: () => {
@@ -74,6 +97,7 @@ export default function PendingApprovalsPage() {
         </p>
       </div>
 
+      {/* One-time banner displaying newly created Primary Society Admin credentials */}
       {approvedAccount && (
         <section className="rounded-xl border border-tertiary-fixed bg-tertiary-fixed/30 px-4 py-4">
           <div className="flex items-start gap-3">
@@ -109,6 +133,7 @@ export default function PendingApprovalsPage() {
         </section>
       )}
 
+      {/* Queue card showing badge count, empty/error states, and pending society rows */}
       <section className="rounded-xl border border-outline-variant bg-surface-container-lowest">
         <div className="flex items-center justify-between border-b border-outline-variant p-4">
           <p className="text-label-sm uppercase tracking-wide text-outline">
@@ -209,6 +234,7 @@ export default function PendingApprovalsPage() {
         )}
       </section>
 
+      {/* Confirmation dialog for approving a pending society registration */}
       <ConfirmDialog
         open={Boolean(approveTarget)}
         title={`Approve ${approveTarget?.name}?`}
@@ -222,6 +248,7 @@ export default function PendingApprovalsPage() {
         onClose={closeDialogs}
       />
 
+      {/* Confirmation dialog for rejecting a registration with a mandatory audit reason */}
       <ConfirmDialog
         open={Boolean(rejectTarget)}
         title={`Reject ${rejectTarget?.name}?`}

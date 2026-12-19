@@ -1,6 +1,22 @@
+/**
+ * @file ServicesPage.js
+ * @description Services catalog page summarizing ResidentOne's six operational
+ * modules—architecture, billing, helpdesk, gate security, notices/vault, and
+ * amenities—in a responsive card grid.
+ *
+ * SEO & Schema:
+ * - Renders `<SEO>` with title and description metadata; note that
+ *   `canonicalPath` currently points to `/features` rather than `/services`,
+ *   and no JSON-LD `schema` prop is supplied.
+ *
+ * State & User Flows:
+ * - Stateless marketing page ending with a registration call-to-action (`/register`).
+ */
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 
+// Six service categories displayed in a responsive 1/2/3-column card grid.
+// Each entry carries a Material Symbol name, Tailwind color tint pair, and bullet checklist.
 const services = [
   {
     icon: "apartment",
@@ -55,7 +71,7 @@ export default function ServicesPage() {
         canonicalPath="/features"
       />
 
-      {/* 🍏 Hero */}
+      {/* Hero Section: high-level positioning for the full ResidentOne services suite */}
       <section className="pt-28 pb-14 md:pt-36 md:pb-20 px-4 sm:px-margin-mobile md:px-margin-desktop text-center max-w-container mx-auto">
         <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block mb-3">
           Our Services
@@ -68,7 +84,7 @@ export default function ServicesPage() {
         </p>
       </section>
 
-      {/* 🍏 Core Services Grid */}
+      {/* Core Services Grid: responsive card layout listing capabilities for each operational module */}
       <section className="py-12 md:py-16 px-4 sm:px-margin-mobile md:px-margin-desktop max-w-container mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {services.map((svc) => (
@@ -92,7 +108,7 @@ export default function ServicesPage() {
         </div>
       </section>
 
-      {/* 🍏 CTA */}
+      {/* Bottom Conversion CTA: invites committees to start onboarding via /register */}
       <section className="py-16 md:py-24 px-4 sm:px-margin-mobile md:px-margin-desktop">
         <div className="max-w-3xl mx-auto p-10 md:p-14 rounded-3xl bg-surface-container border border-black/[0.06] text-center">
           <h2 className="text-[28px] md:text-[36px] font-bold text-on-surface font-display mb-3">

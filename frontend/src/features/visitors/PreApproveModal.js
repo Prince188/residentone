@@ -1,9 +1,29 @@
+/**
+ * PreApproveModal — Resident modal for generating pre-approved visitor gate passes.
+ *
+ * Props:
+ * - `myHouses`: Array of unit/house objects assigned to the current resident.
+ * - `activeSociety`: Active society record used for branding and share text.
+ * - `onClose`: Callback invoked to dismiss the modal (blocked while submitting).
+ * - `onCreated`: Optional callback invoked with the newly created pass payload.
+ *
+ * API & cache usage:
+ * - Calls `preApproveVisitor` via React Query mutation and invalidates `["visitors"]`
+ *   and `["visitor-stats"]` on success.
+ *
+ * User flow:
+ * - Step 1: Select visitor category, assigned house, contact/vehicle details, and
+ *   pass validity window (`today`, `4hours`, `tomorrow`, or `custom`).
+ * - Step 2: Displays the generated 6-digit gatekeeper PIN card with WhatsApp share
+ *   and clipboard copy actions linking to `/visitor-pass/:id`.
+ */
 import { useState, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { preApproveVisitor, extractApiError } from "../../lib/visitors";
 import toast from "../../lib/toast";
 import PhoneInput from "../../components/ui/PhoneInput";
 
+// Visitor category options rendered as selectable tiles in Step 1.
 const CATEGORIES = [
   { id: "guest", label: "Guest", icon: "group", desc: "Friends & Family" },
   { id: "delivery", label: "Delivery", icon: "local_shipping", desc: "Swiggy, Zomato, Amazon" },
@@ -15,6 +35,7 @@ const CATEGORIES = [
 export default function PreApproveModal({ myHouses = [], activeSociety, onClose, onCreated }) {
   const queryClient = useQueryClient();
 
+  // Two-step wizard state: 1 = entry form, 2 = generated digital pass summary.
   const [step, setStep] = useState(1); // 1 = Form, 2 = Pass Summary
   const [createdPass, setCreatedPass] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -22,6 +43,8 @@ export default function PreApproveModal({ myHouses = [], activeSociety, onClose,
 
   const initialUnitId = myHouses[0]?.id || myHouses[0]?._id || "";
 
+  // Form fields for the pre-approval request; defaults to the first assigned house
+  // and an end-of-day validity window.
   const [form, setForm] = useState({
     unitId: initialUnitId ? String(initialUnitId) : "",
     visitorType: "guest",
@@ -34,6 +57,7 @@ export default function PreApproveModal({ myHouses = [], activeSociety, onClose,
     notes: "",
   });
 
+  // Backfill `unitId` if the resident's assigned houses load asynchronously after mount.
   useEffect(() => {
     if (!form.unitId && myHouses.length > 0) {
       const firstId = myHouses[0].id || myHouses[0]._id;
@@ -43,6 +67,8 @@ export default function PreApproveModal({ myHouses = [], activeSociety, onClose,
     }
   }, [myHouses, form.unitId]);
 
+  // Creates a pre-approved visitor pass on the backend, refreshes visitor lists/stats,
+  // and transitions the modal directly to the shareable PIN card step.
   const preApproveMutation = useMutation({
     mutationFn: async (payload) => {
       const res = await preApproveVisitor(payload);
@@ -63,6 +89,8 @@ export default function PreApproveModal({ myHouses = [], activeSociety, onClose,
     },
   });
 
+  // Validates required fields, resolves the `validUntil` timestamp based on the chosen
+  // validity preset, normalizes the vehicle plate, and submits the pre-approval mutation.
   const handleSubmit = (e) => {
     e.preventDefault();
     const effectiveUnitId = form.unitId || myHouses[0]?.id || myHouses[0]?._id || "";
@@ -112,6 +140,8 @@ export default function PreApproveModal({ myHouses = [], activeSociety, onClose,
     preApproveMutation.mutate(payload);
   };
 
+  // Pre-formatted invitation message including the 6-digit gate PIN and public pass URL
+  // used by both WhatsApp sharing and clipboard copy actions.
   const shareText = createdPass
     ? `🚪 *ResidentOne Gate Entry Pass*\n` +
       `🏢 Society: ${createdPass.societyId?.name || activeSociety?.name || "Society"}\n` +
@@ -122,11 +152,13 @@ export default function PreApproveModal({ myHouses = [], activeSociety, onClose,
       `📱 View Pass Ticket: ${window.location.origin}/visitor-pass/${createdPass._id || createdPass.id}`
     : "";
 
+  // Opens WhatsApp (web or app) pre-populated with the formatted visitor pass text.
   const handleShareWhatsApp = () => {
     const url = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
     window.open(url, "_blank");
   };
 
+  // Copies the formatted invitation text to the clipboard and shows a brief confirmation state.
   const handleCopyText = () => {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(shareText);
@@ -177,6 +209,7 @@ export default function PreApproveModal({ myHouses = [], activeSociety, onClose,
           </div>
         )}
 
+        {/* Step 1: Visitor details, destination house selector, and pass validity controls */}
         {/* STEP 1: FORM */}
         {step === 1 && (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -318,6 +351,7 @@ export default function PreApproveModal({ myHouses = [], activeSociety, onClose,
               </div>
             </div>
 
+            {/* Pass validity preset buttons with conditional datetime picker for custom expiry */}
             {/* Validity Options */}
             <div>
               <label className="block text-label-md font-semibold text-on-surface mb-1.5">
@@ -382,6 +416,7 @@ export default function PreApproveModal({ myHouses = [], activeSociety, onClose,
           </form>
         )}
 
+        {/* Step 2: Generated digital pass preview card with WhatsApp share and copy controls */}
         {/* STEP 2: GENERATED PASSCARD & SHARE */}
         {step === 2 && createdPass && (
           <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-200">

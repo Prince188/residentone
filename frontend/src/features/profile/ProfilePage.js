@@ -1,3 +1,27 @@
+/**
+ * @file ProfilePage.js
+ * @description User profile management hub displaying personal identity details,
+ * profile avatar upload, universal household family members, registered vehicle
+ * license plates, society/house memberships, quick shortcuts, and the embedded
+ * "Refer & Earn Gifts" card.
+ *
+ * API & store usage:
+ * - Reads authenticated user from `useAuthStore` and active society from
+ *   `useSocietyStore` (`selectActiveSociety`).
+ * - Queries `["profile"]` (`GET /users/profile`), `["my-societies"]`
+ *   (`GET /memberships/my-societies`), `["family-members", "mine", id]`
+ *   (`getFamilyMembers`), and `["my-referrals"]` (`getMyReferralInfo`).
+ * - Mutations cover profile updates, avatar upload (base64 -> `POST /users/avatar`),
+ *   family member CRUD (`../../lib/familyMembers`), and vehicle plate add/remove.
+ *   Updates sync both React Query caches and `useAuthStore`.
+ *
+ * User flows:
+ * - Upload/change avatar image directly from the hero banner overlay.
+ * - Edit personal profile details (name, email, phone, occupation, date of birth).
+ * - Add, edit, or delete universal family members synced across linked houses.
+ * - Add or remove vehicle plates for gate security and parking allocation.
+ * - Copy or share referral code via WhatsApp and view linked societies/flats.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +37,7 @@ import {
 import { getMyReferralInfo } from "../../lib/referrals";
 import PhoneInput from "../../components/ui/PhoneInput";
 
+// Select options mapping backend family relation enums to user-friendly labels/icons
 const RELATION_OPTIONS = [
   { value: "spouse", label: "Spouse", icon: "favorite" },
   { value: "child", label: "Child (Son / Daughter)", icon: "child_care" },
@@ -63,14 +88,14 @@ export default function ProfilePage() {
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Profile Query
+  // Profile Query: Hydrates immediately with authStore user while refetching fresh details
   const profileQuery = useQuery({
     queryKey: ["profile"],
     queryFn: async () => (await api.get("/users/profile")).data.data,
     initialData: authUser,
   });
 
-  // Societies Query
+  // Societies Query: Lists every society membership and linked unit for the user
   const membershipsQuery = useQuery({
     queryKey: ["my-societies"],
     queryFn: async () => (await api.get("/memberships/my-societies")).data.data,
@@ -78,14 +103,14 @@ export default function ProfilePage() {
 
   const user = profileQuery.data || authUser;
 
-  // Family Members Query (Universal to the user across all societies)
+  // Family Members Query: Universal household circle shared across all linked societies
   const familyMembersQuery = useQuery({
     queryKey: ["family-members", "mine", user?.id || user?._id],
     queryFn: async () => (await getFamilyMembers({ mine: true })).data.data,
     enabled: Boolean(user),
   });
 
-  // Referral Info Query
+  // Referral Info Query: Powers the sidebar Refer & Earn code box and summary counters
   const referralQuery = useQuery({
     queryKey: ["my-referrals"],
     queryFn: async () => (await getMyReferralInfo()).data.data,
@@ -98,7 +123,8 @@ export default function ProfilePage() {
   const familyMembersList = familyMembersQuery.data || [];
   const familyCount = familyMembersList.length;
 
-  // Mutation: Update Profile Details
+  // Mutation: Updates personal profile fields via PATCH /users/profile, then
+  // refreshes the React Query profile cache and global auth store user object.
   const updateProfileMutation = useMutation({
     mutationFn: async (payload) => {
       const res = await api.patch("/users/profile", payload);
@@ -121,7 +147,8 @@ export default function ProfilePage() {
     },
   });
 
-  // Mutation: Add Family Member
+  // Mutation: Creates a universal family member and invalidates household,
+  // directory, and unit caches so all linked society views stay synchronized.
   const addFamilyMutation = useMutation({
     mutationFn: async (payload) => {
       const res = await addFamilyMember(payload);
@@ -149,7 +176,7 @@ export default function ProfilePage() {
     },
   });
 
-  // Mutation: Remove Family Member
+  // Mutation: Deletes the selected family member and refreshes profile/family queries
   const removeFamilyMutation = useMutation({
     mutationFn: async (id) => {
       const res = await removeFamilyMember(id);
@@ -171,7 +198,8 @@ export default function ProfilePage() {
     },
   });
 
-  // Mutation: Update Family Member
+  // Mutation: Updates an existing family member's details and invalidates all
+  // dependent household/directory/unit queries across the app.
   const updateFamilyMutation = useMutation({
     mutationFn: async ({ id, payload }) => {
       const res = await updateFamilyMember(id, payload);
@@ -198,6 +226,7 @@ export default function ProfilePage() {
     },
   });
 
+  // Populates the edit-family modal form from the clicked member row and clears stale errors
   const handleOpenEditFamily = (m) => {
     setEditingFamilyMember(m);
     setEditFamilyForm({
@@ -209,6 +238,7 @@ export default function ProfilePage() {
     setErrorMsg("");
   };
 
+  // Validates and submits updated family member details to `updateFamilyMutation`
   const handleSaveEditFamily = (e) => {
     e.preventDefault();
     if (!editingFamilyMember) return;
@@ -227,7 +257,8 @@ export default function ProfilePage() {
     });
   };
 
-  // Mutation: Add Vehicle
+  // Mutation: Normalizes a new license plate to uppercase, rejects blanks or
+  // duplicates locally, and persists the full vehicles array to the user profile.
   const addVehicleMutation = useMutation({
     mutationFn: async (plate) => {
       const currentVehicles = Array.isArray(user.vehicles) ? [...user.vehicles] : [];
@@ -259,7 +290,8 @@ export default function ProfilePage() {
     },
   });
 
-  // Mutation: Remove Vehicle
+  // Mutation: Filters out the target license plate and saves the remaining array
+  // back via PATCH /users/profile, keeping auth store and profile cache in sync.
   const removeVehicleMutation = useMutation({
     mutationFn: async (plateToRemove) => {
       const currentVehicles = Array.isArray(user.vehicles) ? [...user.vehicles] : [];
@@ -282,6 +314,9 @@ export default function ProfilePage() {
     },
   });
 
+  // Validates the chosen avatar image (type and 5MB cap), converts it to a
+  // base64 data URL with FileReader, uploads to `/users/avatar`, and syncs both
+  // the React Query cache and `useAuthStore` with the returned user record.
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -322,6 +357,7 @@ export default function ProfilePage() {
     }
   };
 
+  // Seeds the personal profile edit modal with current user values and opens it
   const handleOpenEdit = () => {
     setForm({
       name: user.name || "",
@@ -334,6 +370,7 @@ export default function ProfilePage() {
     setIsEditModalOpen(true);
   };
 
+  // Validates required name and submits trimmed profile fields to the backend
   const handleSaveProfile = (e) => {
     e.preventDefault();
     if (!form.name.trim()) {
@@ -350,6 +387,7 @@ export default function ProfilePage() {
     updateProfileMutation.mutate(payload);
   };
 
+  // Validates required member name and triggers family member creation
   const handleSaveFamilyMember = (e) => {
     e.preventDefault();
     if (!familyForm.name.trim()) {
@@ -364,12 +402,14 @@ export default function ProfilePage() {
     });
   };
 
+  // Clears prior errors and submits the license plate input to `addVehicleMutation`
   const handleSaveVehicle = (e) => {
     e.preventDefault();
     setErrorMsg("");
     addVehicleMutation.mutate(vehiclePlateInput);
   };
 
+  // Show full-page spinner while the initial profile request is unresolved
   if (profileQuery.isLoading) {
     return (
       <div className="mx-auto max-w-6xl p-12 text-center text-on-surface-variant">
@@ -379,6 +419,7 @@ export default function ProfilePage() {
     );
   }
 
+  // Format single or array role values into readable label text and count total units
   const roleLabel = Array.isArray(user.role)
     ? user.role.join(", ").replace(/_/g, " ")
     : user.role?.replace(/_/g, " ") || "Resident";
@@ -437,7 +478,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* Hero Profile Card */}
+      {/* Hero Profile Card: Gradient cover banner with avatar upload and summary stats */}
       <div className="overflow-hidden rounded-3xl border border-outline-variant bg-surface-container-lowest shadow-sm">
         {/* Cover Gradient Banner */}
         <div className="relative bg-gradient-to-r from-primary via-emerald-800 to-teal-900 px-6 pt-8 pb-14 text-white sm:px-8">
@@ -515,7 +556,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Quick Stats Grid */}
+        {/* Quick Stats Grid: Rollup counts for societies, units, family, and vehicles */}
         <div className="grid grid-cols-2 divide-x divide-outline-variant/60 border-t border-outline-variant/40 bg-surface-container-low sm:grid-cols-4">
           <div className="p-4 text-center">
             <span className="text-label-sm text-outline">Societies</span>
@@ -804,7 +845,7 @@ export default function ProfilePage() {
 
         {/* Right Column (1 col): Refer & Earn Gifts + Societies & Houses */}
         <div className="space-y-6">
-          {/* Refer & Earn Gifts Card */}
+          {/* Refer & Earn Gifts Card: Inline referral code copy, WhatsApp share, and KPI mini-grid */}
           <div className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
               <h3 className="text-title-md font-bold text-on-surface flex items-center gap-2">
@@ -902,7 +943,7 @@ export default function ProfilePage() {
             )}
           </div>
 
-          {/* Societies & Houses Section */}
+          {/* Societies & Houses Section: Membership cards highlighting the active society */}
           <div className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm space-y-4">
             <div className="border-b border-outline-variant/60 pb-3">
               <h3 className="text-title-md font-bold text-on-surface flex items-center gap-2">
@@ -986,7 +1027,7 @@ export default function ProfilePage() {
             )}
           </div>
 
-          {/* Quick Access Shortcuts */}
+          {/* Quick Access Shortcuts: Links to directory, unit details, and security settings */}
           <div className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm space-y-3">
             <h4 className="text-body-md font-bold text-on-surface">Quick Access</h4>
             <div className="space-y-1.5">
@@ -1035,7 +1076,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* POP-UP MODAL 1: ADD VEHICLE (Single Field Only) */}
+      {/* POP-UP MODAL 1: ADD VEHICLE (Single license plate input, auto-uppercased) */}
       {isAddVehicleModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -1108,7 +1149,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* POP-UP MODAL 2: ADD FAMILY MEMBER */}
+      {/* POP-UP MODAL 2: ADD FAMILY MEMBER (Creates universal household entry) */}
       {isAddFamilyModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -1226,7 +1267,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* POP-UP MODAL 3: DELETE FAMILY MEMBER */}
+      {/* POP-UP MODAL 3: DELETE FAMILY MEMBER (Confirmation dialog before removal) */}
       {deletingMemberId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -1268,7 +1309,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* POP-UP MODAL: EDIT FAMILY MEMBER */}
+      {/* POP-UP MODAL: EDIT FAMILY MEMBER (Updates name, relation, phone, occupation) */}
       {editingFamilyMember && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -1382,7 +1423,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* POP-UP MODAL 4: EDIT PERSONAL PROFILE */}
+      {/* POP-UP MODAL 4: EDIT PERSONAL PROFILE (Updates identity, contact, and DOB) */}
       {isEditModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div

@@ -1,5 +1,37 @@
 import { useEffect, useRef, useState } from "react";
 
+/**
+ * Reusable accessible confirmation modal supporting standard actions, destructive confirmations,
+ * mandatory reason capture, and type-to-confirm text matching.
+ *
+ * Variants:
+ * - Standard (`danger={false}`): Primary-colored confirm button.
+ * - Destructive (`danger={true}`): Error-colored confirm button.
+ * - Optional `requireReason` textarea (min 3 characters) and `matchText` case-insensitive input gate.
+ *
+ * Consumers: `AdminSocietyDetailPage`, `PendingApprovalsPage`, `AmenityBookingsPage`,
+ * `ManageAmenitiesPage`, `CollectionDetailPage`, `ManageCollectionsPage`, `DocumentsPage`,
+ * `FamilyMembersPage`, `AssignHouseModal`, `HouseDetailPage`, `ManageHousesPage`,
+ * `MaintenanceCycleDetailPage`, `NoticesPage`, `NotificationsPage`, `PollHistoryPage`,
+ * `PollsPage`, `SurveyDetailPage`.
+ *
+ * @param {object} props
+ * @param {boolean} props.open - Controls modal visibility; resets internal inputs when false.
+ * @param {string} props.title - Dialog heading and `aria-label`.
+ * @param {string} [props.message] - Optional body text (preserves line breaks).
+ * @param {string} [props.confirmLabel="Confirm"] - Primary button label.
+ * @param {string} [props.cancelLabel="Cancel"] - Secondary dismiss button label.
+ * @param {boolean} [props.danger=false] - Switches confirm button to destructive error styling.
+ * @param {boolean} [props.requireReason=false] - Requires a trimmed reason of at least 3 characters.
+ * @param {string} [props.reasonLabel="Reason"] - Label for the reason textarea.
+ * @param {string} [props.reasonPlaceholder="Enter reason"] - Placeholder for the reason textarea.
+ * @param {string} [props.matchText=""] - When non-empty, requires the user to type this text to enable confirmation.
+ * @param {import("react").ReactNode} [props.matchLabel=""] - Custom label above the match input.
+ * @param {boolean} [props.busy=false] - Disables dismissal and inputs while the action is in flight.
+ * @param {string} [props.error=""] - External server/submission error message shown above actions.
+ * @param {(reason?: string) => void} props.onConfirm - Invoked with trimmed reason (if required) or `undefined`.
+ * @param {() => void} props.onClose - Invoked on backdrop click, Cancel button, or Escape key when not busy.
+ */
 export default function ConfirmDialog({
   open,
   title,
@@ -17,11 +49,13 @@ export default function ConfirmDialog({
   onConfirm,
   onClose,
 }) {
+  // Internal state for optional reason and type-to-confirm inputs, cleared whenever the dialog closes.
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState("");
   const [inputMatch, setInputMatch] = useState("");
   const dialogRef = useRef(null);
 
+  // Reset form state on close; while open, listen for Escape to dismiss unless an action is busy.
   useEffect(() => {
     if (!open) {
       setReason("");
@@ -38,8 +72,10 @@ export default function ConfirmDialog({
 
   if (!open) return null;
 
+  // Case-insensitive match check for high-impact confirmation gates (e.g. typing a society name).
   const isMatchValid = !matchText || inputMatch.trim().toLowerCase() === matchText.trim().toLowerCase();
 
+  // Validate match text and minimum reason length before forwarding the confirmation to the caller.
   const handleConfirm = () => {
     if (matchText && !isMatchValid) {
       return;
@@ -73,6 +109,7 @@ export default function ConfirmDialog({
           </p>
         )}
 
+        {/* Optional type-to-confirm gate input */}
         {matchText && (
           <div className="mt-4 space-y-1.5">
             <label
@@ -97,6 +134,7 @@ export default function ConfirmDialog({
           </div>
         )}
 
+        {/* Optional required reason textarea with inline validation error */}
         {requireReason && (
           <div className="mt-4">
             <label
@@ -122,6 +160,7 @@ export default function ConfirmDialog({
 
         {error && <p className="mt-3 text-xs text-error font-medium">{error}</p>}
 
+        {/* Action buttons: cancel dismissal and primary/destructive confirm */}
         <div className="mt-6 flex justify-end gap-2.5">
           <button
             type="button"

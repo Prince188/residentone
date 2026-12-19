@@ -1,11 +1,29 @@
+/**
+ * @file MyReferralsModal.js
+ * @description Modal dialog allowing a resident/admin to view their unique
+ * society referral code, copy or share it via WhatsApp, inspect referral
+ * statistics, and track gift fulfillment status for referred societies.
+ *
+ * Data source: Fetches live referral details via `getMyReferralInfo()` from
+ * `../../lib/referrals` each time the modal opens (`isOpen` becomes true).
+ *
+ * User flows:
+ * - Open modal -> loads code, aggregate stats, and list of referred societies.
+ * - Copy referral code to clipboard with transient confirmation feedback.
+ * - Share pre-filled promotional invite message through WhatsApp.
+ * - Review each referred society's payment and physical gift status.
+ */
 import { useState, useEffect } from "react";
 import { getMyReferralInfo } from "../../lib/referrals";
 
 export default function MyReferralsModal({ isOpen, onClose }) {
+  // Local UI state for async fetch status, API payload, and clipboard feedback
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [copied, setCopied] = useState(false);
 
+  // Refetch referral code, stats, and referred society list whenever the modal
+  // opens so the user always sees up-to-date payment and gift dispatch statuses.
   useEffect(() => {
     if (isOpen) {
       setLoading(true);
@@ -22,8 +40,10 @@ export default function MyReferralsModal({ isOpen, onClose }) {
     }
   }, [isOpen]);
 
+  // Avoid rendering DOM nodes or backdrop overlay while the modal is closed
   if (!isOpen) return null;
 
+  // Normalize API fields with safe zeroed defaults before rendering
   const code = data?.referralCode || "";
   const stats = data?.stats || {
     totalReferred: 0,
@@ -34,6 +54,8 @@ export default function MyReferralsModal({ isOpen, onClose }) {
   };
   const referrals = data?.referrals || [];
 
+  // Copies the active referral code to the system clipboard and briefly flips
+  // the button label/icon to confirm the action to the user.
   const handleCopy = () => {
     if (!code) return;
     navigator.clipboard.writeText(code);
@@ -41,13 +63,15 @@ export default function MyReferralsModal({ isOpen, onClose }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  // Build URL-encoded WhatsApp share link containing the user's referral code
   const shareText = `Use my referral code *${code}* when registering your society on ResidentOne to get exclusive discounts!`;
   const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      {/* Modal Card: Backdrop blur overlay with scrollable inner container */}
       <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-        {/* Header */}
+        {/* Header: Title, program summary, and close button */}
         <div className="flex items-center justify-between border-b border-outline-variant pb-3">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-amber-500 text-3xl">card_giftcard</span>
@@ -74,6 +98,7 @@ export default function MyReferralsModal({ isOpen, onClose }) {
           </div>
         </div>
 
+        {/* Loading state while fetching referral details, otherwise show code, stats, and list */}
         {loading ? (
           <div className="p-8 text-center text-on-surface-variant flex flex-col items-center gap-2">
             <span className="material-symbols-outlined text-3xl animate-spin text-primary">progress_activity</span>
@@ -81,7 +106,7 @@ export default function MyReferralsModal({ isOpen, onClose }) {
           </div>
         ) : (
           <>
-            {/* Referral Code Box */}
+            {/* Referral Code Box: Highlighted card with Copy and WhatsApp share actions */}
             <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-900 to-emerald-800 text-white shadow-md space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs uppercase tracking-wider text-emerald-200 font-semibold">Your Referral Code</span>
@@ -113,7 +138,7 @@ export default function MyReferralsModal({ isOpen, onClose }) {
               </div>
             </div>
 
-            {/* Stats Overview */}
+            {/* Stats Overview: Total invited, paid conversions, and combined gifts earned */}
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant">
                 <p className="text-[10px] uppercase text-outline font-semibold">Total Referred</p>
@@ -129,7 +154,7 @@ export default function MyReferralsModal({ isOpen, onClose }) {
               </div>
             </div>
 
-            {/* Referral List */}
+            {/* Referral List: Scrollable history showing payment and gift dispatch badges */}
             <div className="space-y-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-outline">Your Referred Societies</h4>
               {referrals.length === 0 ? (

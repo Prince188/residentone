@@ -1,3 +1,21 @@
+/**
+ * @file NoticesPage.js
+ * @description Society notice board listing all announcements, with a detail modal for
+ * reading full content and inline edit/delete controls for authorized users.
+ *
+ * Route: `/notices` (no route params).
+ * APIs / Stores:
+ *   - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`) for active society and role.
+ *   - `GET /societies/permissions` (`["society-permissions", societyId]`) to determine
+ *     `create_notice` permission, which also gates edit/delete management actions.
+ *   - `getNotices` (`["notices", societyId]`) for the society's announcements list.
+ *   - `updateNotice` and `deleteNotice` mutations, each invalidating `["notices"]`.
+ * User Flows:
+ *   1. Browse notices (the first item is visually highlighted as "Latest").
+ *   2. Click any card to open `NoticeDetailModal` (supports backdrop click and Escape key).
+ *   3. Users with `create_notice` can create a new notice (`/notices/new`), edit via
+ *      `EditNoticeModal`, or delete via `ConfirmDialog`.
+ */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +28,8 @@ import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
+// Renders an individual notice summary card. Clicking the card opens the full detail
+// modal; edit/delete buttons stop event propagation so they don't also trigger `onOpen`.
 function NoticeCard({ notice, onOpen, canManage, onEdit, onDelete }) {
   return (
     <article
@@ -96,6 +116,8 @@ function NoticeCard({ notice, onOpen, canManage, onEdit, onDelete }) {
   );
 }
 
+// Modal displaying the full, untruncated notice body, author attribution, and optional
+// manage actions. Closes on backdrop click, close button, or pressing Escape.
 function NoticeDetailModal({ notice, onClose, canManage, onEdit, onDelete }) {
   useEffect(() => {
     const handleEscape = (event) => {
@@ -174,6 +196,8 @@ function NoticeDetailModal({ notice, onClose, canManage, onEdit, onDelete }) {
   );
 }
 
+// Modal form for editing an existing notice's title and message content. Resets local
+// field state whenever `notice` changes or the modal re-opens.
 function EditNoticeModal({ notice, open, onClose, onSave, isSaving, error }) {
   const [title, setTitle] = useState(notice?.title || "");
   const [body, setBody] = useState(notice?.body || "");
@@ -274,6 +298,8 @@ function EditNoticeModal({ notice, open, onClose, onSave, isSaving, error }) {
 export default function NoticesPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const activeMembership = useSocietyStore(selectActiveMembership);
+  // Load the society permission matrix and derive `canCreateNotice`, which controls
+  // visibility of both the "New Notice" CTA and edit/delete controls on each notice.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -282,17 +308,21 @@ export default function NoticesPage() {
   const canCreateNotice = hasPermission(activeMembership?.role, "create_notice", permissionsQuery.data);
   const queryClient = useQueryClient();
 
+  // Track which notice is currently being viewed, edited, or queued for deletion,
+  // plus a shared error message for failed update/delete mutations.
   const [selectedNotice, setSelectedNotice] = useState(null);
   const [editingNotice, setEditingNotice] = useState(null);
   const [deletingNotice, setDeletingNotice] = useState(null);
   const [actionError, setActionError] = useState("");
 
+  // Fetch all notices for the active society (expected newest-first so index 0 is "Latest").
   const noticesQuery = useQuery({
     queryKey: ["notices", activeSociety?.id],
     queryFn: async () => (await getNotices()).data.data,
     enabled: Boolean(activeSociety),
   });
 
+  // Update mutation: refreshes the notices cache and closes the edit modal on success.
   const updateMutation = useMutation({
     mutationFn: ({ id, title, body }) => updateNotice(id, { title, body }),
     onSuccess: () => {
@@ -303,6 +333,8 @@ export default function NoticesPage() {
     onError: (err) => setActionError(extractApiError(err, "Failed to update notice")),
   });
 
+  // Delete mutation: refreshes the notices cache and clears both delete and detail
+  // modal states so a deleted notice cannot stay open in the reader modal.
   const deleteMutation = useMutation({
     mutationFn: (id) => deleteNotice(id),
     onSuccess: () => {
@@ -318,6 +350,7 @@ export default function NoticesPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Page header with back link and permission-gated "New Notice" button */}
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link
@@ -343,6 +376,7 @@ export default function NoticesPage() {
         )}
       </section>
 
+      {/* Loading skeletons and error state */}
       {noticesQuery.isLoading && (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -357,6 +391,7 @@ export default function NoticesPage() {
         </div>
       )}
 
+      {/* Notice list or empty state; first item is tagged as `isLatest` */}
       {noticesQuery.isSuccess && (
         <section className="space-y-3">
           {notices.length === 0 ? (
@@ -392,6 +427,7 @@ export default function NoticesPage() {
         </section>
       )}
 
+      {/* Modals for reading full notices, editing content, and confirming deletion */}
       <NoticeDetailModal
         notice={selectedNotice}
         canManage={canCreateNotice}

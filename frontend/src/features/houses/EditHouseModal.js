@@ -1,5 +1,24 @@
+/**
+ * @file EditHouseModal.js
+ * Modal dialog for editing a unit's structural metadata (label, wing/block,
+ * floor, door number, property type, and BHK configuration).
+ *
+ * Props:
+ * - `house`    {object|null}  Unit record currently being edited.
+ * - `open`     {boolean}      Controls modal visibility.
+ * - `onClose`  {() => void}   Called when dismissing without saving.
+ * - `onSave`   {(payload) => void} Receives normalized unit payload on submit.
+ * - `isSaving` {boolean}      Disables dismissal/submission while saving.
+ * - `error`    {string}       Optional API error banner text.
+ *
+ * Side effects / data flow:
+ * - Stateless with respect to API/store; parent components (`ManageHousesPage`
+ *   and `HouseDetailPage`) perform the `updateUnit` mutation and cache invalidation.
+ * - Exports `PROPERTY_TYPES` so other screens can share the same catalog.
+ */
 import { useState, useEffect } from "react";
 
+// Supported residential and commercial property classifications with Material icon keys.
 export const PROPERTY_TYPES = [
   { value: "flat", label: "Flat / Apartment", icon: "apartment" },
   { value: "villa", label: "Villa", icon: "villa" },
@@ -19,6 +38,7 @@ export default function EditHouseModal({
   isSaving,
   error,
 }) {
+  // Controlled form state seeded from the active `house` prop.
   const [label, setLabel] = useState(house?.label || "");
   const [block, setBlock] = useState(house?.block || "");
   const [floor, setFloor] = useState(house?.floor ?? "");
@@ -26,6 +46,8 @@ export default function EditHouseModal({
   const [propertyType, setPropertyType] = useState(house?.propertyType || "flat");
   const [unitType, setUnitType] = useState(house?.unitType || "2bhk");
 
+  // Re-sync local inputs whenever a different house is selected or the modal reopens
+  // so stale edits from a previous cancel do not bleed into the next session.
   useEffect(() => {
     if (house) {
       setLabel(house.label || "");
@@ -37,6 +59,8 @@ export default function EditHouseModal({
     }
   }, [house, open]);
 
+  // Bind Escape key to close (when not mid-save) and lock background page scrolling
+  // while the dialog is open.
   useEffect(() => {
     if (!open) return;
     const handleEscape = (e) => {
@@ -52,6 +76,8 @@ export default function EditHouseModal({
 
   if (!open || !house) return null;
 
+  // Normalize optional fields to `null` and cast non-empty floor strings to numbers
+  // before delegating the update payload to the parent mutation handler.
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!label.trim()) return;
@@ -65,6 +91,7 @@ export default function EditHouseModal({
     });
   };
 
+  // Resolve active property metadata (icon + label) for the live header preview pill.
   const selectedPropType =
     PROPERTY_TYPES.find((p) => p.value === propertyType) || PROPERTY_TYPES[0];
 
@@ -125,6 +152,7 @@ export default function EditHouseModal({
           </div>
         </div>
 
+        {/* Server-side validation or request error banner */}
         {error && (
           <div className="mx-6 mt-4 rounded-xl border border-error/30 bg-error/10 p-3.5 text-body-sm text-error">
             {error}
@@ -133,6 +161,7 @@ export default function EditHouseModal({
 
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="flex flex-col p-5 sm:p-6 space-y-4 max-h-[60vh] overflow-y-auto">
+          {/* Primary required unit identifier */}
           <div>
             <label className="text-label-sm font-bold text-on-surface flex items-center gap-1.5 mb-1.5">
               <span className="material-symbols-outlined text-[16px] text-primary">tag</span>
@@ -147,6 +176,7 @@ export default function EditHouseModal({
             />
           </div>
 
+          {/* Spatial location fields: wing/block and numeric floor */}
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="text-label-sm font-bold text-on-surface flex items-center gap-1.5 mb-1.5">
@@ -175,6 +205,7 @@ export default function EditHouseModal({
             </div>
           </div>
 
+          {/* Physical door identifier and residential/commercial property type */}
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="text-label-sm font-bold text-on-surface flex items-center gap-1.5 mb-1.5">
@@ -207,6 +238,7 @@ export default function EditHouseModal({
             </div>
           </div>
 
+          {/* Unit size/configuration selector used downstream for maintenance billing rates */}
           <div>
             <label className="text-label-sm font-bold text-on-surface flex items-center gap-1.5 mb-1.5">
               <span className="material-symbols-outlined text-[16px] text-primary">meeting_room</span>

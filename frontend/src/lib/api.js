@@ -1,28 +1,44 @@
+/**
+ * @fileoverview Shared Axios HTTP client, in-memory auth/society context, and Socket.IO URL helper.
+ * All feature modules in `src/lib/` import the default `api` instance so Bearer tokens,
+ * the active `x-society-id` tenant header, and automatic 401 token refresh work consistently.
+ */
+
 import axios from "axios";
 
 const api = axios.create({
   baseURL: process.env.REACT_APP_API_URL || "/api/v1",
 });
 
+// Held in memory (not localStorage) so short-lived access tokens are cleared on page reload.
 let accessToken = null;
 let activeSocietyId = null;
 
+/** Updates the in-memory JWT access token attached to outgoing API requests. */
 export function setAccessToken(token) {
   accessToken = token;
 }
 
+/** Returns the current in-memory JWT access token, or `null` when unauthenticated. */
 export function getAccessToken() {
   return accessToken;
 }
 
+/** Sets the society tenant ID sent via `x-society-id`, normalizing falsy values to `null`. */
 export function setActiveSocietyId(societyId) {
   activeSocietyId = societyId || null;
 }
 
+/** Returns the currently selected society tenant ID, or `null` if none is active. */
 export function getActiveSocietyId() {
   return activeSocietyId;
 }
 
+/**
+ * Resolves the Socket.IO server origin.
+ * Prefers `REACT_APP_SOCKET_URL`, otherwise strips `/api/v1` from `REACT_APP_API_URL`,
+ * and finally falls back to localhost in dev or the production Render deployment URL.
+ */
 export function getSocketUrl() {
   if (process.env.REACT_APP_SOCKET_URL) {
     return process.env.REACT_APP_SOCKET_URL;
@@ -35,6 +51,7 @@ export function getSocketUrl() {
     : "https://residentone.onrender.com";
 }
 
+// Request interceptor: attach auth credentials and active society scope to every request.
 api.interceptors.request.use((config) => {
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
@@ -45,6 +62,10 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Response interceptor: on the first 401, attempt a single refresh-token exchange via raw
+// `axios.post` (bypassing `api` interceptors to avoid loops) and replay the failed request.
+// If refresh fails, clears stored credentials and redirects the browser to `/login`.
+// Note: when no `refreshToken` exists in localStorage, the original 401 rejects unchanged.
 api.interceptors.response.use(
   (response) => response,
   async (error) => {

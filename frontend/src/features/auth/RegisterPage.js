@@ -1,9 +1,28 @@
+/**
+ * RegisterPage
+ *
+ * Account creation page with a split desktop layout: onboarding highlights and
+ * social proof on the left, and the registration form card on the right.
+ *
+ * Store usage:
+ * - `useAuthStore((state) => state.register)` creates a new user account and starts a session.
+ *
+ * User flows:
+ * - Collects name, email, optional phone (via `PhoneInput`), optional date of birth,
+ *   and password with live strength meter and confirmation matching.
+ * - Validates Terms/Privacy agreement, password match, and minimum length (6 chars)
+ *   before calling the register store action and redirecting to `/dashboard`.
+ */
 import { useState, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import useAuthStore from "../../stores/auth.store";
 import SEO from "../../components/SEO";
 import PhoneInput from "../../components/ui/PhoneInput";
 
+/**
+ * Computes a simple 0–5 password strength score from length and character-class variety,
+ * returning progress bar styling and a human-readable label for the inline meter.
+ */
 function getPasswordStrength(pw) {
   if (!pw) return { score: 0, label: "", color: "", width: "0%" };
   let score = 0;
@@ -34,9 +53,12 @@ export default function RegisterPage() {
   const register = useAuthStore((state) => state.register);
   const navigate = useNavigate();
 
+  // Derived validation helpers for the live password strength meter and match warning.
   const strength = useMemo(() => getPasswordStrength(password), [password]);
   const passwordsMatch = !confirmPassword || password === confirmPassword;
 
+  // Client-side validation checks precede the store registration request; navigates to
+  // `/dashboard` on success or displays the server error message in the banner.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -227,6 +249,7 @@ export default function RegisterPage() {
                     </p>
                   </div>
 
+                  {/* Dismissible inline registration error alert */}
                   {error && (
                     <div className="mb-6 bg-error-container border border-error/15 rounded-2xl px-4 py-3.5 flex gap-3">
                       <div className="w-8 h-8 rounded-full bg-error/10 flex items-center justify-center shrink-0 mt-0.5">
@@ -251,6 +274,7 @@ export default function RegisterPage() {
                     </div>
                   )}
 
+                  {/* New account form: name, email, optional phone/DOB, password, terms */}
                   <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
@@ -404,6 +428,7 @@ export default function RegisterPage() {
                           </span>
                         </button>
                       </div>
+                      {/* Live password strength bar shown once user starts typing */}
                       {password && (
                         <div className="mt-3">
                           <div className="flex items-center justify-between mb-1.5">
@@ -480,6 +505,7 @@ export default function RegisterPage() {
                       )}
                     </div>
 
+                    {/* Terms of Service & Privacy Policy acceptance checkbox */}
                     <label className="flex items-start gap-3 cursor-pointer group select-none py-1">
                       <div className="relative flex items-center mt-0.5">
                         <input

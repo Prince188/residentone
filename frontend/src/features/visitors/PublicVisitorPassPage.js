@@ -1,3 +1,19 @@
+/**
+ * PublicVisitorPassPage — Unauthenticated, shareable digital gate entry pass ticket.
+ *
+ * Route params:
+ * - `id`: Visitor pass record ID from `/visitor-pass/:id`.
+ *
+ * API usage:
+ * - Fetches public pass metadata via `getPublicVisitorPass(id)` through React Query
+ *   (`["public-visitor-pass", id]`) with no login or society store dependency.
+ *
+ * User flow:
+ * - Displays loading and invalid/expired error states while resolving the pass.
+ * - Shows live entry status badge (Active, Currently Inside, Checked Out, Expired),
+ *   the prominent 6-digit gate PIN to read/show to security, destination/host/vehicle
+ *   details, and a Google Maps directions link for the society address.
+ */
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getPublicVisitorPass } from "../../lib/visitors";
@@ -5,12 +21,14 @@ import { getPublicVisitorPass } from "../../lib/visitors";
 export default function PublicVisitorPassPage() {
   const { id } = useParams();
 
+  // Fetches the public visitor pass snapshot for the route's `:id` parameter.
   const passQuery = useQuery({
     queryKey: ["public-visitor-pass", id],
     queryFn: async () => (await getPublicVisitorPass(id)).data.data,
     enabled: Boolean(id),
   });
 
+  // Loading state displayed while retrieving pass details from the public endpoint.
   if (passQuery.isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-surface-container-low p-4">
@@ -22,6 +40,7 @@ export default function PublicVisitorPassPage() {
     );
   }
 
+  // Error/empty fallback for invalid, revoked, or missing pass IDs.
   if (passQuery.isError || !passQuery.data) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-surface-container-low p-4">
@@ -36,6 +55,7 @@ export default function PublicVisitorPassPage() {
     );
   }
 
+  // Derive client-side status flags and badge styling from pass status and expiry timestamp.
   const pass = passQuery.data;
   const isExpired = new Date(pass.validUntil) < new Date();
   const isInside = pass.status === "inside";
@@ -57,6 +77,7 @@ export default function PublicVisitorPassPage() {
     ? "Pass Expired"
     : "Active & Valid";
 
+  // Build a Google Maps search URL from the society's name, street address, and city.
   const mapsQuery = encodeURIComponent(
     `${pass.society?.name || "Society"}, ${pass.society?.address || ""} ${pass.society?.city || ""}`
   );
@@ -64,6 +85,7 @@ export default function PublicVisitorPassPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-surface-container-low via-surface-container-lowest to-surface-container-low px-4 py-8 flex flex-col items-center justify-center">
+      {/* Centered mobile-friendly ticket card styled like a digital gate pass */}
       <div className="w-full max-w-md rounded-3xl border border-outline-variant bg-surface-container-lowest shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header Ribbon */}
         <div className="bg-gradient-to-r from-primary via-emerald-800 to-teal-900 px-6 py-6 text-white text-center">
@@ -95,6 +117,7 @@ export default function PublicVisitorPassPage() {
             )}
           </div>
 
+          {/* High-contrast 6-digit PIN block presented to the guard at the main gate */}
           {/* Large Entry PIN Card */}
           <div className="rounded-3xl border-2 border-dashed border-primary/40 bg-primary/5 p-5 shadow-inner">
             <span className="text-[11px] font-bold uppercase tracking-widest text-outline">
@@ -108,6 +131,7 @@ export default function PublicVisitorPassPage() {
             </p>
           </div>
 
+          {/* Key visit metadata: destination house, host resident, vehicle, and validity time */}
           {/* Details Grid */}
           <div className="grid grid-cols-2 gap-3 text-left rounded-2xl bg-surface-container-low p-4 text-body-sm border border-outline-variant/40">
             <div>

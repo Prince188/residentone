@@ -1,3 +1,25 @@
+/**
+ * @file EventExpenseDetailsPage.js
+ * @description Drill-down ledger displaying itemized expense vouchers for a single
+ * society event or the "general" operations fund.
+ *
+ * Route params:
+ * - `eventId` — MongoDB/string ID of a society event, or the literal `"general"`
+ *   for untagged operational expenses.
+ *
+ * API & Store usage:
+ * - Store: `useSocietyStore` (`selectActiveSociety`).
+ * - Queries:
+ *   - `getEvent(eventId)` — fetches metadata (name, category, status, budget) for non-general events.
+ *   - `getExpenses()` — loads all society expenses, then filters client-side to this fund.
+ * - Export: `exportExpensesExcel()` with a client-side `downloadClientExpenseCsv()` fallback.
+ *
+ * Key user flows:
+ * - Inspect KPIs (total spent, allocated budget vs. remaining balance, average per voucher).
+ * - Search itemized vouchers by title, vendor/payee, category, or notes.
+ * - Preview attached receipt images inside a lightbox modal and open/download full size.
+ * - Export a date-range filtered Excel spreadsheet (or CSV fallback) scoped to this event.
+ */
 import { useState, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -14,12 +36,14 @@ import { getEvent } from "../../lib/events";
 import ExcelDateRangeModal from "../../components/ui/ExcelDateRangeModal";
 
 export default function EventExpenseDetailsPage() {
+  // Resolve route parameter; the special "general" slug aggregates untagged operational vouchers.
   const { eventId } = useParams();
   const isGeneral = eventId === "general";
   const activeSociety = useSocietyStore(selectActiveSociety);
   const societyId = activeSociety?.id || activeSociety?._id;
   const societyName = activeSociety?.name || "Society";
 
+  // Local UI state for voucher search, receipt preview lightbox, export modal, and feedback toasts.
   const [search, setSearch] = useState("");
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState(null);
   const [exportOpen, setExportOpen] = useState(false);
@@ -27,6 +51,8 @@ export default function EventExpenseDetailsPage() {
   const [toastMsg, setToastMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
+  // Loads event details (name, category, status, budget) when viewing a specific event.
+  // Skipped for the synthetic "general" operations fund.
   const { data: eventData } = useQuery({
     queryKey: ["event", eventId],
     queryFn: async () => {
@@ -37,6 +63,7 @@ export default function EventExpenseDetailsPage() {
     enabled: Boolean(eventId && !isGeneral),
   });
 
+  // Derive display metadata with fallbacks for both general operations and API events.
   const eventName = isGeneral
     ? "General Operations & Utilities"
     : eventData?.name || eventData?.title || "Society Event";
@@ -44,6 +71,8 @@ export default function EventExpenseDetailsPage() {
   const eventStatus = isGeneral ? "active" : eventData?.status || "active";
   const budget = Number(eventData?.budget || eventData?.estimatedCost || 0);
 
+  // Fetches all society expense vouchers and normalizes the varied API response shapes
+  // into a flat array before scoping vouchers down to the current event/fund.
   const { data: expensesData = [], isLoading: loadingExpenses } = useQuery({
     queryKey: ["expenses", societyId],
     queryFn: async () => {
@@ -57,7 +86,9 @@ export default function EventExpenseDetailsPage() {
     return Array.isArray(expensesData) ? expensesData : [];
   }, [expensesData]);
 
-  // Filter vouchers belonging strictly to this event/fund
+  // Scopes active (non-cancelled, non-inactive) vouchers to this event or general fund.
+  // Matches events first by explicit ID, then falls back to case-insensitive event tag/name
+  // comparison to support legacy vouchers stored without an eventId reference.
   const eventExpenses = useMemo(() => {
     return expenses.filter((exp) => {
       if (exp.isCancelled || exp.isActive === false) return false;
@@ -74,7 +105,7 @@ export default function EventExpenseDetailsPage() {
     });
   }, [expenses, eventId, isGeneral, eventName]);
 
-  // Search filter
+  // Applies the live keyword filter across voucher title, vendor, notes, and category.
   const filteredExpenses = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return eventExpenses;
@@ -88,10 +119,14 @@ export default function EventExpenseDetailsPage() {
     });
   }, [eventExpenses, search]);
 
+  // Aggregates total outflow across all active vouchers scoped to this event/fund.
   const totalSpent = useMemo(() => {
     return eventExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   }, [eventExpenses]);
 
+  // Downloads an Excel (.xlsx) report scoped to `eventId` and optional From/To date range.
+  // Tries the server-generated workbook first and seamlessly falls back to a client-side
+  // CSV export if the backend endpoint fails or is unavailable.
   const handleDownloadExcel = async ({ from, to } = {}) => {
     const dateTag = from && to ? `${from}_to_${to}` : from ? `from_${from}` : to ? `to_${to}` : new Date().toISOString().slice(0, 10);
     const params = { eventId };
@@ -138,7 +173,7 @@ export default function EventExpenseDetailsPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 md:px-8 space-y-6">
-      {/* Toast Feedback */}
+      {/* Inline toast banners for export success or failure */}
       {toastMsg && (
         <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 border border-emerald-200/80 p-4 text-emerald-800 text-sm font-medium shadow-sm">
           <span className="material-symbols-outlined text-emerald-600">check_circle</span>
@@ -152,7 +187,7 @@ export default function EventExpenseDetailsPage() {
         </div>
       )}
 
-      {/* Breadcrumb Navigation */}
+      {/* Breadcrumb back to the main event/expenses overview */}
       <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant">
         <Link to="/expenses" className="hover:text-primary transition-colors flex items-center gap-1">
           <span className="material-symbols-outlined text-[16px]">payments</span>
@@ -162,7 +197,7 @@ export default function EventExpenseDetailsPage() {
         <span className="text-on-surface font-semibold truncate max-w-sm">{eventName}</span>
       </div>
 
-      {/* Event Header Banner */}
+      {/* Event header banner with metadata badges and primary Excel export / back actions */}
       <div className="rounded-2xl border border-black/[0.06] bg-white p-6 shadow-[0_2px_12px_rgba(0,0,0,0.04)] flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-start gap-4">
           <div
@@ -217,7 +252,7 @@ export default function EventExpenseDetailsPage() {
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* Summary KPI row: total spend, budget variance (if budgeted), average voucher, and export status */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-black/[0.05] bg-white p-5 shadow-sm">
           <span className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
@@ -278,7 +313,7 @@ export default function EventExpenseDetailsPage() {
         </div>
       </div>
 
-      {/* Filter and Search */}
+      {/* Search input and matched voucher counter */}
       <div className="rounded-2xl border border-black/[0.05] bg-white p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <span className="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-[20px]">
@@ -300,7 +335,7 @@ export default function EventExpenseDetailsPage() {
         </div>
       </div>
 
-      {/* Vouchers Table */}
+      {/* Itemized expense vouchers table with loading, empty, and receipt preview states */}
       <div className="rounded-2xl border border-black/[0.06] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)] overflow-hidden">
         <div className="border-b border-black/[0.06] bg-[#FAFBF9] px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -422,7 +457,7 @@ export default function EventExpenseDetailsPage() {
         )}
       </div>
 
-      {/* Bill Preview Modal */}
+      {/* Modal: preview an attached bill/receipt image with a full-size download link */}
       {receiptPreviewUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="relative max-w-2xl w-full rounded-2xl bg-white p-4 shadow-2xl">
@@ -464,6 +499,7 @@ export default function EventExpenseDetailsPage() {
         </div>
       )}
 
+      {/* Modal: pick an optional From / To date range before generating the event Excel export */}
       <ExcelDateRangeModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}

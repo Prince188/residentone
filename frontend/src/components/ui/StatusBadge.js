@@ -1,5 +1,17 @@
 import { SOCIETY_STATUS_LABELS } from "../../lib/societies";
 
+/**
+ * Pill badge rendering a society lifecycle status with semantic tint colors and localized label.
+ *
+ * Variants (`status`): `"pending"`, `"active"`, `"rejected"`, `"suspended"`, `"archived"`,
+ * plus a neutral fallback style and raw-status label for any unrecognized value.
+ * Consumers: `AdminSocietiesPage`, `AdminSocietyDetailPage`, `PendingApprovalsPage`.
+ *
+ * @param {object} props
+ * @param {string} props.status - Society status key looked up in `STATUS_STYLES` and `SOCIETY_STATUS_LABELS`.
+ */
+
+// Maps society status keys to Tailwind background, text, and border utility classes.
 const STATUS_STYLES = {
   pending: "bg-amber-50 text-amber-800 border border-amber-200/80",
   active: "bg-emerald-50 text-emerald-800 border border-emerald-200/80",

@@ -1,3 +1,20 @@
+/**
+ * SocietyDueDetailPage
+ *
+ * Admin unit-dues detail page (`/dues/:unitId?cycle=...`) enabling society and
+ * wing managers to inspect a house's maintenance status for a specific cycle,
+ * record payment (with optional overdue penalty waiver), undo an existing
+ * payment, and browse the unit's full multi-cycle payment history.
+ *
+ * - Route/query params: `:unitId` path param and `?cycle=<cycleId>` query param.
+ * - Store/API usage: reads `activeSociety` and `activeMembership` from
+ *   `useSocietyStore`, checks `manage_maintenance` via `/societies/permissions`,
+ *   and calls `getCycleUnitDetail`, `getUnitHistory`, `recordPayment`, and
+ *   `removePayment`.
+ * - User flows: verify resident contact and billing breakdown, mark unpaid
+ *   dues as paid (prompting penalty choice if overdue), revert settled payments,
+ *   and expand historical billing cycles.
+ */
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +32,12 @@ import {
 import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 
+/**
+ * DetailRow
+ *
+ * Key-value row used in the Payment Details card, displaying an em dash when
+ * a field value is absent or not applicable.
+ */
 function DetailRow({ label, value }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-outline-variant py-2.5 last:border-b-0">
@@ -34,6 +57,8 @@ export default function SocietyDueDetailPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const activeMembership = useSocietyStore(selectActiveMembership);
   const [showHistory, setShowHistory] = useState(false);
+  // Fetch effective society permissions so delegated roles with
+  // `manage_maintenance` can record or revert payments here.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -41,12 +66,14 @@ export default function SocietyDueDetailPage() {
   });
   const canManageMaintenance = hasPermission(activeMembership?.role, "manage_maintenance", permissionsQuery.data);
 
+  // Fetch billing status and amount breakdown for this unit in the selected cycle.
   const detailQuery = useQuery({
     queryKey: ["maintenance", "unit-detail", cycleId, unitId],
     queryFn: async () => (await getCycleUnitDetail(cycleId, unitId)).data.data,
     enabled: Boolean(cycleId && unitId),
   });
 
+  // Fetch all billing cycles for this unit to drive the collapsible history list.
   const historyQuery = useQuery({
     queryKey: ["maintenance", "unit-history", unitId],
     queryFn: async () => (await getUnitHistory(unitId)).data.data,
@@ -55,6 +82,8 @@ export default function SocietyDueDetailPage() {
 
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
 
+  // Record a manual payment (accepts optional `{ waivePenalty: boolean }` when
+  // overdue) and invalidate cached maintenance queries to refresh all views.
   const payMutation = useMutation({
     mutationFn: (payload = {}) => recordPayment(cycleId, unitId, payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -63,12 +92,14 @@ export default function SocietyDueDetailPage() {
     },
   });
 
+  // Revert a settled payment back to unpaid and refresh cached maintenance state.
   const unpayMutation = useMutation({
     mutationFn: () => removePayment(cycleId, unitId).then((r) => r.data.data),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["maintenance"] }),
   });
 
+  // Gate the page behind `manage_maintenance` permission.
   if (!canManageMaintenance) {
     return (
       <div className="mx-auto max-w-6xl">
@@ -134,6 +165,7 @@ export default function SocietyDueDetailPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Header: back link to the cycle grid, unit title, status pill, and resident contact */}
       <section>
         <Link
           to={`/dues?period=${record.cycle.id}`}
@@ -168,6 +200,7 @@ export default function SocietyDueDetailPage() {
         </div>
       )}
 
+      {/* Status-colored hero banner with Record Payment or Undo Payment action */}
       <section className="overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest">
         <div
           className={`p-4 sm:p-6 ${
@@ -199,6 +232,8 @@ export default function SocietyDueDetailPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => {
+                  // If overdue with a configured late charge, prompt admin to waive
+                  // or collect the penalty before committing the payment.
                   const isOverdue = record?.status === "overdue" || (record?.cycle?.dueDate && new Date() > new Date(record.cycle.dueDate));
                   const penalty = record?.cycle?.lateCharge || 0;
                   if (isOverdue && penalty > 0) {
@@ -226,6 +261,7 @@ export default function SocietyDueDetailPage() {
           </div>
         </div>
 
+        {/* 3-column summary strip: status, billing amount, and due date */}
         <div className="grid grid-cols-3 divide-x divide-outline-variant border-t border-outline-variant">
           <div className="p-4">
             <p className="text-label-sm uppercase tracking-[0.1em] text-on-surface-variant">Status</p>
@@ -246,6 +282,7 @@ export default function SocietyDueDetailPage() {
         </div>
       </section>
 
+      {/* Detailed billing breakdown, settlement metadata, and unit location */}
       <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
         <h2 className="text-body-lg font-semibold text-on-surface">Payment Details</h2>
         <div className="mt-2">
@@ -274,6 +311,7 @@ export default function SocietyDueDetailPage() {
         </div>
       </section>
 
+      {/* Collapsible Payment History section listing all billing cycles for this unit */}
       <section>
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -340,6 +378,7 @@ export default function SocietyDueDetailPage() {
         )}
       </section>
 
+      {/* Modal allowing admins to waive or apply late penalty on overdue payment */}
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-6 shadow-2xl border border-outline-variant">

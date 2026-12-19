@@ -1,3 +1,16 @@
+/**
+ * MaintenanceHistoryPage
+ *
+ * Admin archive page (`/dues/history`) listing all maintenance billing cycles
+ * created for the active society in a responsive card grid.
+ *
+ * - Route params: none.
+ * - Store/API usage: reads `activeSociety` and `membership` from `useSocietyStore`,
+ *   checks `manage_maintenance` via `/societies/permissions`, and fetches all
+ *   cycles via `getCycles` (`["maintenance", "cycles", societyId]`).
+ * - User flows: verify active vs. overdue status at a glance, review owner/renter
+ *   and late penalty rates per cycle, and drill into `/dues/cycles/:cycleId`.
+ */
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveSociety, selectActiveMembership } from "../../stores/society.store";
@@ -5,8 +18,16 @@ import { getCycles, extractApiError, formatAmount, formatDate, periodLabel } fro
 import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 
+/**
+ * CycleCard
+ *
+ * Summary card for a single maintenance billing cycle displaying its period
+ * label, optional wing badge, active/overdue pill, due date, owner/renter
+ * amounts, and late fee (if configured), linking to the cycle detail view.
+ */
 function CycleCard({ cycle }) {
   const period = periodLabel(cycle.month, cycle.year, cycle.durationMonths);
+  // Compare due date against current timestamp to pick Active vs. Overdue badge.
   const isOverdue = new Date(cycle.dueDate) < new Date();
   return (
     <Link
@@ -57,6 +78,8 @@ export default function MaintenanceHistoryPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const membership = useSocietyStore(selectActiveMembership);
 
+  // Fetch effective society permissions so delegated roles (not just admins)
+  // with `manage_maintenance` can access the billing cycle archive.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -64,6 +87,7 @@ export default function MaintenanceHistoryPage() {
   });
   const canManage = hasPermission(membership?.role, "manage_maintenance", permissionsQuery.data);
 
+  // Retrieve all maintenance billing cycles for the active society.
   const cyclesQuery = useQuery({
     queryKey: ["maintenance", "cycles", activeSociety?.id],
     queryFn: async () => (await getCycles()).data.data,
@@ -72,6 +96,7 @@ export default function MaintenanceHistoryPage() {
 
   const cycles = cyclesQuery.data || [];
 
+  // Block unauthorized users from viewing society-wide billing history.
   if (!canManage) {
     return (
       <div className="mx-auto max-w-6xl">
@@ -87,6 +112,7 @@ export default function MaintenanceHistoryPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      {/* Page header with breadcrumbs and link back to Manage Maintenance */}
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link to="/dues" className="mb-1 inline-flex items-center gap-1 text-label-md text-on-surface-variant no-underline hover:text-primary">
@@ -106,6 +132,7 @@ export default function MaintenanceHistoryPage() {
 
 
 
+      {/* Loading skeleton grid matching the 3-column cycle card layout */}
       {cyclesQuery.isLoading && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -114,12 +141,14 @@ export default function MaintenanceHistoryPage() {
         </div>
       )}
 
+      {/* Error banner for failed cycle history fetches */}
       {cyclesQuery.isError && (
         <div className="rounded-xl border border-outline-variant bg-surface-container-low p-6 text-center text-body-md text-error">
           {extractApiError(cyclesQuery.error, "Failed to load maintenance history.")}
         </div>
       )}
 
+      {/* Empty state when no maintenance cycles exist for this society */}
       {cyclesQuery.isSuccess && cycles.length === 0 && (
         <div className="rounded-xl border border-dashed border-outline-variant bg-surface-container-low p-10 text-center">
           <span className="material-symbols-outlined text-[40px] text-on-surface-variant">request_quote</span>
@@ -128,6 +157,7 @@ export default function MaintenanceHistoryPage() {
         </div>
       )}
 
+      {/* Responsive grid of clickable billing cycle summary cards */}
       {cycles.length > 0 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {cycles.map((c) => (

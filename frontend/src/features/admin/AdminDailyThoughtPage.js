@@ -1,3 +1,20 @@
+/**
+ * @file AdminDailyThoughtPage.js
+ * @description Superadmin console for managing the daily Hindi good thought ("आज का सुविचार")
+ * card displayed below the greeting on the ResidentOne mobile app Home screen.
+ *
+ * API & State:
+ * - Reads and mutates remote `dailyThought` config via `getAdminAppConfig`,
+ *   `updateDailyThought`, `addLibraryThought`, `updateLibraryThought`,
+ *   `deleteLibraryThought`, and `resetLibraryThoughts` (`src/lib/appConfig.js`).
+ * - Supports two scheduling modes: automatic 365-day rotation (advances at 00:00 IST)
+ *   and special-day custom quote overrides (either for today only or until cleared).
+ *
+ * Admin Workflow:
+ * - Toggle visibility of the home screen card, switch between auto rotation and pinned
+ *   custom quotes with live mobile card preview, and browse/search/CRUD/reset the full
+ *   paginated rotation library.
+ */
 import { useState, useEffect, useMemo } from "react";
 import {
   getAdminAppConfig,
@@ -8,6 +25,7 @@ import {
   resetLibraryThoughts,
 } from "../../lib/appConfig";
 
+// Quick-fill Hindi quote presets shown inside the custom override editor.
 const SAMPLE_HINDI_THOUGHTS = [
   {
     text: "सुबह की एक सकारात्मक सोच आपका पूरा दिन खूबसूरत बना सकती है।",
@@ -31,6 +49,7 @@ const SAMPLE_HINDI_THOUGHTS = [
   },
 ];
 
+// Localized month labels used to render the date pill in the mobile card preview.
 const HINDI_MONTHS = [
   "जनवरी",
   "फ़रवरी",
@@ -48,6 +67,7 @@ const HINDI_MONTHS = [
 
 const PAGE_SIZE = 25;
 
+/** Formats a date as "<day> <Hindi month>" (e.g. "19 दिसम्बर") for the card preview badge. */
 function formatHindiDate(date = new Date()) {
   const d = new Date(date);
   return `${d.getDate()} ${HINDI_MONTHS[d.getMonth()] || ""}`.trim();
@@ -75,6 +95,8 @@ export default function AdminDailyThoughtPage() {
   const [editingText, setEditingText] = useState("");
   const [editingAuthor, setEditingAuthor] = useState("");
 
+  // Synchronizes local form/mode state from the server's `dailyThought` object.
+  // Falls back to auto-rotation defaults if the config object is empty or missing.
   const applyThoughtConfig = (thoughtData) => {
     const resolved = thoughtData || {
       enabled: true,
@@ -93,6 +115,7 @@ export default function AdminDailyThoughtPage() {
     setOverrideScope(resolved.overrideUntilDate ? "today" : "indefinite");
   };
 
+  // Loads the current daily thought settings and full rotation library from `/app-config`.
   const fetchConfig = async () => {
     setLoading(true);
     setErrorMessage("");
@@ -111,6 +134,9 @@ export default function AdminDailyThoughtPage() {
     fetchConfig();
   }, []);
 
+  // Persists the visibility toggle, rotation mode, and optional custom override.
+  // In `"today"` scope, `overrideUntilDate` is set to the server-provided `dateKey` so the
+  // override expires automatically at 00:00 IST.
   const handleSave = async (e) => {
     e?.preventDefault();
     setSaving(true);
@@ -164,6 +190,8 @@ export default function AdminDailyThoughtPage() {
     }
   };
 
+  // Immediately flips mobile visibility with optimistic UI state, reverting on API failure.
+  // Preserves custom override text if present; otherwise saves in auto-rotation mode.
   const handleToggleHide = async () => {
     const nextEnabled = !enabled;
     setEnabled(nextEnabled);
@@ -207,6 +235,7 @@ export default function AdminDailyThoughtPage() {
     }
   };
 
+  // Clears any active custom quote override and returns to the automatic daily rotation.
   const handleSwitchToAuto = async () => {
     setSaving(true);
     setSuccessMessage("");
@@ -234,6 +263,7 @@ export default function AdminDailyThoughtPage() {
     }
   };
 
+  // Appends a new Hindi thought to the server-side rotation pool (default author: सुविचार).
   const handleAddThought = async (e) => {
     e.preventDefault();
     if (!newThoughtText.trim()) return;
@@ -260,6 +290,7 @@ export default function AdminDailyThoughtPage() {
     }
   };
 
+  // Saves inline edits for an existing library thought and refreshes config from the response.
   const handleSaveEdit = async (itemId) => {
     if (!editingText.trim()) return;
     setLibraryBusy(true);
@@ -284,6 +315,7 @@ export default function AdminDailyThoughtPage() {
     }
   };
 
+  // Removes a thought from the rotation pool after browser confirmation.
   const handleDeleteThought = async (itemId) => {
     if (!window.confirm("Remove this thought from the daily rotation library?")) {
       return;
@@ -306,6 +338,7 @@ export default function AdminDailyThoughtPage() {
     }
   };
 
+  // Restores the built-in 365 default Hindi thoughts and resets library search/pagination.
   const handleResetDefaults = async () => {
     if (
       !window.confirm(
@@ -334,12 +367,14 @@ export default function AdminDailyThoughtPage() {
     }
   };
 
+  // Derive 1-based day indicators for highlighting today's and tomorrow's rotation slots.
   const library = Array.isArray(config?.library) ? config.library : [];
   const todayDayNumber =
     typeof config?.todayIndex === "number" ? config.todayIndex + 1 : null;
   const tomorrowDayNumber =
     typeof config?.tomorrowIndex === "number" ? config.tomorrowIndex + 1 : null;
 
+  // Filters the full library in memory by quote text, author label, or exact day number.
   const filteredLibrary = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return library;
@@ -351,6 +386,7 @@ export default function AdminDailyThoughtPage() {
     );
   }, [library, searchQuery]);
 
+  // Clamp current page within bounds (e.g. after filtering or deletions) and slice 25 rows.
   const totalPages = Math.max(1, Math.ceil(filteredLibrary.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
   const paginatedLibrary = filteredLibrary.slice(
@@ -358,6 +394,7 @@ export default function AdminDailyThoughtPage() {
     safePage * PAGE_SIZE
   );
 
+  // Select the quote shown inside the live preview card: non-empty custom draft or today's auto pick.
   const previewThought =
     mode === "custom" && text.trim()
       ? { text: text.trim(), author: author.trim() || "सुविचार" }
@@ -792,7 +829,7 @@ export default function AdminDailyThoughtPage() {
         </div>
       </div>
 
-      {/* 365 Hindi Thoughts Library Manager */}
+      {/* 365 Hindi Thoughts Library Manager: search, restore defaults, add, inline edit & paginate */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

@@ -1,3 +1,21 @@
+/**
+ * @file ManageAmenitiesPage.js
+ * @description Admin/authorized-member configuration screen for creating,
+ * editing, and deleting society amenities (free vs paid, hourly slot mode vs
+ * whole-day mode, and comma-separated time slot definitions).
+ *
+ * Route: /amenities/manage (guarded by `manage_amenities` permission)
+ * API & store usage:
+ *   - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`)
+ *   - `GET /societies/permissions` — checks `manage_amenities` permission
+ *   - `getAmenities`, `createAmenity`, `updateAmenity`, `deleteAmenity`
+ *
+ * Primary user flows:
+ *   1. Toggle and submit the inline "Create New Society Amenity" form.
+ *   2. Edit an existing amenity's details, pricing, booking mode, or slots
+ *      inside `EditAmenityModal`.
+ *   3. Delete an amenity after confirming in `ConfirmDialog` (keeps past logs).
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +32,8 @@ import api from "../../lib/api";
 import { hasPermissionForMembership } from "../../lib/permissions";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
+// Modal dialog for updating an existing amenity's name, description, billing
+// type (free/paid), booking model (slot vs full_day), price, and slot list.
 function EditAmenityModal({ amenity, open, onClose, onSave, isSaving, error }) {
   const [form, setForm] = useState({
     name: amenity?.name || "",
@@ -26,6 +46,8 @@ function EditAmenityModal({ amenity, open, onClose, onSave, isSaving, error }) {
 
   if (!open || !amenity) return null;
 
+  // Normalizes modal form state into the API payload; only attaches `slots`
+  // when booking mode is hourly `"slot"` and zeroes `price` for free amenities.
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!form.name.trim()) return;
@@ -197,6 +219,7 @@ function EditAmenityModal({ amenity, open, onClose, onSave, isSaving, error }) {
 export default function ManageAmenitiesPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const membership = useSocietyStore(selectActiveMembership);
+  // Check society-level permission matrix to gate access to amenity management.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -218,12 +241,14 @@ export default function ManageAmenitiesPage() {
   });
   const [error, setError] = useState("");
 
+  // Load all configured amenities for the active society.
   const query = useQuery({
     queryKey: ["amenities", activeSociety?.id],
     queryFn: async () => (await getAmenities()).data.data,
     enabled: Boolean(activeSociety),
   });
 
+  // Creates a new amenity, resets the inline creation form, and refreshes list.
   const createMut = useMutation({
     mutationFn: (payload) => createAmenity(payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -242,6 +267,7 @@ export default function ManageAmenitiesPage() {
     onError: (e) => setError(extractApiError(e, "Failed to create amenity")),
   });
 
+  // Saves edits from `EditAmenityModal` and refreshes the amenities catalog.
   const updateMut = useMutation({
     mutationFn: ({ id, payload }) => updateAmenity(id, payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -252,6 +278,7 @@ export default function ManageAmenitiesPage() {
     onError: (e) => setError(extractApiError(e, "Failed to update amenity")),
   });
 
+  // Deletes the selected amenity (historical booking records remain intact).
   const deleteMut = useMutation({
     mutationFn: (id) => deleteAmenity(id).then((r) => r.data.data),
     onSuccess: () => {
@@ -275,6 +302,8 @@ export default function ManageAmenitiesPage() {
     );
   }
 
+  // Validates name and slot list (for hourly slot mode), normalizes numeric
+  // price to 0 when free, and submits the create mutation.
   const handleCreate = (e) => {
     e.preventDefault();
     setError("");
@@ -346,7 +375,7 @@ export default function ManageAmenitiesPage() {
         </div>
       </section>
 
-      {/* Add Amenity Form */}
+      {/* Add Amenity Form: collapsible inline creation panel for free/paid & slot/whole-day facilities */}
       {showForm && (
         <form
           onSubmit={handleCreate}
@@ -514,7 +543,7 @@ export default function ManageAmenitiesPage() {
         </div>
       )}
 
-      {/* Amenities Cards Grid */}
+      {/* Amenities Cards Grid: displays pricing, booking mode, slot preview chips, and Edit/Delete actions */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {amenities.map((a) => {
           const meta = getAmenityMeta(a.name, a.type);

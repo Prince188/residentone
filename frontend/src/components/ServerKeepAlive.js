@@ -1,19 +1,36 @@
 import { useEffect, useState, useRef } from "react";
 import { startKeepAlive, useServerKeepAlive } from "../lib/serverKeepAlive";
 
+/**
+ * Floating bottom-right status toast that keeps the backend warm on free-tier hosting
+ * (Render spins down idle instances) and reports cold-start/offline transitions to the user.
+ *
+ * Layout role:
+ * - Mounted globally as a fixed overlay (`bottom-5 right-5 z-[9999]`).
+ * - Renders `null` while the server is healthy or after the user manually dismisses the banner.
+ * - Uses `role="status"` and `aria-live="polite"` so screen readers announce connection updates.
+ *
+ * Props: None (subscribes to shared keep-alive state via `useServerKeepAlive`).
+ * Consumers: App root (`src/App.js`).
+ */
 export default function ServerKeepAlive() {
   const { status, pingNow } = useServerKeepAlive();
   const [showNotification, setShowNotification] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  // Remembers whether the current session transitioned through "waking" so the brief
+  // "connected & ready" confirmation only shows after a real cold start, not on normal pings.
   const wasWakingRef = useRef(false);
 
-  // Initialize keep-alive heartbeat loop
+  // Start the background heartbeat ping loop every 10 minutes (below Render's 15-minute idle timeout)
+  // and return the library cleanup function on unmount.
   useEffect(() => {
     const cleanup = startKeepAlive(10 * 60 * 1000); // Ping every 10 mins (Render sleeps at 15m)
     return cleanup;
   }, []);
 
-  // Handle transitions
+  // Synchronize banner visibility and dismissal state with keep-alive status transitions.
+  // Displays waking/offline alerts persistently until resolved or dismissed, and auto-hides
+  // the post-wake online confirmation after 3.5 seconds.
   useEffect(() => {
     if (status === "waking") {
       wasWakingRef.current = true;
@@ -42,6 +59,7 @@ export default function ServerKeepAlive() {
       role="status"
       aria-live="polite"
     >
+      {/* Waking state: amber spinner banner explaining initial cloud cold-start latency */}
       {status === "waking" && (
         <div className="flex items-start gap-3 bg-amber-50 dark:bg-amber-950/90 text-amber-900 dark:text-amber-100 p-4 rounded-xl shadow-xl border border-amber-300 dark:border-amber-700/60 backdrop-blur-md">
           <div className="mt-0.5 flex-shrink-0">
@@ -86,6 +104,7 @@ export default function ServerKeepAlive() {
         </div>
       )}
 
+      {/* Post-wake recovery banner: briefly confirms connectivity before auto-dismissing */}
       {status === "online" && wasWakingRef.current && (
         <div className="flex items-center gap-3 bg-emerald-50 dark:bg-emerald-950/90 text-emerald-900 dark:text-emerald-100 px-4 py-3 rounded-xl shadow-xl border border-emerald-300 dark:border-emerald-700/60 backdrop-blur-md animate-fade-in">
           <svg className="h-5 w-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -97,6 +116,7 @@ export default function ServerKeepAlive() {
         </div>
       )}
 
+      {/* Offline state: rose warning banner with manual retry trigger and dismiss control */}
       {status === "offline" && (
         <div className="flex items-start gap-3 bg-rose-50 dark:bg-rose-950/90 text-rose-900 dark:text-rose-100 p-4 rounded-xl shadow-xl border border-rose-300 dark:border-rose-700/60 backdrop-blur-md">
           <div className="mt-0.5 flex-shrink-0">

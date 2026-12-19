@@ -1,5 +1,14 @@
+/**
+ * @fileoverview API client helpers, response normalizers, and formatting utilities for
+ * voluntary society donations under `/donations`.
+ */
+
 import api from "./api";
 
+/**
+ * Extracts a human-readable error message from nested API error envelopes,
+ * `error.message`, or finally the provided `fallback`.
+ */
 export function extractApiError(error, fallback = "Operation failed") {
   return (
     error?.response?.data?.error?.message ||
@@ -9,6 +18,10 @@ export function extractApiError(error, fallback = "Operation failed") {
   );
 }
 
+/**
+ * Normalizes varying backend list response envelopes (`data.data`, `data.items`,
+ * `data.donations`, or direct arrays) into a plain array so callers can render safely.
+ */
 export function extractDonationList(raw) {
   if (!raw) return [];
   if (Array.isArray(raw)) return raw;
@@ -21,6 +34,10 @@ export function extractDonationList(raw) {
   return [];
 }
 
+/**
+ * Fetches all society donations with optional filter/pagination params.
+ * Replaces `res.data` with the normalized donation array and exposes `pagination` at top level.
+ */
 export const getDonations = async (params = {}) => {
   const res = await api.get("/donations", { params });
   return {
@@ -30,6 +47,10 @@ export const getDonations = async (params = {}) => {
   };
 };
 
+/**
+ * Fetches donations belonging to the currently signed-in resident.
+ * Replaces `res.data` with the normalized donation array and exposes `pagination` at top level.
+ */
 export const getMyDonations = async (params = {}) => {
   const res = await api.get("/donations/my", { params });
   return {
@@ -39,16 +60,25 @@ export const getMyDonations = async (params = {}) => {
   };
 };
 
+/** Records a new donation entry. */
 export const createDonation = (payload) => api.post("/donations", payload);
+
+/** Cancels/voids a recorded donation with an optional cancellation `reason`. */
 export const cancelDonation = (id, reason) => api.post(`/donations/${id}/cancel`, { reason });
+
+/** Fetches structured receipt data for a donation by ID. */
 export const getDonationReceipt = (id) => api.get(`/donations/${id}/receipt`);
+
+/** Downloads filtered donations as a binary Excel blob. */
 export const exportDonationsExcel = (params = {}) =>
   api.get("/donations/export", { responseType: "blob", params });
 
+/** Formats a numeric rupee amount with Indian digit grouping (e.g., `₹5,000`). */
 export function formatAmount(value) {
   return `₹${Number(value || 0).toLocaleString("en-IN")}`;
 }
 
+/** Formats a date value as `en-IN` short date, returning `"—"` if empty or invalid. */
 export function formatDate(value) {
   if (!value) return "—";
   try {
@@ -62,6 +92,7 @@ export function formatDate(value) {
   }
 }
 
+/** Preset donation purpose options shown in donation recording and filter forms. */
 export const DONATION_PURPOSES = [
   { id: "ganesh_utsav", label: "Ganesh Utsav" },
   { id: "navratri", label: "Navratri" },

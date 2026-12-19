@@ -1,3 +1,23 @@
+/**
+ * @file CreatePollPage.js
+ * @description Form page for authorized admins (society admins or wing admins) to create
+ * a new society-wide or wing-scoped community poll with 2–4 options and a close deadline.
+ *
+ * Route: `/polls/new` (no route params).
+ * APIs / Stores:
+ *   - `useSocietyStore` (`selectActiveSociety`, `selectActiveMembership`) for active society,
+ *     role list, and `assignedWings`.
+ *   - `GET /societies/permissions` (`["society-permissions", societyId]`) to evaluate
+ *     `create_poll` via `hasPermissionForMembership`.
+ *   - `getHouseCards` (`["house-cards", societyId]`) to derive available wings from `block` values.
+ *   - `createPoll` mutation which invalidates `["polls"]` and navigates to `/polls`.
+ * User Flows:
+ *   1. Unauthorized users see an inline permission notice with a link back to `/polls`.
+ *   2. Pure `wing_admin` users are automatically locked to `scope = "wing"` and restricted
+ *      to their `assignedWings` (auto-selected when only one wing is assigned).
+ *   3. Users choose open vs. secret voting, configure 2–4 unique options, set a future close
+ *      date, and submit.
+ */
 import { useState, useMemo, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +32,7 @@ export default function CreatePollPage() {
   const queryClient = useQueryClient();
   const activeSociety = useSocietyStore(selectActiveSociety);
   const membership = useSocietyStore(selectActiveMembership);
+  // Check `create_poll` permission against the society's dynamic role-permission matrix.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -19,6 +40,7 @@ export default function CreatePollPage() {
   });
   const canCreatePoll = hasPermissionForMembership(membership, "create_poll", permissionsQuery.data);
 
+  // Poll form state; default close date is 3 days out at 23:59 (formatted for `datetime-local`).
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
   const [type, setType] = useState("open");
@@ -32,13 +54,16 @@ export default function CreatePollPage() {
   });
   const [error, setError] = useState("");
 
+  // Load house cards to discover the distinct wing/block names configured for this society.
   const housesQuery = useQuery({
     queryKey: ["house-cards", activeSociety?.id],
     queryFn: async () => (await getHouseCards()).data.data,
     enabled: Boolean(activeSociety),
   });
   const roles = getMembershipRoles(membership);
+  // A user who holds `wing_admin` without society-wide admin roles may only create wing polls.
   const isPureWingAdmin = roles.includes("wing_admin") && !roles.includes("society_admin") && !roles.includes("super_admin");
+  // Derive sorted unique uppercase wing identifiers; restrict pure wing admins to `assignedWings`.
   const availableWings = useMemo(() => {
     const houses = housesQuery.data || [];
     const set = new Set();
@@ -53,11 +78,13 @@ export default function CreatePollPage() {
     return all;
   }, [housesQuery.data, membership, roles]);
 
+  // Enforce wing-only scope for pure wing admins and pre-select their wing when only one exists.
   useEffect(() => {
     if (isPureWingAdmin && scope !== "wing") setScope("wing");
     if (isPureWingAdmin && availableWings.length === 1 && !wing) setWing(availableWings[0]);
   }, [isPureWingAdmin, availableWings, scope, wing]);
 
+  // Create mutation: invalidates the polls cache and returns the user to `/polls` on success.
   const mutation = useMutation({
     mutationFn: (payload) => createPoll(payload).then((r) => r.data.data),
     onSuccess: () => {
@@ -67,6 +94,7 @@ export default function CreatePollPage() {
     onError: (err) => setError(extractApiError(err, "Failed to create poll")),
   });
 
+  // Guard the route when the active member does not have `create_poll` permission.
   if (!canCreatePoll) {
     return (
       <div className="mx-auto max-w-6xl py-12 text-center">
@@ -77,6 +105,7 @@ export default function CreatePollPage() {
     );
   }
 
+  // Helpers for maintaining the dynamic list of answer choices (bounded to 2–4 options).
   const addOption = () => {
     if (options.length < 4) setOptions([...options, ""]);
   };
@@ -89,6 +118,8 @@ export default function CreatePollPage() {
     setOptions(next);
   };
 
+  // Validate trimmed question, non-empty unique options (case-insensitive), future end date,
+  // and wing selection when scoped to a wing before sending the ISO-serialized payload.
   const handleSubmit = (e) => {
     e.preventDefault();
     setError("");
@@ -121,6 +152,7 @@ export default function CreatePollPage() {
         <p className="page-subtitle">Ask your society a question. Residents will vote till close date.</p>
       </div>
 
+      {/* Poll creation form: question, dynamic options, scope/wing picker, type, and deadline */}
       <form onSubmit={handleSubmit} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6 space-y-5 shadow-sm">
         {error && <div className="rounded-lg border border-error/30 bg-error/10 p-3 text-body-sm text-error">{error}</div>}
 
@@ -165,6 +197,7 @@ export default function CreatePollPage() {
           )}
         </div>
 
+        {/* Poll scope toggle: society-wide vs wing-only (locked to wing for pure wing admins) */}
         <div>
           <label className="text-label-md font-medium text-on-surface">Poll Scope *</label>
           <div className="mt-2 flex gap-2">
@@ -193,6 +226,7 @@ export default function CreatePollPage() {
           )}
         </div>
 
+        {/* Visibility type (open vs secret) and closing deadline */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="text-label-md font-medium text-on-surface">Type *</label>

@@ -1,6 +1,24 @@
 import { useState, useEffect } from "react";
 import sound from "../../lib/sound";
 
+/**
+ * Full-screen incoming security gate intercom call modal with live ringtone, 45-second
+ * auto-dismiss countdown, mute toggle, visitor summary, and one-tap entry decisions.
+ *
+ * Variants: Icon, label, and accent colors adapt by `visitor.visitorType`
+ * (`delivery`, `cab`, `guest`, `service`, or fallback `other`).
+ * Consumers: `AppLayout`.
+ *
+ * @param {object} props
+ * @param {object|null} props.visitor - Incoming visitor payload (name, company, phone, visitorType, vehicleNumber, isParcel, unitId).
+ * @param {(visitorId: string) => Promise<void>|void} [props.onApprove] - Invoked when resident approves entry.
+ * @param {(visitorId: string) => Promise<void>|void} [props.onLeaveAtGate] - Invoked when resident instructs guard to hold parcel at gate.
+ * @param {(visitorId: string) => Promise<void>|void} [props.onDeny] - Invoked when resident denies entry.
+ * @param {() => void} [props.onClose] - Invoked on manual close or when the 45-second countdown expires.
+ * @param {boolean} [props.isResponding=false] - Disables action buttons and shows processing state while response API call runs.
+ */
+
+// Visual metadata per visitor category (badge label, Material icon, avatar background/text, border token).
 const CATEGORY_META = {
   delivery: { label: "Delivery Driver", icon: "local_shipping", color: "bg-amber-500 text-white", border: "border-amber-400" },
   cab: { label: "Cab / Taxi", icon: "local_taxi", color: "bg-indigo-500 text-white", border: "border-indigo-400" },
@@ -17,10 +35,11 @@ export default function GateCallModal({
   onClose,
   isResponding = false,
 }) {
+  // Remaining auto-dismiss time in seconds and local ringtone mute state.
   const [secondsLeft, setSecondsLeft] = useState(45);
   const [isSilenced, setIsSilenced] = useState(false);
 
-  // Play continuous intercom ringtone on mount
+  // Start the looping intercom ringtone whenever unsilenced, and always stop it on cleanup/unmount.
   useEffect(() => {
     if (!isSilenced) {
       sound.playIntercomRing();
@@ -30,7 +49,7 @@ export default function GateCallModal({
     };
   }, [isSilenced]);
 
-  // 45-second live countdown timer
+  // Tick down every second from 45s to 0s; stop audio and dismiss the modal automatically on timeout.
   useEffect(() => {
     const timer = setInterval(() => {
       setSecondsLeft((prev) => {
@@ -47,11 +66,15 @@ export default function GateCallModal({
     return () => clearInterval(timer);
   }, [onClose]);
 
+  // Guard rendering after hooks if no visitor record is provided.
   if (!visitor) return null;
 
   const meta = CATEGORY_META[visitor.visitorType] || CATEGORY_META.other;
+  // Percentage width for the depleting timer bar across the modal header.
   const progressPercent = Math.max(0, (secondsLeft / 45) * 100);
 
+  // Silence the ringtone immediately, play the outcome sound effect, and delegate the chosen
+  // visitor approval action to the parent callback.
   const handleAction = async (actionType) => {
     sound.stopIntercomRing();
     if (actionType === "approved") {
@@ -66,6 +89,7 @@ export default function GateCallModal({
     }
   };
 
+  // Toggle ringtone mute state while immediately reflecting the audio change.
   const toggleSilence = () => {
     if (isSilenced) {
       setIsSilenced(false);

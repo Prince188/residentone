@@ -1,3 +1,21 @@
+/**
+ * @file AssignHouseModal.js
+ * Modal workflow for inspecting an occupied unit's owner/renter details, removing
+ * residents, assigning a new owner or renter (via a 3-step wizard with existing-user
+ * phone lookup & autofill), or generating a 7-day self-registration invite link.
+ *
+ * Props:
+ * - `house`         {object}       Selected unit record from `ManageHousesPage`.
+ * - `onClose`       {() => void}   Closes the modal.
+ * - `onEditHouse`   {(h) => void}  Hands off to `EditHouseModal` for unit metadata updates.
+ * - `onDeleteHouse` {(h) => void}  Hands off to delete confirmation dialog.
+ *
+ * API & store usage:
+ * - `useSocietyStore` supplies `activeMembership` and `activeSociety` for permission checks.
+ * - Queries: `["society-permissions", activeSociety?.id]`, `["family-members", houseId, addedById]`,
+ *   and `["owner-search", debouncedQuery]` (debounced 300ms when 10+ digits are entered).
+ * - Mutations: `assignOwnerToHouse`, `unassignOwnerFromHouse`, and `createHouseInviteLink`.
+ */
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,12 +39,16 @@ import { hasPermission } from "../../lib/permissions";
 const inputClass =
   "w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-4 py-2 text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-shadow disabled:bg-surface-container-high disabled:text-on-surface-variant";
 
+// Step definitions for the 3-step resident assignment wizard.
 const STEPS = [
   { id: 1, label: "Personal" },
   { id: 2, label: "Vehicles" },
   { id: 3, label: "Additional" },
 ];
 
+/**
+ * Horizontal progress indicator displaying completed, active, and upcoming wizard steps.
+ */
 function StepIndicator({ current }) {
   return (
     <div className="flex items-center gap-2">
@@ -67,6 +89,10 @@ function StepIndicator({ current }) {
   );
 }
 
+/**
+ * Initial choice screen on vacant units allowing the admin to pick whether they are
+ * assigning the legal Owner or a Renter/Tenant before entering the wizard form.
+ */
 function ResidentChoice({ house, onSelect }) {
   return (
     <>
@@ -105,6 +131,9 @@ function ResidentChoice({ house, onSelect }) {
   );
 }
 
+/**
+ * Single editable vehicle registration input row with auto-uppercasing and delete control.
+ */
 function VehicleRow({ value, index, canRemove, onChange, onRemove }) {
   return (
     <div className="flex items-center gap-2">
@@ -129,6 +158,10 @@ function VehicleRow({ value, index, canRemove, onChange, onRemove }) {
   );
 }
 
+/**
+ * Fetches and renders family members linked to the current resident (preferring `addedById`,
+ * falling back to `unitId`). Shown inside the occupied Owner/Renter detail tab.
+ */
 function FamilyMembersInModal({ houseId, addedById }) {
   const { data } = useQuery({
     queryKey: ["family-members", houseId, addedById],
@@ -189,6 +222,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
   const queryClient = useQueryClient();
   const activeMembership = useSocietyStore(selectActiveMembership);
   const activeSociety = useSocietyStore(selectActiveSociety);
+  // Permission check: anyone granted `manage_houses` gets full owner/renter tabs and edit/delete controls.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -197,10 +231,12 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
   // 0% difference: anyone with manage_houses permission works exactly like society_admin
   const canManageHouses = hasPermission(activeMembership?.role, "manage_houses", permissionsQuery.data);
 
+  // Screen routing state (`"choice"` → `"form"` → `"success"`), active resident type, and tab.
   const [screen, setScreen] = useState("choice");
   const [residentType, setResidentType] = useState(canManageHouses ? "owner" : "renter");
   const [activeTab, setActiveTab] = useState(canManageHouses ? (house.isAssigned ? "owner" : house.isRented ? "renter" : "owner") : "renter");
 
+  // Re-align the visible tab and allowed resident type whenever the selected house or permission changes.
   useEffect(() => {
     if (canManageHouses) {
       setActiveTab(house.isAssigned ? "owner" : house.isRented ? "renter" : "owner");
@@ -210,6 +246,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
     }
   }, [house.id, house.isAssigned, house.isRented, canManageHouses]);
 
+  // Form fields, debounced search query, autofill tracking, and modal confirmation/error states.
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -228,6 +265,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
   const [confirmUnassign, setConfirmUnassign] = useState(false);
   const [unassignError, setUnassignError] = useState("");
 
+  // Bind Escape key to dismiss the dialog and lock background body scroll while mounted.
   useEffect(() => {
     const handleEscape = (event) => {
       if (event.key === "Escape") onClose();
@@ -240,11 +278,13 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
     };
   }, [onClose]);
 
+  // Debounce phone input by 300ms before triggering the existing-user lookup query.
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(phone.trim()), 300);
     return () => clearTimeout(timer);
   }, [phone]);
 
+  // Trigger user lookup only once at least 10 phone digits are entered.
   const isSearching = debouncedQuery.replace(/\D/g, "").length >= 10;
 
   const searchQuery = useQuery({
@@ -253,6 +293,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
     enabled: isSearching,
   });
 
+  // Hide the autocomplete dropdown once a match has been picked or while refetching.
   const matches = pickedUser ? [] : searchQuery.data || [];
   const showDropdown =
     !pickedUser && isSearching && matches.length > 0 && !searchQuery.isFetching;
@@ -260,11 +301,13 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const canSubmitStep1 = name.trim().length > 0 && digitsTyped.length >= 10 && emailValid;
 
+  // Invalidate directory cards and society summaries after any assignment/removal change.
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["house-cards"] });
     queryClient.invalidateQueries({ queryKey: ["my-societies"] });
   };
 
+  // Assigns the owner or renter payload to this house and transitions to the success screen.
   const assignMutation = useMutation({
     mutationFn: (payload) => assignOwnerToHouse(house.id, payload),
     onSuccess: (response) => {
@@ -278,6 +321,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
       setFormError(extractApiError(error, "Failed to assign resident.")),
   });
 
+  // Unassigns the currently selected tab's resident type (`owner` or `renter`) and closes the modal.
   const unassignMutation = useMutation({
     mutationFn: (residentType) => unassignOwnerFromHouse(house.id, { residentType }),
     onSuccess: () => {
@@ -289,6 +333,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
       setUnassignError(extractApiError(error, "Failed to remove resident.")),
   });
 
+  // Generates a 7-day shareable invite link pre-configured for the active `residentType`.
   const inviteMutation = useMutation({
     mutationFn: (data) => createHouseInviteLink(house.id, data),
     onSuccess: (response) => {
@@ -303,6 +348,8 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
 
   const occupied = house.isAssigned || house.isRented;
 
+  // Populate all wizard fields from a selected existing user profile, omitting synthetic
+  // `@residentone.local` placeholder emails so the admin supplies a real address.
   const handleSelectUser = (user) => {
     setSelectedUser(user);
     setPhone(user.phone);
@@ -319,6 +366,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
     setFormError("");
   };
 
+  // Validate step 1 required identity fields (full name, 10+ digit phone, valid email).
   const validateStep = (target) => {
     if (target > 1) return true;
     if (!name.trim() || digitsTyped.length < 10) {
@@ -336,6 +384,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
     return true;
   };
 
+  // Advance to the next wizard step after validating required fields and trimming vehicle rows.
   const goNext = () => {
     if (!validateStep(step)) return;
     setFormError("");
@@ -350,6 +399,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
     setStep((s) => Math.min(3, s + 1));
   };
 
+  // Submit the normalized resident assignment payload (omitting blank `familyMembers`).
   const handleSubmit = () => {
     assignMutation.mutate({
       name: name.trim(),
@@ -364,6 +414,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
 
   const resetAndClose = () => onClose();
 
+  // Reusable dashed card for generating, copying, and regenerating a 7-day invite link.
   const inviteSection = (
     <section className="mt-5 rounded-xl border border-dashed border-outline-variant bg-surface-container-low p-4">
       <h3 className="text-title-sm font-semibold text-on-surface">
@@ -435,6 +486,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
         className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-lowest shadow-2xl"
       >
         <div className="overflow-y-auto p-5 sm:p-6">
+        {/* Inline header showing unit label, location summary, and admin quick actions */}
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-headline-sm font-semibold text-on-surface">
@@ -639,6 +691,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
               onClose={() => setConfirmUnassign(false)}
             />
           </div>
+        {/* Vacant unit: choose whether to register an Owner or a Renter */}
         ) : screen === "choice" ? (
           <ResidentChoice
             house={house}
@@ -648,6 +701,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
               setStep(1);
             }}
           />
+        {/* Post-assignment confirmation with newly created login credentials when applicable */}
         ) : screen === "success" ? (
           <div className="mt-4 rounded-xl border border-outline-variant bg-secondary-fixed p-5">
             <span className="material-symbols-outlined text-[34px] text-success">
@@ -678,6 +732,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
               Done
             </button>
           </div>
+        {/* Multi-step assignment wizard: Personal → Vehicles → Additional */}
         ) : (
           <form
             onSubmit={(e) => {
@@ -689,6 +744,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
           >
             <StepIndicator current={step} />
 
+            {/* Step 1: Phone lookup with autocomplete dropdown, name, and required email */}
             {step === 1 && (
               <div className="space-y-stack-md">
                 <p className="text-body-sm text-on-surface-variant">
@@ -818,6 +874,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
               </div>
             )}
 
+            {/* Step 2: Optional vehicle registration numbers (max 10 rows) */}
             {step === 2 && (
               <div className="space-y-3">
                 <div>
@@ -859,6 +916,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
               </div>
             )}
 
+            {/* Step 3: Optional occupation, family member count, and autofilled family preview */}
             {step === 3 && (
               <div className="space-y-stack-md">
                 <div>
@@ -970,6 +1028,7 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
           </form>
         )}
 
+        {/* Show self-registration invite card beneath the form when the chosen role is vacant */}
         {screen === "form" && (residentType === "renter" ? !house.tenant : !house.owner) && inviteSection}
         </div>
       </div>

@@ -1,8 +1,27 @@
+/**
+ * @file PricingPage.js
+ * @description Interactive custom-quote configurator for residential societies.
+ * Lets visitors choose their unit count, optionally enter their society name,
+ * and pick a subscription duration from `BILLING_DURATIONS` before launching a
+ * pre-filled WhatsApp quote request.
+ *
+ * SEO & Schema:
+ * - Renders `<SEO>` with canonical path `/pricing` and a `Product` JSON-LD
+ *   schema (`pricingSchema`) enumerating the four subscription duration offers.
+ *
+ * State & User Flows:
+ * - `billing`: active duration key (`"semi_annual" | "yearly" | "24months" | "36months"`).
+ * - `units`: configured residential unit count (default `150`; stepper 1–2000,
+ *   range slider 1–1000).
+ * - `societyName`: optional label interpolated into the WhatsApp message body.
+ * - Also exports `INCLUDED_FEATURES` so other views can reuse the feature list.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 import { BILLING_DURATIONS } from "../../lib/societies";
 
+// Shared checklist of core modules unlocked across every subscription duration.
 export const INCLUDED_FEATURES = [
   "Full Society Management & Admin Portal",
   "Gatekeeper & Instant Visitor Passes",
@@ -14,8 +33,10 @@ export const INCLUDED_FEATURES = [
   "Emergency SOS & Guard Patrol Logging",
 ];
 
+// Sales WhatsApp number in E.164 digits without the leading "+" for `wa.me` links.
 const WHATSAPP_NUMBER = "919106269655";
 
+// JSON-LD Product schema advertising ResidentOne's four billing duration offers.
 const pricingSchema = {
   "@context": "https://schema.org",
   "@type": "Product",
@@ -55,6 +76,9 @@ export default function PricingPage() {
   const [units, setUnits] = useState(150);
   const [societyName, setSocietyName] = useState("");
 
+  // Build a URL-encoded `wa.me` deep link containing the user's selected unit
+  // count, subscription duration label, and optional society name so sales
+  // receives full quote context on the first message.
   const buildWhatsAppUrl = (planLabel) => {
     const cleanSociety = societyName.trim();
     const message = cleanSociety
@@ -63,6 +87,9 @@ export default function PricingPage() {
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
   };
 
+  // Display copy and highlight bullets keyed by billing duration ID.
+  // Kept separate from `BILLING_DURATIONS` so marketing messaging can evolve
+  // independently of duration metadata shared with the backend/admin flows.
   const planDetailsMap = {
     semi_annual: {
       id: "semi_annual",
@@ -118,6 +145,8 @@ export default function PricingPage() {
     },
   };
 
+  // Resolve the active plan copy and shared duration metadata (badges, bonus
+  // months, total validity), falling back to annual defaults if unmatched.
   const selectedPlan = planDetailsMap[billing] || planDetailsMap.yearly;
   const selectedDuration =
     BILLING_DURATIONS.find((d) => d.id === billing) || BILLING_DURATIONS[1];
@@ -166,7 +195,7 @@ export default function PricingPage() {
           </span>
         </div>
 
-        {/* Unit Selector Configurator */}
+        {/* Unit Selector Configurator: stepper (1–2000), slider (1–1000), and optional society name */}
         <div className="mb-10 max-w-md mx-auto ios-card p-6">
           <div className="text-xs font-bold uppercase tracking-wider text-on-surface-muted mb-2">
             Number of Residential Units
@@ -238,7 +267,7 @@ export default function PricingPage() {
           </div>
         </div>
 
-        {/* Billing Duration Dropdown */}
+        {/* Billing Duration Selector: switches the reflected plan card and WhatsApp quote label */}
         <div className="max-w-md mx-auto text-left">
           <label
             htmlFor="pricingBillingSelect"
@@ -263,7 +292,7 @@ export default function PricingPage() {
         </div>
       </section>
 
-      {/* Reflected Plan Card */}
+      {/* Reflected Plan Card: dynamically shows active duration badge, bonus offer callout, features, and WhatsApp CTA */}
       <section className="py-8 md:py-14 px-4 sm:px-margin-mobile md:px-margin-desktop bg-surface">
         <div className="max-w-xl mx-auto">
           <div className="ios-card p-7 md:p-8 flex flex-col justify-between transition-all border-2 border-primary relative shadow-apple-hero ring-4 ring-primary/10">

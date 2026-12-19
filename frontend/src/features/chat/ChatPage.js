@@ -1,4 +1,24 @@
 /* eslint-disable */
+/**
+ * ChatPage
+ *
+ * Society messaging hub supporting two modes:
+ * 1. Group channels (created and managed by society admins / committee members with `manage_committee`).
+ * 2. Direct 1:1 admin chats (residents see the list of admins; admins see active resident threads).
+ *
+ * API / Store / Socket usage:
+ * - React Query polls active thread messages every 3 seconds (`refetchInterval: 3000`).
+ * - Socket.IO (`chat:typing` event) provides real-time typing indicators only; message delivery
+ *   is backed by REST calls in `../../lib/chat` and cache invalidation.
+ * - Uses `useSocietyStore` for active society/membership permissions and `useAuthStore` for current user ID.
+ * - Uses `getSocietyDirectory` inside admin group modals for member search/autocomplete.
+ *
+ * Components in this file:
+ * - `EmojiPicker`: inline scrollable emoji selector reused for compose and reactions.
+ * - `ChatPage`: list view, active group thread view, and active direct chat view.
+ * - `GroupInfoModal`: view/edit group metadata, add/remove members, delete (admin) or leave (member).
+ * - `CreateGroupModal`: admin-only modal to create a group and assign initial members.
+ */
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,8 +29,10 @@ import { getSocietyDirectory } from "../../lib/directory";
 import api, { getAccessToken, getSocketUrl } from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 
+// Compact emoji palette rendered by EmojiPicker (reused for composing and message reactions).
 const EMOJIS = ["😀","😃","😄","😁","😆","😅","😂","🤣","🥲","🥹","😊","😇","🙂","🙃","😉","😌","😍","🥰","😘","😗","😙","😚","😋","😛","😝","😜","🤪","🤨","🧐","🤓","😎","🥸","🤩","🥳","😏","😒","😞","😔","😟","😕","🙁","☹️","😣","😖","😫","😩","🥺","😢","😭","😮‍💨","😤","😠","😡","🤬","😳","🥵","🥶","😶‍🌫️","😱","😨","😰","😥","😓","🤗","🤔","🫣","🤭","🫢","🫡","🤫","🫠","🤥","😶","😐","😑","😬","🙄","😯","😦","😧","😮","😲","🥱","😴","🤤","😪","😵","😵‍💫","🤐","🥴","😷","🤒","🤕","🤢","🤮","🥴","🤧","😴","👍","👎","👌","🤌","🤏","✌️","🤞","🫰","🤟","🤘","🤙","👈","👉","👆","🖕","👇","☝️","👍","👏","🙌","🫶","🙏","💪","❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💝","💘","😺","😸","😹","🙏","🔥","⭐","🎉","✅","❌","💯"];
 
+/** Floating emoji selector popover anchored above the chat compose bar. */
 function EmojiPicker({ onSelect, onClose }) {
   return (
     <div className="absolute bottom-full left-0 right-0 mb-2 max-h-48 overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-lowest p-3 shadow-lg">
@@ -29,10 +51,12 @@ function EmojiPicker({ onSelect, onClose }) {
   );
 }
 
+/** Formats a message timestamp in 12-hour IST format (e.g., "04:15 pm"). */
 function formatTime(date) {
   if (!date) return "";
   return new Date(date).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 }
+/** Formats thread list timestamps as time (today), weekday (this week), or short date. */
 function formatListTime(date) {
   if (!date) return "";
   const d = new Date(date);
@@ -46,6 +70,7 @@ function formatListTime(date) {
 export default function ChatPage() {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const membership = useSocietyStore(selectActiveMembership);
+  // Resolve society permissions so delegated committee roles can also manage chat groups.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -70,6 +95,7 @@ export default function ChatPage() {
   const typingSocketRef = useRef(null);
   const typingTimeoutRef = useRef(null);
 
+  // Thread list queries: groups load for the active society; direct chats load lazily on the Direct tab.
   const groupsQuery = useQuery({
     queryKey: ["chat-groups", activeSociety?.id],
     queryFn: async () => (await getGroups()).data.data,
@@ -88,6 +114,7 @@ export default function ChatPage() {
     enabled: Boolean(activeSociety) && tab === "direct",
   });
 
+  // Message thread queries poll every 3 seconds to stay updated without full socket message streaming.
   const groupMessagesQuery = useQuery({
     queryKey: ["chat-messages", selectedGroup?.id],
     queryFn: async () => (await getGroupMessages(selectedGroup.id)).data.data,
@@ -108,10 +135,11 @@ export default function ChatPage() {
     enabled: Boolean(selectedGroup),
   });
 
+  // Keep the latest message scrolled into view whenever thread messages or the pinned banner update.
   const scrollToBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   useEffect(() => { scrollToBottom(); }, [groupMessagesQuery.data, directMessagesQuery.data, pinnedQuery.data]);
 
-  // Typing indicator socket
+  // Typing indicator socket: connects over WebSocket and clears the indicator 2.5s after the last event.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = getAccessToken();
@@ -136,6 +164,7 @@ export default function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSociety?.id, selectedGroup?.id, selectedAdminChat?.id, selectedAdminChat?.userId]);
 
+  // Emits a `chat:typing` event for either the active group or direct chat thread.
   const handleTyping = (type) => {
     const s = typingSocketRef.current;
     if (!s) return;
@@ -143,6 +172,7 @@ export default function ChatPage() {
     if (type === "direct" && selectedAdminChat) s.emit("chat:typing", { receiverId: selectedAdminChat.id || selectedAdminChat.userId });
   };
 
+  // Send mutations clear compose/reply state and refresh both the open thread and sidebar preview list.
   const sendGroupMut = useMutation({
     mutationFn: ({ groupId, text, replyTo }) => sendGroupMessage(groupId, text, replyTo).then((r) => r.data.data),
     onSuccess: () => {
@@ -163,6 +193,7 @@ export default function ChatPage() {
     },
   });
 
+  // Message moderation/reaction mutations: delete, emoji reaction toggle, and group message pin toggle.
   const deleteGroupMut = useMutation({
     mutationFn: ({ groupId, messageId }) => deleteGroupMessage(groupId, messageId).then((r) => r.data.data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["chat-messages", selectedGroup?.id] }); queryClient.invalidateQueries({ queryKey: ["chat-pinned", selectedGroup?.id] }); },
@@ -184,6 +215,8 @@ export default function ChatPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chat-direct-messages"] }),
   });
 
+  // Handles emoji clicks for both reaction mode (when `reactionPicker` holds a messageId)
+  // and normal compose mode (appending to the input text and refocusing).
   const handleEmoji = (emoji) => {
     if (reactionPicker) {
       // Reaction mode
@@ -217,6 +250,7 @@ export default function ChatPage() {
   const currentUser = useAuthStore((s) => s.user);
   const [showInfo, setShowInfo] = useState(false);
 
+  // View 1: Active group chat thread (with search, pinned announcement banner, reactions, and replies).
   if (selectedGroup) {
     const msgs = groupMessagesQuery.data || [];
     const filteredMsgs = searchQuery.trim()
@@ -357,6 +391,7 @@ export default function ChatPage() {
     );
   }
 
+  // View 2: Active 1:1 direct message thread with an admin (or resident, when viewed by an admin).
   if (selectedAdminChat) {
     const msgs = directMessagesQuery.data || [];
     const filteredDirect = searchQuery.trim() ? msgs.filter((m) => m.text.toLowerCase().includes(searchQuery.toLowerCase())) : msgs;
@@ -458,6 +493,7 @@ export default function ChatPage() {
     );
   }
 
+  // View 3: Main conversation inbox with Groups and Direct/Admin Chat tabs.
   return (
     <div className="mx-auto max-w-3xl space-y-0 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm">
       <section className="flex items-center justify-between gap-3 bg-primary px-4 py-3 text-on-primary">
@@ -551,10 +587,16 @@ export default function ChatPage() {
   );
 }
 
+/**
+ * Modal displaying group metadata, member list, and actions.
+ * Admins can inline-edit name/description, search the directory to add members,
+ * remove members, or delete the group; regular members can leave the group.
+ */
 function GroupInfoModal({ groupId, onClose, onLeft }) {
   const queryClient = useQueryClient();
   const activeSociety = useSocietyStore(selectActiveSociety);
   const membership = useSocietyStore(selectActiveMembership);
+  // Resolve society permissions so delegated committee roles can also manage chat groups.
   const permissionsQuery = useQuery({
     queryKey: ["society-permissions", activeSociety?.id],
     queryFn: async () => (await api.get("/societies/permissions")).data.data,
@@ -576,6 +618,7 @@ function GroupInfoModal({ groupId, onClose, onLeft }) {
     enabled: Boolean(groupId),
   });
 
+  // Directory is only fetched for admins to power the "Add members" search dropdown.
   const directoryQuery = useQuery({
     queryKey: ["directory", activeSociety?.id],
     queryFn: async () => (await getSocietyDirectory()).data.data,
@@ -598,6 +641,7 @@ function GroupInfoModal({ groupId, onClose, onLeft }) {
     return () => document.removeEventListener("mousedown", h);
   }, []);
 
+  // Mutations for managing group membership, metadata edits, deletion, and self-leave.
   const addMut = useMutation({
     mutationFn: (ids) => addGroupMembers(groupId, ids).then((r) => r.data.data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["chat-group-info", groupId] }); queryClient.invalidateQueries({ queryKey: ["chat-groups"] }); setSearch(""); setShowDropdown(false); },
@@ -771,6 +815,10 @@ function GroupInfoModal({ groupId, onClose, onLeft }) {
   );
 }
 
+/**
+ * Admin-only modal for creating a new society group channel and selecting initial members
+ * from the society directory via autocomplete search.
+ */
 function CreateGroupModal({ onClose }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -782,6 +830,7 @@ function CreateGroupModal({ onClose }) {
   const activeSociety = useSocietyStore(selectActiveSociety);
   const wrapperRef = useRef(null);
 
+  // Fetch society directory entries to power the member selection autocomplete search.
   const directoryQuery = useQuery({
     queryKey: ["directory", activeSociety?.id],
     queryFn: async () => (await getSocietyDirectory()).data.data,
@@ -823,6 +872,7 @@ function CreateGroupModal({ onClose }) {
 
   const selectedMembers = members.filter((m) => selected.includes(m.id));
 
+  // Maps selected directory entry IDs back to `userId`s and creates the group channel.
   const handleSubmit = (e) => {
     e.preventDefault();
     setError("");

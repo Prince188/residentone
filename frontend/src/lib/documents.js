@@ -1,5 +1,11 @@
+/**
+ * @fileoverview API client helpers, category metadata, and formatting utilities for
+ * the society document repository (bills, collections, expenses, festival records, etc.).
+ */
+
 import api from "./api";
 
+/** Ordered document category definitions with Material icons and Tailwind badge/stripe tokens. */
 export const DOCUMENT_CATEGORIES = [
   {
     value: "bill",
@@ -43,6 +49,11 @@ export const DOCUMENT_CATEGORIES = [
   },
 ];
 
+/**
+ * Derives a short type label, Material icon, and badge classes from MIME type and filename.
+ * Handles PDFs and common image types specifically, falling back to the filename's
+ * trailing `.` segment (or `"FILE"`) for everything else.
+ */
 export function getFileTypeMeta(fileType, fileName = "") {
   const ext = fileName?.toLowerCase().split(".").pop() || "";
   const isPdf = fileType === "application/pdf" || ext === "pdf";
@@ -72,20 +83,34 @@ export function getFileTypeMeta(fileType, fileName = "") {
   };
 }
 
+/** Fetches documents for the active society with optional category/search/pagination params. */
 export const getDocuments = (params = {}) => api.get("/documents", { params });
+
+/** Uploads a new document `FormData` payload to the society repository. */
 export const uploadDocument = (formData) =>
   api.post("/documents", formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
+
+/** Downloads a document file as a binary blob by ID. */
 export const downloadDocument = (id) =>
   api.get(`/documents/${id}/download`, { responseType: "blob" });
+
+/** Updates metadata fields (title, category, description, etc.) on an existing document. */
 export const updateDocument = (id, payload) => api.patch(`/documents/${id}`, payload);
+
+/** Permanently deletes a document by ID. */
 export const deleteDocument = (id) => api.delete(`/documents/${id}`);
 
+/**
+ * Extracts a displayable error message from `{ error: { message } }` or `{ message }`
+ * response envelopes, returning `fallback` when missing.
+ */
 export function extractApiError(error, fallback) {
   return error?.response?.data?.error?.message || error?.response?.data?.message || fallback;
 }
 
+/** Formats a byte count into `B`, `KB`, or `MB`, returning `"—"` for nullish inputs. */
 export function formatFileSize(bytes) {
   if (!bytes && bytes !== 0) return "—";
   if (bytes < 1024) return `${bytes} B`;
@@ -93,6 +118,7 @@ export function formatFileSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+/** Formats a date value as an `en-IN` short date (e.g., "12 Apr 2026"), or `"—"` when empty. */
 export function formatDate(value) {
   if (!value) return "—";
   return new Date(value).toLocaleDateString("en-IN", {
