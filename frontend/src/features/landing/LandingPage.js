@@ -779,7 +779,7 @@ export default function LandingPage() {
       {/* Ambient Stats Strip: dark emerald banner with hover-scale glow highlighting headline metrics */}
       <section className="py-14 md:py-20 bg-surface">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
-          <div className="rounded-3xl bg-gradient-to-br from-[#004730] via-[#006948] to-[#002117] text-white p-8 md:p-14 shadow-apple-hero relative overflow-hidden group">
+          <div className="rounded-[28px] bg-gradient-to-br from-primary-deep via-[#043C29] to-primary-deep text-white p-8 md:p-14 shadow-[0_24px_60px_rgba(0,35,22,0.18)] relative overflow-hidden group">
             <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-400/10 rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700" />
             
             <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-8 text-center divide-y md:divide-y-0 md:divide-x divide-white/10">
@@ -805,9 +805,9 @@ export default function LandingPage() {
       </section>
 
       {/* How It Works: three-column onboarding progression from setup to daily resident usage */}
-      <section className="py-20 md:py-28 bg-surface">
+      <section className="py-20 md:py-28 bg-white border-y border-black/[0.05]">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
-          <div className="text-center max-w-2xl mx-auto mb-14 md:mb-18">
+          <div className="max-w-2xl mb-14 md:mb-16">
             <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block">
               Rapid Setup
             </span>
@@ -819,19 +819,21 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="relative grid grid-cols-1 md:grid-cols-3 gap-8">
+            {/* Dashed connector running behind the step icons */}
+            <div aria-hidden="true" className="absolute left-[16%] right-[16%] top-10 hidden border-t-2 border-dashed border-primary/25 md:block" />
             {steps.map((step) => (
               <div
                 key={step.n}
-                className="ios-card p-8 flex flex-col justify-between relative group hover:border-primary/30"
+                className="ios-card p-8 flex flex-col justify-between relative group transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-apple-hover"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <span className="text-xs font-bold text-primary bg-primary-light px-3 py-1 rounded-full border border-primary/15 font-display">
-                      Step {step.n}
+                  <div className="relative flex items-start justify-between mb-6">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-2xs transition-colors duration-300 group-hover:bg-primary group-hover:text-white">
+                      <span className="material-symbols-outlined text-[24px]">{step.icon}</span>
                     </span>
-                    <span className="material-symbols-outlined text-[28px] text-primary/70 group-hover:scale-110 transition-transform">
-                      {step.icon}
+                    <span className="font-display text-5xl font-bold leading-none text-primary/10 transition-colors duration-300 group-hover:text-primary/20">
+                      {step.n}
                     </span>
                   </div>
                   <h3 className="text-xl font-bold text-on-surface mb-3 font-display group-hover:text-primary transition-colors">
@@ -848,14 +850,15 @@ export default function LandingPage() {
       </section>
 
       {/* Final Conversion CTA Banner: routes visitors to /register or the /pricing quote configurator */}
-      <section className="py-20 md:py-28 bg-white border-t border-black/[0.06]">
+      <section className="py-20 md:py-28">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
-          <div className="rounded-3xl bg-surface-container p-8 md:p-14 border border-black/[0.06] text-center flex flex-col items-center shadow-apple relative overflow-hidden group">
-            <div className="w-14 h-14 rounded-2xl bg-primary text-white flex items-center justify-center mb-6 shadow-md group-hover:scale-110 transition-transform">
+          <div className="rounded-[28px] bg-white p-8 md:p-14 border border-black/[0.06] text-center flex flex-col items-center shadow-[0_20px_50px_rgba(0,35,22,0.08)] relative overflow-hidden group">
+            <div aria-hidden="true" className="pointer-events-none absolute -top-24 right-[8%] h-64 w-64 rounded-full bg-emerald-300/20 blur-3xl transition-transform duration-700 group-hover:scale-110" />
+            <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-deep to-primary text-white flex items-center justify-center mb-6 shadow-[0_12px_30px_rgba(0,105,72,0.35)] group-hover:scale-110 transition-transform">
               <span className="material-symbols-outlined text-[32px]">apartment</span>
             </div>
-            <h2 className="text-[32px] md:text-[44px] font-bold text-on-surface tracking-tight max-w-2xl leading-tight font-display">
-              Ready to modernize your residential community?
+            <h2 className="relative text-[32px] md:text-[44px] font-bold text-on-surface tracking-tight max-w-2xl leading-tight font-display">
+              Ready to <span className="text-gradient-emerald">modernize</span> your residential community?
             </h2>
             <p className="text-body-md md:text-body-lg text-on-surface-variant max-w-xl mt-4 leading-relaxed">
               Join hundreds of progressive societies standardizing their billing, security, and community operations with ResidentOne.
