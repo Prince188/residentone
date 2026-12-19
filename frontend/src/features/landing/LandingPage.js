@@ -204,12 +204,12 @@ export default function LandingPage() {
       />
 
       {/* Grounded, High-Trust Hero Section */}
-      <header className="relative pt-20 pb-16 md:pt-32 md:pb-24 overflow-hidden bg-gradient-to-b from-[#EBFBF3]/70 via-[#F7FCF9]/80 to-surface">
-        {/* Subtle, architectural grid pattern */}
-        <div className="absolute inset-0 bg-[radial-gradient(#006948_1px,transparent_1px)] [background-size:24px_24px] opacity-[0.04] pointer-events-none" />
-        <div className="absolute top-0 right-1/4 w-[520px] h-[320px] bg-primary/[0.06] rounded-full blur-[90px] pointer-events-none" />
+      <header className="relative pt-24 pb-14 md:pt-36 md:pb-20 overflow-hidden">
+        <div className="absolute top-0 right-1/4 w-[520px] h-[320px] bg-primary/[0.07] rounded-full blur-[90px] pointer-events-none" />
+        <div className="absolute -left-24 bottom-0 w-96 h-96 bg-emerald-300/[0.12] rounded-full blur-[100px] pointer-events-none" />
 
-        <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop relative z-10">
+        {/* Hero content sits in a contained frosted panel, echoing the floating navbar island */}
+        <div className="max-w-container mx-auto relative z-10 rounded-[28px] border border-black/[0.06] bg-white/70 px-5 py-10 shadow-[0_24px_60px_rgba(0,35,22,0.08)] backdrop-blur-xl sm:px-8 md:px-12 md:py-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
             {/* Left Copy Column */}
             <div className="lg:col-span-7 flex flex-col gap-6 text-center lg:text-left items-center lg:items-start">
@@ -229,7 +229,7 @@ export default function LandingPage() {
               {/* Grounded, Authoritative Headline */}
               <h1 className="text-[34px] sm:text-[46px] lg:text-[54px] font-bold leading-[1.14] tracking-tight text-on-surface font-display">
                 Smart Society Management &amp; Gate Security,{" "}
-                <span className="text-primary block sm:inline">Without the Chaos.</span>
+                <span className="text-gradient-emerald block sm:inline">Without the Chaos.</span>
               </h1>
 
               {/* Practical, Indian Society Specific Value Proposition */}
@@ -238,16 +238,16 @@ export default function LandingPage() {
               </p>
 
               {/* Concrete Value Chips */}
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 text-xs font-medium text-on-surface-variant">
-                <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-black/[0.07] shadow-2xs">
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 text-xs font-medium text-on-surface-variant">
+                <span className="inline-flex items-center gap-1.5">
                   <span className="material-symbols-outlined text-[15px] text-primary">check_circle</span>
                   Instant Cashfree UPI Receipts
                 </span>
-                <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-black/[0.07] shadow-2xs">
+                <span className="inline-flex items-center gap-1.5">
                   <span className="material-symbols-outlined text-[15px] text-primary">check_circle</span>
                   2-Tap Gate Visitor Pass
                 </span>
-                <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-black/[0.07] shadow-2xs">
+                <span className="inline-flex items-center gap-1.5">
                   <span className="material-symbols-outlined text-[15px] text-primary">check_circle</span>
                   AGM-Ready Audit Ledgers
                 </span>
@@ -290,8 +290,10 @@ export default function LandingPage() {
 
             {/* Right Column: Realistic Smartphone App Mockup */}
             <div className="lg:col-span-5 relative w-full flex justify-center py-4">
+              {/* Tilted emerald gradient slab behind the phone */}
+              <div aria-hidden="true" className="absolute inset-x-10 inset-y-6 rotate-6 rounded-[44px] bg-gradient-to-br from-primary/20 via-emerald-300/15 to-transparent" />
               {/* Floating Verified Badge 1 (Top Left) */}
-              <div className="absolute -top-3 -left-2 sm:-left-4 z-20 hidden sm:flex items-center gap-2.5 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-black/[0.08] shadow-[0_12px_30px_rgba(0,35,22,0.10)]">
+              <div className="absolute -top-3 -left-2 sm:-left-4 z-20 hidden sm:flex items-center gap-2.5 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-black/[0.08] shadow-[0_12px_30px_rgba(0,35,22,0.10)] animate-float-slow">
                 <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                   <span className="material-symbols-outlined text-[16px]">verified</span>
                 </div>
@@ -302,7 +304,7 @@ export default function LandingPage() {
               </div>
 
               {/* Floating Verified Badge 2 (Bottom Right) */}
-              <div className="absolute -bottom-2 -right-2 sm:-right-4 z-20 hidden sm:flex items-center gap-2.5 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-black/[0.08] shadow-[0_12px_30px_rgba(0,35,22,0.10)]">
+              <div className="absolute -bottom-2 -right-2 sm:-right-4 z-20 hidden sm:flex items-center gap-2.5 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-black/[0.08] shadow-[0_12px_30px_rgba(0,35,22,0.10)] animate-float">
                 <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                   <span className="material-symbols-outlined text-[16px]">shield</span>
                 </div>
@@ -436,16 +438,19 @@ export default function LandingPage() {
       </header>
 
       {/* Interactive Tabbed Product Deep-Dive */}
-      <section className="py-20 md:py-28 bg-white border-y border-black/[0.05]">
+      <section className="py-20 md:py-28">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
-          <div className="text-center max-w-3xl mx-auto mb-12 md:mb-16">
-            <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block">
-              Core Platform Architecture
-            </span>
-            <h2 className="text-[30px] md:text-[42px] font-bold text-on-surface mt-4 tracking-tight font-display">
-              Built for Every Stakeholder in Your Society.
-            </h2>
-            <p className="text-body-md md:text-body-lg text-on-surface-variant mt-3 leading-relaxed">
+          {/* Asymmetric header: title left, supporting copy right */}
+          <div className="grid gap-6 md:grid-cols-12 md:items-end mb-12 md:mb-14">
+            <div className="md:col-span-7">
+              <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block">
+                Core Platform Architecture
+              </span>
+              <h2 className="text-[30px] md:text-[42px] font-bold text-on-surface mt-4 tracking-tight font-display">
+                Built for Every Stakeholder in Your Society.
+              </h2>
+            </div>
+            <p className="text-body-md md:text-body-lg text-on-surface-variant leading-relaxed md:col-span-5">
               Whether you are a resident paying maintenance, a guard at the gate, or a treasurer presenting the annual AGM audit, ResidentOne delivers dedicated, purpose-built workflows.
             </p>
           </div>
