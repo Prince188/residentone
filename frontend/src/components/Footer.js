@@ -55,7 +55,7 @@ export default function Footer() {
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
                 Smart Society Platform
               </span>
-              <h2 className="mt-5 font-display text-3xl font-bold leading-tight tracking-tight md:text-4xl">
+              <h2 className="mt-5 font-display text-3xl font-bold leading-tight tracking-tight text-white md:text-4xl">
                 Run your society like clockwork.
               </h2>
               <p className="mt-3 text-body-sm leading-relaxed text-white/70">
@@ -144,7 +144,7 @@ export default function Footer() {
 
           {/* Oversized cropped wordmark watermark */}
           <div aria-hidden="true" className="pointer-events-none select-none overflow-hidden">
-            <p className="translate-y-[22%] whitespace-nowrap text-center font-display text-[15vw] font-bold leading-[0.85] tracking-tight text-white/[0.05]">
+            <p className="translate-y-[22%] whitespace-nowrap text-center font-display text-[clamp(2.75rem,12vw,185px)] font-bold leading-[0.85] tracking-tight text-white/[0.05]">
               ResidentOne
             </p>
           </div>
