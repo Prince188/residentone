@@ -86,26 +86,6 @@ const generalCards = [
   { icon: "card_giftcard", label: "Refer & Earn 🎁", to: "/referrals" },
 ];
 
-// Alternating Tailwind background/foreground color pairs applied to general dashboard tiles.
-const CARD_TINTS = [
-  "bg-sky-100 text-sky-700",
-  "bg-emerald-100 text-emerald-700",
-  "bg-violet-100 text-violet-700",
-  "bg-amber-100 text-amber-700",
-  "bg-rose-100 text-rose-700",
-  "bg-cyan-100 text-cyan-700",
-  "bg-indigo-100 text-indigo-700",
-  "bg-teal-100 text-teal-700",
-  "bg-pink-100 text-pink-700",
-  "bg-purple-100 text-purple-700",
-  "bg-blue-100 text-blue-700",
-  "bg-green-100 text-green-700",
-  "bg-amber-100 text-amber-800",
-  "bg-red-100 text-red-700",
-  "bg-slate-100 text-slate-700",
-  "bg-gray-100 text-gray-700",
-];
-
 /** Returns a time-of-day greeting string based on the user's local clock. */
 function getGreeting() {
   const hour = new Date().getHours();
@@ -151,15 +131,15 @@ function RolePill({ role, isSuper }) {
   );
 }
 
-/** Consistent section heading with a vertical primary accent bar and optional subtitle. */
+/** Consistent section heading with a gradient accent bar and optional subtitle. */
 function SectionTitle({ children, subtitle }) {
   return (
     <div className="flex flex-col">
-      <h2 className="flex items-center gap-2 text-body-md font-bold text-on-surface sm:text-body-lg">
-        <span aria-hidden="true" className="h-4 w-1 rounded-full bg-primary shrink-0" />
+      <h2 className="flex items-center gap-2.5 font-display text-body-md font-bold text-on-surface sm:text-body-lg">
+        <span aria-hidden="true" className="h-5 w-1.5 rounded-full bg-gradient-to-b from-primary to-emerald-400 shrink-0" />
         {children}
       </h2>
-      {subtitle && <p className="mt-0.5 text-label-sm text-on-surface-variant pl-3">{subtitle}</p>}
+      {subtitle && <p className="mt-1 text-label-sm text-on-surface-variant pl-4">{subtitle}</p>}
     </div>
   );
 }
@@ -182,7 +162,7 @@ function SquareCard({ icon, label, to, tint, badge, isLocked, isSubscriptionUnpa
     return (
       <div
         title={tooltip}
-        className="group relative flex flex-col items-center justify-center gap-2 rounded-2xl border border-black/[0.04] bg-surface-container-low p-3 opacity-50 cursor-not-allowed select-none transition-all shadow-none"
+        className="group relative flex flex-col items-center justify-center gap-2 rounded-[22px] border border-black/[0.04] bg-surface-container-low p-3 opacity-50 cursor-not-allowed select-none transition-all shadow-none"
       >
         <span
           className={`absolute -right-1 -top-1 z-10 flex h-5 w-5 items-center justify-center rounded-full text-white shadow-sm ring-2 ring-white ${
@@ -191,7 +171,7 @@ function SquareCard({ icon, label, to, tint, badge, isLocked, isSubscriptionUnpa
         >
           <span className="material-symbols-outlined text-[12px]">lock</span>
         </span>
-        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-surface-container-high text-outline shadow-none sm:h-12 sm:w-12">
+        <span className="flex h-10 w-10 items-center justify-center rounded-[16px] bg-surface-container-high text-outline shadow-none sm:h-12 sm:w-12">
           <span className="material-symbols-outlined text-[22px] sm:text-[26px]">{icon}</span>
         </span>
         <span className="flex h-[2.5em] w-full items-start justify-center overflow-hidden px-0.5 text-center text-[11px] font-semibold leading-tight text-on-surface-variant line-clamp-2 sm:text-[13px]">
@@ -204,7 +184,7 @@ function SquareCard({ icon, label, to, tint, badge, isLocked, isSubscriptionUnpa
   return (
     <Link
       to={to}
-      className="group relative flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-black/[0.05] bg-white p-3 sm:p-3.5 no-underline transition-all duration-200 shadow-apple hover:shadow-apple-hover hover:-translate-y-0.5 active:scale-[0.96] active:translate-y-0"
+      className="group relative flex flex-col items-center justify-center gap-2.5 rounded-[22px] border border-black/[0.06] bg-white p-3 sm:p-4 no-underline transition-all duration-300 shadow-[0_8px_24px_rgba(0,35,22,0.05)] hover:shadow-[0_16px_40px_rgba(0,35,22,0.10)] hover:-translate-y-0.5 active:scale-[0.96] active:translate-y-0"
     >
       {showBadge && (
         <span className="absolute -right-1.5 -top-1.5 z-10 flex min-h-[20px] min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-white">
@@ -212,11 +192,11 @@ function SquareCard({ icon, label, to, tint, badge, isLocked, isSubscriptionUnpa
         </span>
       )}
       <span
-        className={`flex h-11 w-11 items-center justify-center rounded-2xl shadow-xs transition-transform duration-200 group-hover:scale-105 sm:h-12 sm:w-12 ${tint}`}
+        className={`flex h-11 w-11 items-center justify-center rounded-[16px] shadow-2xs transition-all duration-300 group-hover:bg-primary group-hover:text-white group-hover:scale-105 sm:h-12 sm:w-12 ${tint}`}
       >
         <span className="material-symbols-outlined text-[22px] sm:text-[26px]">{icon}</span>
       </span>
-      <span className="flex h-[2.5em] w-full items-start justify-center overflow-hidden px-0.5 text-center text-[11px] font-semibold leading-tight text-slate-800 line-clamp-2 sm:text-[13px]">
+      <span className="flex h-[2.5em] w-full items-start justify-center overflow-hidden px-0.5 text-center text-[11px] font-semibold leading-tight text-on-surface line-clamp-2 sm:text-[13px]">
         {label}
       </span>
     </Link>
@@ -224,7 +204,7 @@ function SquareCard({ icon, label, to, tint, badge, isLocked, isSubscriptionUnpa
 }
 
 /** Responsive grid wrapper that renders a titled group of `SquareCard` tiles. */
-function CardSection({ title, cards, variant = "general", badges, isLocked = false, isSubscriptionUnpaid = false, isAdmin = false }) {
+function CardSection({ title, cards, badges, isLocked = false, isSubscriptionUnpaid = false, isAdmin = false }) {
   const cols =
     cards.length <= 4
       ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"
@@ -232,8 +212,8 @@ function CardSection({ title, cards, variant = "general", badges, isLocked = fal
   return (
     <section>
       <SectionTitle>{title}</SectionTitle>
-      <div className={`mt-2 grid gap-2.5 sm:mt-3 sm:gap-3 ${cols}`}>
-        {cards.map((card, index) => (
+      <div className={`mt-3 grid gap-3 sm:mt-4 ${cols}`}>
+        {cards.map((card) => (
           <SquareCard
             key={card.label}
             {...card}
@@ -241,11 +221,7 @@ function CardSection({ title, cards, variant = "general", badges, isLocked = fal
             isSubscriptionUnpaid={isSubscriptionUnpaid}
             isAdmin={isAdmin}
             badge={card.badgeKey ? badges?.[card.badgeKey] : 0}
-            tint={
-              variant === "admin"
-                ? "bg-primary/10 text-primary"
-                : CARD_TINTS[index % CARD_TINTS.length]
-            }
+            tint="bg-primary/10 text-primary"
           />
         ))}
       </div>
@@ -257,21 +233,21 @@ function CardSection({ title, cards, variant = "general", badges, isLocked = fal
 function NoticeItem({ title, body, createdAt, featured }) {
   return (
     <article
-      className={`relative flex gap-3 overflow-hidden rounded-xl border p-4 pl-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+      className={`relative flex gap-3 overflow-hidden rounded-[20px] border p-4 pl-5 transition-all duration-300 hover:-translate-y-0.5 ${
         featured
-          ? "border-primary bg-primary-fixed/40"
-          : "border-outline-variant bg-surface-container-lowest hover:border-primary/40"
+          ? "border-primary/30 bg-primary/[0.04] shadow-2xs"
+          : "border-black/[0.06] bg-white shadow-2xs hover:border-primary/40 hover:shadow-[0_12px_30px_rgba(0,35,22,0.08)]"
       }`}
     >
       <span
         aria-hidden="true"
         className={`absolute inset-y-0 left-0 w-1.5 ${
-          featured ? "bg-primary" : "bg-outline-variant"
+          featured ? "bg-gradient-to-b from-primary to-emerald-400" : "bg-outline-variant/60"
         }`}
       />
       <span
-        className={`material-symbols-outlined mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-full text-[18px] ${
-          featured ? "bg-primary text-on-primary" : "bg-secondary-fixed text-primary"
+        className={`material-symbols-outlined mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-xl text-[18px] ${
+          featured ? "bg-primary text-on-primary" : "bg-primary/10 text-primary"
         }`}
       >
         campaign
@@ -2449,9 +2425,9 @@ export default function DashboardPage() {
       {/* 🔒 Subscription Payment Required / Expired Warning Banner */}
       {(isSubscriptionUnpaid || isSubscriptionExpired) && !isSuperAdmin && (
         isAdmin ? (
-        <div className="rounded-2xl border-2 border-amber-500/40 bg-gradient-to-r from-amber-500/10 via-amber-50 to-surface-container-lowest p-5 sm:p-6 shadow-sm">
+        <div className="rounded-[24px] border-2 border-amber-500/40 bg-gradient-to-r from-amber-500/10 via-amber-50 to-surface-container-lowest p-5 sm:p-6 shadow-sm">
           <div className="flex items-start gap-4">
-            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ${
+            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm ${
               isSubscriptionExpired ? "bg-red-600" : "bg-amber-600"
             }`}>
               <span className="material-symbols-outlined text-[26px]">lock</span>
@@ -2487,9 +2463,9 @@ export default function DashboardPage() {
           </div>
         </div>
         ) : (
-        <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-5 sm:p-6 shadow-sm">
+        <div className="rounded-[24px] border border-outline-variant bg-surface-container-low p-5 sm:p-6 shadow-sm">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-700 text-white shadow-sm">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-700 text-white shadow-sm">
               <span className="material-symbols-outlined text-[26px]">info</span>
             </div>
             <div className="space-y-1 flex-1">
@@ -2507,9 +2483,9 @@ export default function DashboardPage() {
 
       {/* Frozen / Suspended Society Warning Banner */}
       {isSocietySuspended && (
-        <div className="rounded-2xl border border-error/30 bg-error-container/20 p-5 sm:p-6 shadow-sm">
+        <div className="rounded-[24px] border border-error/30 bg-error-container/20 p-5 sm:p-6 shadow-sm">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-error text-on-error shadow-sm">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-error text-on-error shadow-sm">
               <span className="material-symbols-outlined text-[26px]">lock</span>
             </div>
             <div className="space-y-1">
@@ -2530,14 +2506,14 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-primary-container to-on-primary-fixed p-5 shadow-lg sm:p-7">
+      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-primary-deep via-[#043C29] to-primary-deep p-5 shadow-[0_24px_60px_rgba(0,35,22,0.18)] sm:p-7">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-white/10"
+          className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-emerald-400/20 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-20 right-28 h-40 w-40 rounded-full bg-white/5"
+          className="pointer-events-none absolute -bottom-20 right-28 h-40 w-40 rounded-full bg-emerald-300/10 blur-3xl"
         />
 
         <div className="relative flex flex-wrap items-start justify-between gap-3">
@@ -2562,7 +2538,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="relative mt-5 flex items-center gap-3 rounded-xl bg-white/10 p-3.5 ring-1 ring-white/20 backdrop-blur-sm sm:p-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 sm:h-12 sm:w-12">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] bg-white/15 sm:h-12 sm:w-12">
             <span className="material-symbols-outlined text-[24px] text-white sm:text-[28px]">apartment</span>
           </span>
           {activeSociety ? (
