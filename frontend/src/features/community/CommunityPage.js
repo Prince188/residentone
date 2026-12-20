@@ -146,13 +146,13 @@ export default function CommunityPage() {
     <div className="mx-auto max-w-6xl px-4 py-6 md:px-8 space-y-6">
       {/* Toast Alert */}
       {statusMsg && (
-        <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-emerald-800 text-sm font-medium">
+        <div className="flex items-center gap-2 rounded-[20px] bg-emerald-50 border border-emerald-200 p-4 text-emerald-800 text-sm font-medium shadow-2xs">
           <span className="material-symbols-outlined text-emerald-600">check_circle</span>
           {statusMsg}
         </div>
       )}
       {errorMsg && (
-        <div className="flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 p-4 text-red-800 text-sm font-medium">
+        <div className="flex items-center gap-2 rounded-[20px] bg-red-50 border border-red-200 p-4 text-red-800 text-sm font-medium shadow-2xs">
           <span className="material-symbols-outlined text-red-600">error</span>
           {errorMsg}
         </div>
@@ -161,26 +161,28 @@ export default function CommunityPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-[28px]">forum</span>
-            <h1 className="text-2xl font-bold text-on-surface">Community Hub</h1>
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] bg-gradient-to-br from-primary-deep to-primary text-white shadow-[0_10px_24px_rgba(0,105,72,0.30)]">
+              <span className="material-symbols-outlined text-[24px]">forum</span>
+            </span>
+            <h1 className="font-display text-[26px] font-bold leading-tight text-on-surface md:text-3xl">Community Hub</h1>
           </div>
-          <p className="mt-1 text-sm text-on-surface-variant">
+          <p className="mt-2 text-body-sm text-on-surface-variant">
             Stay updated with society circulars, participate in active community polls, and find your neighbors.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Link
             to="/notices/new"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container"
+            className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-4 py-2.5 text-xs font-semibold text-on-surface shadow-2xs no-underline transition-all duration-200 hover:border-primary/30 hover:shadow-[0_8px_20px_rgba(0,35,22,0.08)] active:scale-[0.97]"
           >
-            <span className="material-symbols-outlined text-[16px]">campaign</span>
+            <span className="material-symbols-outlined text-[16px] text-primary">campaign</span>
             Post Notice
           </Link>
           <Link
             to="/polls/new"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary hover:bg-primary/90"
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-xs font-semibold text-white shadow-[0_4px_16px_rgba(0,105,72,0.25)] no-underline transition-all duration-200 hover:bg-primary-hover active:scale-[0.97]"
           >
             <span className="material-symbols-outlined text-[16px]">how_to_vote</span>
             Create Poll
@@ -189,15 +191,15 @@ export default function CommunityPage() {
       </div>
 
       {/* Tab Switcher & Search Bar */}
-      <div className="rounded-2xl border border-black/[0.05] bg-white p-3 shadow-apple space-y-3">
+      <div className="rounded-[24px] border border-black/[0.06] bg-white p-3 shadow-[0_12px_30px_rgba(0,35,22,0.06)] space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           {/* Tabs */}
-          <div className="flex items-center gap-1 rounded-2xl bg-black/[0.04] p-1.5 text-xs font-semibold">
+          <div className="flex items-center gap-1 overflow-x-auto rounded-full bg-surface-container/70 p-1 text-xs font-semibold no-scrollbar">
             <button
               onClick={() => { setActiveTab("notices"); setSearch(""); }}
-              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 transition-all ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 transition-all ${
                 activeTab === "notices"
-                  ? "bg-surface text-primary shadow-sm"
+                  ? "bg-white font-bold text-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
@@ -210,24 +212,24 @@ export default function CommunityPage() {
 
             <button
               onClick={() => { setActiveTab("polls"); setSearch(""); }}
-              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 transition-all ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 transition-all ${
                 activeTab === "polls"
-                  ? "bg-surface text-primary shadow-sm"
+                  ? "bg-white font-bold text-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
               <span className="material-symbols-outlined text-[16px]">how_to_vote</span>
               Live Polls
-              <span className="ml-1 rounded-full bg-purple-100 px-1.5 py-0.2 text-[10px] text-purple-700">
+              <span className="ml-1 rounded-full bg-primary/10 px-1.5 py-0.2 text-[10px] text-primary">
                 {polls.filter((p) => p.status === "active").length}
               </span>
             </button>
 
             <button
               onClick={() => { setActiveTab("directory"); setSearch(""); }}
-              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 transition-all ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 transition-all ${
                 activeTab === "directory"
-                  ? "bg-surface text-primary shadow-sm"
+                  ? "bg-white font-bold text-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
@@ -241,13 +243,13 @@ export default function CommunityPage() {
 
           {/* Search input */}
           <div className="relative flex-1 sm:max-w-xs">
-            <span className="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-[18px]">search</span>
+            <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">search</span>
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={`Search ${activeTab}...`}
-              className="w-full rounded-xl border border-outline-variant bg-surface py-2 pl-9 pr-3 text-xs text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-full border border-black/[0.06] bg-surface-container-low py-2.5 pl-10 pr-4 text-xs text-on-surface shadow-2xs transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
           </div>
         </div>
@@ -262,8 +264,10 @@ export default function CommunityPage() {
               <p className="mt-2 text-sm">Loading circulars...</p>
             </div>
           ) : filteredNotices.length === 0 ? (
-            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-12 text-center text-on-surface-variant">
-              <span className="material-symbols-outlined text-[44px] text-outline">campaign</span>
+            <div className="rounded-[24px] border border-dashed border-outline-variant bg-white p-12 text-center text-on-surface-variant shadow-2xs">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] bg-primary/10 text-primary">
+                <span className="material-symbols-outlined text-[26px]">campaign</span>
+              </span>
               <h3 className="mt-2 text-base font-semibold text-on-surface">No notices found</h3>
               <p className="mt-1 text-sm">There are no circulars matching your search query.</p>
             </div>
@@ -273,7 +277,7 @@ export default function CommunityPage() {
                 <div
                   key={notice._id || notice.id}
                   onClick={() => setSelectedNotice(notice)}
-                  className="rounded-2xl border border-black/[0.05] bg-white p-5 shadow-apple hover:shadow-apple-hover transition-all cursor-pointer space-y-3 flex flex-col justify-between"
+                  className="group rounded-[24px] border border-black/[0.06] bg-white p-5 shadow-[0_12px_30px_rgba(0,35,22,0.06)] hover:shadow-[0_20px_50px_rgba(0,35,22,0.10)] hover:border-primary/25 hover:-translate-y-0.5 transition-all duration-300 cursor-pointer space-y-3 flex flex-col justify-between"
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -283,18 +287,21 @@ export default function CommunityPage() {
                       <span className="text-xs text-on-surface-variant">{timeAgo(notice.createdAt)}</span>
                     </div>
 
-                    <h3 className="text-base font-bold text-on-surface line-clamp-1">{notice.title}</h3>
+                    <h3 className="font-display text-base font-bold text-on-surface line-clamp-1">{notice.title}</h3>
                     <p className="text-xs text-on-surface-variant line-clamp-3 leading-relaxed">
                       {notice.content}
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-outline-variant text-xs text-on-surface-variant">
+                  <div className="flex items-center justify-between pt-3 border-t border-black/[0.05] text-xs text-on-surface-variant">
                     <span className="inline-flex items-center gap-1">
                       <span className="material-symbols-outlined text-[15px]">person</span>
                       {notice.postedByName || notice.author?.name || "Society Committee"}
                     </span>
-                    <span className="text-primary font-semibold hover:underline">Read Circular →</span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-primary">
+                      Read Circular
+                      <span className="material-symbols-outlined text-[15px] transition-transform duration-200 group-hover:translate-x-0.5">arrow_forward</span>
+                    </span>
                   </div>
                 </div>
               ))}
@@ -312,8 +319,10 @@ export default function CommunityPage() {
               <p className="mt-2 text-sm">Loading community polls...</p>
             </div>
           ) : filteredPolls.length === 0 ? (
-            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-12 text-center text-on-surface-variant">
-              <span className="material-symbols-outlined text-[44px] text-outline">how_to_vote</span>
+            <div className="rounded-[24px] border border-dashed border-outline-variant bg-white p-12 text-center text-on-surface-variant shadow-2xs">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] bg-primary/10 text-primary">
+                <span className="material-symbols-outlined text-[26px]">how_to_vote</span>
+              </span>
               <h3 className="mt-2 text-base font-semibold text-on-surface">No polls found</h3>
               <p className="mt-1 text-sm">There are no active or recent polls.</p>
             </div>
@@ -330,7 +339,7 @@ export default function CommunityPage() {
                 return (
                   <div
                     key={poll._id || poll.id}
-                    className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm space-y-4"
+                    className="rounded-[24px] border border-black/[0.06] bg-white p-5 shadow-[0_12px_30px_rgba(0,35,22,0.06)] space-y-4"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
@@ -344,7 +353,7 @@ export default function CommunityPage() {
                         </span>
                       </div>
 
-                      <h3 className="mt-2 text-base font-bold text-on-surface">{poll.question}</h3>
+                      <h3 className="mt-2 font-display text-base font-bold text-on-surface">{poll.question}</h3>
                       {poll.description && (
                         <p className="text-xs text-on-surface-variant mt-0.5">{poll.description}</p>
                       )}
@@ -361,10 +370,10 @@ export default function CommunityPage() {
                           <div
                             key={idx}
                             onClick={() => !isClosed && !hasVoted && handleVote(poll._id || poll.id, idx)}
-                            className={`relative overflow-hidden rounded-xl border p-3 transition-all ${
+                            className={`relative overflow-hidden rounded-2xl border p-3 transition-all duration-200 ${
                               isClosed || hasVoted
-                                ? "cursor-default border-outline-variant bg-surface-container-low"
-                                : "cursor-pointer border-outline-variant hover:border-primary hover:bg-surface-container"
+                                ? "cursor-default border-black/[0.06] bg-surface-container-low"
+                                : "cursor-pointer border-black/[0.08] bg-white hover:border-primary hover:bg-primary/[0.04] hover:shadow-[0_8px_20px_rgba(0,35,22,0.06)]"
                             }`}
                           >
                             {/* Vote percentage fill bar */}
@@ -395,7 +404,7 @@ export default function CommunityPage() {
                       })}
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-on-surface-variant pt-2 border-t border-outline-variant">
+                    <div className="flex items-center justify-between text-xs text-on-surface-variant pt-3 border-t border-black/[0.05]">
                       <span>{totalVotes} total votes recorded</span>
                       {hasVoted && (
                         <span className="text-emerald-700 font-semibold inline-flex items-center gap-1">
@@ -420,8 +429,10 @@ export default function CommunityPage() {
               <p className="mt-2 text-sm">Loading directory...</p>
             </div>
           ) : filteredDirectory.length === 0 ? (
-            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-12 text-center text-on-surface-variant">
-              <span className="material-symbols-outlined text-[44px] text-outline">group</span>
+            <div className="rounded-[24px] border border-dashed border-outline-variant bg-white p-12 text-center text-on-surface-variant shadow-2xs">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] bg-primary/10 text-primary">
+                <span className="material-symbols-outlined text-[26px]">group</span>
+              </span>
               <h3 className="mt-2 text-base font-semibold text-on-surface">No residents found</h3>
               <p className="mt-1 text-sm">No members match your search criteria.</p>
             </div>
@@ -437,11 +448,11 @@ export default function CommunityPage() {
                 return (
                   <div
                     key={m._id || m.id || idx}
-                    className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm space-y-3"
+                    className="rounded-[24px] border border-black/[0.06] bg-white p-5 shadow-[0_12px_30px_rgba(0,35,22,0.06)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(0,35,22,0.10)] space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 font-bold text-primary text-base">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-[16px] bg-gradient-to-br from-primary-deep to-primary font-bold text-white text-base shadow-[0_8px_20px_rgba(0,105,72,0.25)]">
                           {name.charAt(0).toUpperCase()}
                         </div>
                         <div>
@@ -457,12 +468,12 @@ export default function CommunityPage() {
                     </div>
 
                     {phone && (
-                      <div className="pt-2 border-t border-outline-variant flex items-center justify-between text-xs">
+                      <div className="pt-3 border-t border-black/[0.05] flex items-center justify-between text-xs">
                         <span className="font-mono text-on-surface-variant">{phone}</span>
                         <div className="flex items-center gap-1.5">
                           <a
                             href={`tel:${phone}`}
-                            className="rounded-lg bg-surface-container p-1.5 text-primary hover:bg-primary hover:text-on-primary transition"
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all"
                             title="Call resident"
                           >
                             <span className="material-symbols-outlined text-[16px]">call</span>
@@ -471,7 +482,7 @@ export default function CommunityPage() {
                             href={`https://wa.me/91${phone.replace(/[^0-9]/g, "")}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="rounded-lg bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-600 hover:text-white transition"
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white transition-all"
                             title="WhatsApp"
                           >
                             <span className="material-symbols-outlined text-[16px]">chat</span>
