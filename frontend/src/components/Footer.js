@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import useSocietyModalStore from "../stores/societyModal.store";
+import PlayStoreButton from "./PlayStoreButton";
 
 /**
  * Marketing routes grouped in the footer link columns.
@@ -83,6 +84,7 @@ export default function Footer() {
               >
                 Sign in
               </Link>
+              <PlayStoreButton variant="light" />
             </div>
           </div>
 

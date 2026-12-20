@@ -20,6 +20,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
+import PlayStoreButton from "../../components/PlayStoreButton";
 
 // Rotating sample notifications displayed in the hero smartphone mockup's
 // live gate activity card to illustrate real-time resident alerts.
@@ -266,6 +267,7 @@ export default function LandingPage() {
                   </span>
                   <span>Get Instant Quote</span>
                 </Link>
+                <PlayStoreButton className="self-center" />
               </div>
 
               {/* Credible Social Proof Strip */}

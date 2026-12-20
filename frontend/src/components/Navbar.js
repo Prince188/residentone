@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import useAuthStore from "../stores/auth.store";
 import useSocietyModalStore from "../stores/societyModal.store";
+import PlayStoreButton from "./PlayStoreButton";
 
 /**
  * Cards displayed inside the desktop "Features" hover mega-menu.
@@ -416,6 +417,7 @@ export default function Navbar() {
               <span className="material-symbols-outlined text-[18px]">add_business</span>
               Create Society
             </button>
+            <PlayStoreButton className="mt-3 w-full justify-center" />
             <p className="text-center text-xs text-on-surface-variant mt-4 flex items-center justify-center gap-1.5">
               <span className="material-symbols-outlined text-[15px] text-primary">verified_user</span>
               Zero setup fees · All modules included
