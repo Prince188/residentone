@@ -212,7 +212,7 @@ export default function FeaturesPage() {
               Ready to Transform Your Community?
             </h2>
             <p className="text-body-md leading-relaxed text-white/70 max-w-xl mx-auto mb-8">
-              Join hundreds of modern societies utilizing ResidentOne to enhance transparency and resident satisfaction.
+              Bring billing, gate security, and community communication into one calm dashboard — ResidentOne makes it simple.
             </p>
             <Link
               to="/register"

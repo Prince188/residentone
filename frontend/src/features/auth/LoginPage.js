@@ -75,7 +75,7 @@ export default function LoginPage() {
               <div className="inline-flex items-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-full px-4 py-2">
                 <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
                 <span className="text-white/90 text-xs font-semibold tracking-widest uppercase">
-                  Trusted by 500+ societies • 50k+ residents
+                  One secure workspace for your society
                 </span>
               </div>
 
@@ -96,12 +96,12 @@ export default function LoginPage() {
                   {
                     icon: "verified_user",
                     title: "Bank-grade security",
-                    desc: "256-bit encryption & SOC 2 compliant",
+                    desc: "Encrypted connections & role-based access",
                   },
                   {
                     icon: "bolt",
                     title: "Lightning fast",
-                    desc: "95% of tasks completed in under 2 minutes",
+                    desc: "Everyday society tasks done in a few taps",
                   },
                   {
                     icon: "support_agent",
@@ -136,42 +136,17 @@ export default function LoginPage() {
 
             <div className="relative z-10 p-10 xl:p-14 2xl:p-16 pt-6">
               <div className="bg-white/10 backdrop-blur-xl border border-white/15 rounded-[20px] p-6 xl:p-7 shadow-2xl">
-                <div className="flex items-center gap-1 mb-3">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <span
-                      key={i}
-                      className="material-symbols-outlined text-amber-400 text-[18px] fill-current"
-                      style={{ fontVariationSettings: "'FILL' 1" }}
-                    >
-                      star
-                    </span>
-                  ))}
-                  <span className="ml-2 text-white/70 text-xs font-medium">
-                    4.9/5 from 2,400+ reviews
+                <div className="flex items-center gap-3.5">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10">
+                    <span className="material-symbols-outlined text-white text-[22px]">apartment</span>
                   </span>
-                </div>
-                <p className="text-white text-[15px] leading-relaxed font-medium">
-                  “ResidentOne cut our manual work by 80%. Collections are on
-                  time, complaints are tracked, and residents actually love
-                  using it.”
-                </p>
-                <div className="flex items-center gap-3 mt-5">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-fixed-dim to-primary flex items-center justify-center text-white font-bold text-sm">
-                    P
-                  </div>
                   <div>
                     <div className="text-white text-sm font-semibold leading-none">
-                      Priya Mehta
+                      One workspace for your society
                     </div>
-                    <div className="text-white/60 text-xs mt-1">
-                      Secretary, Green Valley Heights • 312 flats
+                    <div className="text-white/60 text-xs mt-1.5 leading-relaxed">
+                      Maintenance, gate passes, complaints, and notices — managed from a single secure dashboard.
                     </div>
-                  </div>
-                  <div className="ml-auto hidden xl:flex items-center gap-1.5 bg-emerald-500/20 border border-emerald-500/20 rounded-full px-3 py-1.5">
-                    <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
-                    <span className="text-emerald-300 text-xs font-semibold">
-                      Verified
-                    </span>
                   </div>
                 </div>
               </div>
@@ -180,7 +155,7 @@ export default function LoginPage() {
                   <span className="material-symbols-outlined text-[16px]">
                     shield
                   </span>{" "}
-                  ISO 27001 Certified
+                  Secure &amp; Encrypted
                 </span>
                 <span className="w-1 h-1 bg-white/20 rounded-full" />
                 <span className="flex items-center gap-1.5">
@@ -190,7 +165,7 @@ export default function LoginPage() {
                   SSL Secured
                 </span>
                 <span className="w-1 h-1 bg-white/20 rounded-full" />
-                <span>GDPR Compliant</span>
+                <span>Privacy First</span>
               </div>
             </div>
           </div>

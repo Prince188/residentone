@@ -30,16 +30,18 @@ const values = [
 // Chronological product milestones displayed in the "Our Journey" timeline.
 const milestones = [
   { icon: "lightbulb", year: "2024", title: "The Vision", desc: "Frustrated by fragmented WhatsApp chats and manual billing books, we set out to build an all-in-one residential society OS." },
-  { icon: "rocket_launch", year: "2025", title: "Pilot Launch", desc: "Rolled out core automated billing, gate security passes, and complaint tracking across 50 pilot residential societies." },
+  { icon: "rocket_launch", year: "2025", title: "Pilot Launch", desc: "Rolled out core automated billing, gate security passes, and complaint tracking for residential societies." },
   { icon: "domain", year: "2026", title: "Full Platform", desc: "Expanded to amenity bookings, digital ballot polling, society expense ledgers, and multi-society administration." },
 ];
 
-// Headline traction metrics rendered inside the dark emerald stats panel.
+// Qualitative platform highlights rendered inside the dark emerald stats panel.
+// (No adoption/revenue figures are shown — only product commitments already
+// stated across the site, such as zero setup fees and all modules included.)
 const stats = [
-  { num: "500+", label: "Societies Onboarded" },
-  { num: "50k+", label: "Connected Residents" },
-  { num: "99.9%", label: "Platform Uptime" },
-  { num: "4.9/5", label: "App Store Rating" },
+  { icon: "verified", value: "Zero Setup Fees", label: "No hidden charges" },
+  { icon: "apps", value: "All Modules Included", label: "In every plan" },
+  { icon: "payments", value: "Cashfree UPI", label: "Instant collection" },
+  { icon: "support_agent", value: "Dedicated Support", label: "WhatsApp & phone" },
 ];
 
 // Audiences named in the hero story, shown as glass chips under the headline.
@@ -153,7 +155,7 @@ export default function AboutPage() {
               <span className="material-symbols-outlined text-[28px]">apartment</span>
             </span>
             <div className="relative">
-              <h3 className="text-xl font-bold text-white font-display">500+ Societies Transformed</h3>
+              <h3 className="text-xl font-bold text-white font-display">Built to Scale With Every Community</h3>
               <p className="mt-1 text-body-sm leading-relaxed text-white/75">
                 From luxury high-rises to cooperative housing colonies, ResidentOne scales with every community layout.
               </p>
@@ -162,16 +164,19 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Stats panel: deep-emerald floating panel highlighting adoption, uptime, and rating metrics */}
+      {/* Stats panel: deep-emerald floating panel with qualitative platform highlights */}
       <section className="pb-14 md:pb-20">
         <div className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop">
           <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-primary-deep via-[#043C29] to-primary-deep p-8 text-white shadow-[0_24px_60px_rgba(0,35,22,0.18)] md:p-12">
             <div aria-hidden="true" className="pointer-events-none absolute -top-24 right-[10%] h-64 w-64 rounded-full bg-emerald-400/15 blur-3xl" />
             <div className="relative grid grid-cols-2 gap-8 text-center divide-y md:grid-cols-4 md:divide-y-0 md:divide-x divide-white/10">
               {stats.map((s) => (
-                <div key={s.label} className="pt-4 transition-transform duration-200 hover:scale-105 md:pt-0">
-                  <div className="text-[34px] md:text-[48px] font-bold font-display leading-none mb-2">{s.num}</div>
-                  <div className="text-xs uppercase tracking-widest text-emerald-200 font-semibold">{s.label}</div>
+                <div key={s.label} className="flex flex-col items-center pt-4 transition-transform duration-200 hover:scale-105 md:pt-0">
+                  <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-300">
+                    <span className="material-symbols-outlined text-[22px]">{s.icon}</span>
+                  </span>
+                  <div className="font-display text-xl font-bold leading-snug md:text-2xl">{s.value}</div>
+                  <div className="mt-1 text-xs uppercase tracking-widest text-emerald-200 font-semibold">{s.label}</div>
                 </div>
               ))}
             </div>

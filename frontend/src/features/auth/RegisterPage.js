@@ -179,9 +179,9 @@ export default function RegisterPage() {
             <div className="relative z-10 p-10 xl:p-14 2xl:p-16 pt-6">
               <div className="grid grid-cols-3 gap-4 mb-6">
                 {[
-                  { k: "500+", v: "Societies" },
-                  { k: "50k+", v: "Residents" },
-                  { k: "99.9%", v: "Uptime" },
+                  { k: "₹0", v: "Setup Fees" },
+                  { k: "UPI", v: "Cashfree Collection" },
+                  { k: "All", v: "Modules Included" },
                 ].map((s) => (
                   <div
                     key={s.v}
@@ -195,29 +195,17 @@ export default function RegisterPage() {
                 ))}
               </div>
               <div className="bg-white/10 backdrop-blur-xl border border-white/15 rounded-[20px] p-6 xl:p-7">
-                <div className="flex items-center gap-1 mb-3">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <span
-                      key={i}
-                      className="material-symbols-outlined text-amber-400 text-[18px]"
-                      style={{ fontVariationSettings: "'FILL' 1" }}
-                    >
-                      star
-                    </span>
-                  ))}
-                  <span className="ml-2 text-white/70 text-xs font-medium">Loved by secretaries</span>
-                </div>
-                <p className="text-white text-[15px] leading-relaxed font-medium">
-                  “We onboarded 280 flats in a day. The import tool is magic and support
-                  actually answers.”
-                </p>
-                <div className="flex items-center gap-3 mt-5">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white font-bold text-sm">
-                    R
-                  </div>
+                <div className="flex items-center gap-3.5">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10">
+                    <span className="material-symbols-outlined text-white text-[22px]">groups</span>
+                  </span>
                   <div>
-                    <div className="text-white text-sm font-semibold leading-none">Rajesh Kumar</div>
-                    <div className="text-white/60 text-xs mt-1">President, Lotus Elite • 280 flats</div>
+                    <div className="text-white text-sm font-semibold leading-none">
+                      Onboard your whole society
+                    </div>
+                    <div className="text-white/60 text-xs mt-1.5 leading-relaxed">
+                      Import residents or share a secure invite link — billing, visitors, and notices go live from day one.
+                    </div>
                   </div>
                 </div>
               </div>

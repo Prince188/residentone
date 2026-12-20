@@ -160,11 +160,6 @@ const landingSchema = {
     name: "ResidentOne",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web, iOS, Android",
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.9",
-      ratingCount: "2400",
-    },
   },
 };
 
@@ -219,10 +214,8 @@ export default function LandingPage() {
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
                 </span>
-                <span className="text-xs font-semibold text-on-surface tracking-wide flex items-center gap-1.5">
-                  <span>The Operating System for Housing Societies</span>
-                  <span className="text-on-surface-muted">•</span>
-                  <span className="text-primary font-bold">Trusted by 500+ Societies</span>
+                <span className="text-xs font-semibold text-on-surface tracking-wide">
+                  The Operating System for Housing Societies
                 </span>
               </div>
 
@@ -277,13 +270,11 @@ export default function LandingPage() {
 
               {/* Credible Social Proof Strip */}
               <div className="flex items-center gap-3 mt-2 pt-5 border-t border-black/[0.06] w-full justify-center lg:justify-start">
-                <div className="flex items-center gap-1 text-amber-500">
-                  {[...Array(5)].map((_, i) => (
-                    <span key={i} className="material-symbols-outlined text-[17px] fill-current">star</span>
-                  ))}
-                </div>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <span className="material-symbols-outlined text-[19px]">shield_person</span>
+                </span>
                 <div className="text-left text-xs sm:text-body-sm text-on-surface-variant">
-                  <span className="font-bold text-on-surface">4.9 / 5.0</span> • Trusted by Management Committees &amp; RWAs across India
+                  Made for Management Committees &amp; RWAs across India
                 </div>
               </div>
             </div>
@@ -783,21 +774,33 @@ export default function LandingPage() {
             <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-400/10 rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700" />
             
             <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-8 text-center divide-y md:divide-y-0 md:divide-x divide-white/10">
-              <div className="pt-4 md:pt-0 hover:scale-105 transition-transform duration-200">
-                <div className="text-[38px] md:text-[52px] font-bold font-display leading-none mb-2">500+</div>
-                <div className="text-xs uppercase tracking-widest text-emerald-200 font-semibold">Societies Managed</div>
+              <div className="flex flex-col items-center pt-4 md:pt-0 hover:scale-105 transition-transform duration-200">
+                <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-300">
+                  <span className="material-symbols-outlined text-[22px]">verified</span>
+                </span>
+                <div className="font-display text-lg font-bold leading-snug md:text-xl">Zero Setup Fees</div>
+                <div className="mt-1 text-xs uppercase tracking-widest text-emerald-200 font-semibold">No hidden charges</div>
               </div>
-              <div className="pt-4 md:pt-0 hover:scale-105 transition-transform duration-200">
-                <div className="text-[38px] md:text-[52px] font-bold font-display leading-none mb-2">50k+</div>
-                <div className="text-xs uppercase tracking-widest text-emerald-200 font-semibold">Connected Residents</div>
+              <div className="flex flex-col items-center pt-4 md:pt-0 hover:scale-105 transition-transform duration-200">
+                <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-300">
+                  <span className="material-symbols-outlined text-[22px]">apps</span>
+                </span>
+                <div className="font-display text-lg font-bold leading-snug md:text-xl">All Modules Included</div>
+                <div className="mt-1 text-xs uppercase tracking-widest text-emerald-200 font-semibold">In every plan</div>
               </div>
-              <div className="pt-4 md:pt-0 hover:scale-105 transition-transform duration-200">
-                <div className="text-[38px] md:text-[52px] font-bold font-display leading-none mb-2">₹ 15Cr+</div>
-                <div className="text-xs uppercase tracking-widest text-emerald-200 font-semibold">Maintenance Collected</div>
+              <div className="flex flex-col items-center pt-4 md:pt-0 hover:scale-105 transition-transform duration-200">
+                <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-300">
+                  <span className="material-symbols-outlined text-[22px]">payments</span>
+                </span>
+                <div className="font-display text-lg font-bold leading-snug md:text-xl">Cashfree UPI</div>
+                <div className="mt-1 text-xs uppercase tracking-widest text-emerald-200 font-semibold">Instant auto-receipts</div>
               </div>
-              <div className="pt-4 md:pt-0 hover:scale-105 transition-transform duration-200">
-                <div className="text-[38px] md:text-[52px] font-bold font-display leading-none mb-2">99.8%</div>
-                <div className="text-xs uppercase tracking-widest text-emerald-200 font-semibold">Satisfaction Rate</div>
+              <div className="flex flex-col items-center pt-4 md:pt-0 hover:scale-105 transition-transform duration-200">
+                <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-300">
+                  <span className="material-symbols-outlined text-[22px]">support_agent</span>
+                </span>
+                <div className="font-display text-lg font-bold leading-snug md:text-xl">Dedicated Onboarding</div>
+                <div className="mt-1 text-xs uppercase tracking-widest text-emerald-200 font-semibold">WhatsApp &amp; phone support</div>
               </div>
             </div>
           </div>
@@ -861,7 +864,7 @@ export default function LandingPage() {
               Ready to <span className="text-gradient-emerald">modernize</span> your residential community?
             </h2>
             <p className="text-body-md md:text-body-lg text-on-surface-variant max-w-xl mt-4 leading-relaxed">
-              Join hundreds of progressive societies standardizing their billing, security, and community operations with ResidentOne.
+              Bring your billing, security, and community operations into one calm dashboard with ResidentOne.
             </p>
             <div className="flex flex-col sm:flex-row gap-3.5 mt-8 w-full sm:w-auto">
               <Link

@@ -418,7 +418,7 @@ export default function Navbar() {
             </button>
             <p className="text-center text-xs text-on-surface-variant mt-4 flex items-center justify-center gap-1.5">
               <span className="material-symbols-outlined text-[15px] text-primary">verified_user</span>
-              Trusted by 500+ societies
+              Zero setup fees · All modules included
             </p>
           </div>
         </div>
