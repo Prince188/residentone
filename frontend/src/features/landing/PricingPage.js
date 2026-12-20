@@ -1,26 +1,23 @@
 /**
  * @file PricingPage.js
- * @description Interactive custom-quote configurator for residential societies.
- * Lets visitors choose their unit count, optionally enter their society name,
- * and pick a subscription duration from `BILLING_DURATIONS` before launching a
- * pre-filled WhatsApp quote request.
- *
- * Layout: the unit configurator lives inside the hero panel beside the headline;
- * duration is chosen with segmented duration cards that drive a wide plan
- * summary card (features checklist beside the quote CTA).
+ * @description Custom-quote page for residential societies. Visitors pick a
+ * subscription duration, review the plan summary, and click "Get Instant
+ * Quote" to open a popup form (society name, city, state, unit count, and
+ * optional contact details). Submitting opens a WhatsApp deep link to sales
+ * with all of those details pre-filled in the message.
  *
  * SEO & Schema:
  * - Renders `<SEO>` with canonical path `/pricing` and a `Product` JSON-LD
  *   schema (`pricingSchema`) enumerating the four subscription duration offers.
  *
  * State & User Flows:
- * - `billing`: active duration key (`"semi_annual" | "yearly" | "24months" | "36months"`).
- * - `units`: configured residential unit count (default `150`; stepper 1–2000,
- *   range slider 1–1000).
- * - `societyName`: optional label interpolated into the WhatsApp message body.
+ * - `billing`: active duration key (`"semi_annual" | "yearly" | "24months" | "36months"`),
+ *   chosen with the duration cards and reflected in the plan summary + quote popup.
+ * - `quoteOpen` / `quoteForm`: quote popup visibility and its society/contact
+ *   fields, submitted as a composed WhatsApp message to the sales number.
  * - Also exports `INCLUDED_FEATURES` so other views can reuse the feature list.
  */
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 import { BILLING_DURATIONS } from "../../lib/societies";
@@ -39,6 +36,25 @@ export const INCLUDED_FEATURES = [
 
 // Sales WhatsApp number in E.164 digits without the leading "+" for `wa.me` links.
 const WHATSAPP_NUMBER = "919106269655";
+
+// Steps shown in the hero card explaining the quote popup flow.
+const quoteSteps = [
+  {
+    icon: "edit_note",
+    title: "Tell us about your society",
+    desc: "Society name, city, state, and number of units.",
+  },
+  {
+    icon: "schedule",
+    title: "Pick a duration below",
+    desc: "6 months to 3 years — with 4 bonus months on the longest plan.",
+  },
+  {
+    icon: "chat",
+    title: "Get your quote on WhatsApp",
+    desc: "Your details arrive pre-filled in one message to our team.",
+  },
+];
 
 // JSON-LD Product schema advertising ResidentOne's four billing duration offers.
 const pricingSchema = {
@@ -75,20 +91,39 @@ const pricingSchema = {
   ],
 };
 
+// Baseline empty quote-popup payload, reused to reset the form after sending.
+const INITIAL_QUOTE_FORM = {
+  societyName: "",
+  city: "",
+  state: "",
+  units: "",
+  contactName: "",
+  phone: "",
+};
+
 export default function PricingPage() {
   const [billing, setBilling] = useState("yearly"); // "semi_annual" | "yearly" | "24months" | "36months"
-  const [units, setUnits] = useState(150);
-  const [societyName, setSocietyName] = useState("");
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quoteForm, setQuoteForm] = useState(INITIAL_QUOTE_FORM);
 
-  // Build a URL-encoded `wa.me` deep link containing the user's selected unit
-  // count, subscription duration label, and optional society name so sales
-  // receives full quote context on the first message.
-  const buildWhatsAppUrl = (planLabel) => {
-    const cleanSociety = societyName.trim();
-    const message = cleanSociety
-      ? `Hi ResidentOne team, I would like to get an instant quote for ${cleanSociety} (~${units} units, ${planLabel}).`
-      : `Hi ResidentOne team, I would like to get an instant quote for our residential society (~${units} units, ${planLabel}).`;
-    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  // Lock background scrolling and allow Escape to dismiss while the popup is open.
+  useEffect(() => {
+    if (!quoteOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setQuoteOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [quoteOpen]);
+
+  // Keep every quote popup input controlled via its `name` attribute.
+  const handleQuoteChange = (e) => {
+    setQuoteForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
   // Display copy and highlight bullets keyed by billing duration ID.
@@ -155,6 +190,30 @@ export default function PricingPage() {
   const selectedDuration =
     BILLING_DURATIONS.find((d) => d.id === billing) || BILLING_DURATIONS[1];
 
+  // Compose the full quote request (society, location, size, duration, and any
+  // contact details provided) and open it as a pre-filled WhatsApp message to
+  // the sales number, then close the popup.
+  const handleQuoteSubmit = (e) => {
+    e.preventDefault();
+    const lines = [
+      "Hi ResidentOne team, I would like to get an instant quote for our residential society.",
+      "",
+      `Society: ${quoteForm.societyName.trim()}`,
+      `City: ${quoteForm.city.trim()}`,
+      `State: ${quoteForm.state.trim()}`,
+      `Units: ${quoteForm.units.trim()}`,
+      `Duration: ${selectedPlan.waLabel}`,
+    ];
+    if (quoteForm.contactName.trim()) lines.push(`Contact Person: ${quoteForm.contactName.trim()}`);
+    if (quoteForm.phone.trim()) lines.push(`Phone / WhatsApp: ${quoteForm.phone.trim()}`);
+
+    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+    setQuoteOpen(false);
+  };
+
+  const quoteLabelClass = "block text-[11px] font-bold uppercase tracking-wider text-on-surface-muted mb-1.5";
+
   return (
     <main className="flex-grow bg-surface">
       <SEO
@@ -170,7 +229,7 @@ export default function PricingPage() {
         schema={pricingSchema}
       />
 
-      {/* Hero panel: headline + trust anchors beside the unit configurator card */}
+      {/* Hero panel: headline + trust anchors beside the how-quotes-work card */}
       <section className="relative overflow-hidden pt-28 pb-10 md:pt-36 md:pb-14">
         <div aria-hidden="true" className="pointer-events-none absolute -top-16 right-[12%] h-80 w-80 rounded-full bg-primary/[0.07] blur-[90px]" />
         <div aria-hidden="true" className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-emerald-300/[0.12] blur-[100px]" />
@@ -206,81 +265,40 @@ export default function PricingPage() {
               </div>
             </div>
 
-            {/* Unit Selector Configurator: stepper (1–2000), slider (1–1000), and optional society name */}
+            {/* How quotes work: three steps into the quote popup */}
             <div className="rounded-[24px] border border-black/[0.06] bg-white p-6 shadow-[0_16px_40px_rgba(0,35,22,0.08)] lg:col-span-5">
-              <div className="flex items-center justify-between gap-3 mb-4">
-                <span className="text-xs font-bold uppercase tracking-wider text-on-surface-muted">
-                  Number of Residential Units
+              <p className="text-xs font-bold uppercase tracking-wider text-on-surface-muted">
+                How quotes work
+              </p>
+              <ol className="mt-5 space-y-4">
+                {quoteSteps.map((step, i) => (
+                  <li key={step.title} className="flex items-start gap-3.5">
+                    <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                      <span className="material-symbols-outlined text-[20px]">{step.icon}</span>
+                      <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-white">
+                        {i + 1}
+                      </span>
+                    </span>
+                    <span>
+                      <span className="block text-body-sm font-bold text-on-surface">{step.title}</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-on-surface-variant">{step.desc}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <button
+                type="button"
+                onClick={() => setQuoteOpen(true)}
+                className="ios-btn-primary group mt-6 w-full cursor-pointer px-6 py-3.5 text-body-sm shadow-[0_4px_16px_rgba(0,105,72,0.25)]"
+              >
+                <span>Get Instant Quote</span>
+                <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-1">
+                  arrow_forward
                 </span>
-                <span className="inline-flex shrink-0 items-center rounded-full border border-primary/15 bg-primary-light px-2.5 py-1 text-[11px] font-bold text-primary">
-                  {units} units
-                </span>
-              </div>
-
-              <div className="flex items-center justify-center gap-4 mb-3">
-                <button
-                  type="button"
-                  aria-label="Decrease units"
-                  className="w-10 h-10 rounded-full border border-black/[0.1] bg-surface-container text-xl font-semibold cursor-pointer flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                  onClick={() => setUnits((u) => Math.max(1, u > 10 ? u - 10 : u - 1))}
-                  disabled={units <= 1}
-                >
-                  −
-                </button>
-                <div className="text-[34px] font-bold text-primary min-w-[90px] text-center font-display">
-                  {units}
-                </div>
-                <button
-                  type="button"
-                  aria-label="Increase units"
-                  className="w-10 h-10 rounded-full border border-black/[0.1] bg-surface-container text-xl font-semibold cursor-pointer flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                  onClick={() => setUnits((u) => Math.min(2000, u < 10 ? u + 1 : u + 10))}
-                  disabled={units >= 2000}
-                >
-                  +
-                </button>
-              </div>
-
-              <div className="px-2">
-                <input
-                  type="range"
-                  min="1"
-                  max="1000"
-                  step="1"
-                  value={Math.min(units, 1000)}
-                  onChange={(e) => setUnits(Number(e.target.value))}
-                  className="w-full h-2 bg-surface-container rounded-lg appearance-none cursor-pointer accent-primary"
-                />
-                <div className="flex justify-between text-xs text-on-surface-muted mt-2">
-                  <span>No min (1+ units)</span>
-                  <span>Tailored per-unit plan</span>
-                  <span>1,000+ units</span>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-4 border-t border-black/[0.06] text-left">
-                <label
-                  htmlFor="quoteSocietyName"
-                  className="block text-[11px] font-semibold uppercase tracking-wider text-on-surface-muted mb-1.5"
-                >
-                  Society Name (Optional)
-                </label>
-                <input
-                  id="quoteSocietyName"
-                  type="text"
-                  value={societyName}
-                  onChange={(e) => setSocietyName(e.target.value)}
-                  placeholder="e.g. Green Valley Residency"
-                  className="ios-input text-sm"
-                />
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-black/[0.06] text-xs">
-                <span className="text-emerald-700 font-semibold flex items-center justify-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px]">check_circle</span>
-                  Configured for {units} units · All platform modules unlocked
-                </span>
-              </div>
+              </button>
+              <p className="mt-3 text-center text-[11px] text-on-surface-muted">
+                No payment now — just share your society details.
+              </p>
             </div>
           </div>
         </div>
@@ -298,7 +316,7 @@ export default function PricingPage() {
             </span>
           </div>
 
-          {/* Duration selector cards: replace the plain dropdown */}
+          {/* Duration selector cards */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 max-w-5xl mx-auto mb-8" role="group" aria-label="Subscription duration">
             {BILLING_DURATIONS.map((d) => {
               const isActive = billing === d.id;
@@ -379,9 +397,6 @@ export default function PricingPage() {
                     · {selectedPlan.period}
                   </span>
                 </div>
-                <div className="text-xs text-primary font-bold mt-2">
-                  Tailored for {units} residential units
-                </div>
                 <div className="mt-3 mb-6 space-y-1.5 bg-surface-container-low p-3 rounded-xl border border-black/[0.05]">
                   {selectedPlan.highlights.map((h) => (
                     <div key={h} className="text-[12px] text-on-surface-variant flex items-center gap-1.5">
@@ -391,15 +406,14 @@ export default function PricingPage() {
                   ))}
                 </div>
 
-                <a
-                  href={buildWhatsAppUrl(selectedPlan.waLabel)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group w-full py-3.5 px-4 rounded-full text-body-sm font-semibold text-center no-underline transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 bg-primary text-white shadow-[0_4px_16px_rgba(0,105,72,0.25)] hover:bg-primary-hover"
+                <button
+                  type="button"
+                  onClick={() => setQuoteOpen(true)}
+                  className="group w-full py-3.5 px-4 rounded-full text-body-sm font-semibold text-center transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 bg-primary text-white shadow-[0_4px_16px_rgba(0,105,72,0.25)] hover:bg-primary-hover cursor-pointer"
                 >
                   <span>Get Instant Quote on WhatsApp</span>
                   <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-1">arrow_forward</span>
-                </a>
+                </button>
               </div>
 
               {/* Right: everything included, as a two-column checklist */}
@@ -435,6 +449,148 @@ export default function PricingPage() {
           </div>
         </div>
       </section>
+
+      {/* Quote popup: collects society details, then sends them as one WhatsApp message */}
+      {quoteOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-inverse-surface/40 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+          onClick={() => setQuoteOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Get an instant quote"
+        >
+          <div
+            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] border border-black/[0.06] bg-white p-6 shadow-[0_24px_60px_rgba(0,35,22,0.25)] animate-fade-slide-up sm:p-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                  <span className="material-symbols-outlined text-[22px]">chat</span>
+                </span>
+                <div>
+                  <h2 className="text-xl font-bold leading-tight text-on-surface font-display">
+                    Get Your Instant Quote
+                  </h2>
+                  <p className="mt-0.5 text-xs font-semibold text-primary">
+                    {selectedPlan.name}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuoteOpen(false)}
+                aria-label="Close quote form"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/[0.08] bg-white text-on-surface-variant transition-all hover:bg-surface-container active:scale-95"
+              >
+                <span className="material-symbols-outlined text-[19px]">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleQuoteSubmit} className="mt-6 space-y-4">
+              <div>
+                <label className={quoteLabelClass} htmlFor="quoteSocietyName">Society Name</label>
+                <input
+                  id="quoteSocietyName"
+                  name="societyName"
+                  type="text"
+                  autoFocus
+                  required
+                  placeholder="e.g. Green Valley Residency"
+                  value={quoteForm.societyName}
+                  onChange={handleQuoteChange}
+                  className="ios-input"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={quoteLabelClass} htmlFor="quoteCity">City</label>
+                  <input
+                    id="quoteCity"
+                    name="city"
+                    type="text"
+                    required
+                    placeholder="e.g. Surat"
+                    value={quoteForm.city}
+                    onChange={handleQuoteChange}
+                    className="ios-input"
+                  />
+                </div>
+                <div>
+                  <label className={quoteLabelClass} htmlFor="quoteState">State</label>
+                  <input
+                    id="quoteState"
+                    name="state"
+                    type="text"
+                    required
+                    placeholder="e.g. Gujarat"
+                    value={quoteForm.state}
+                    onChange={handleQuoteChange}
+                    className="ios-input"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className={quoteLabelClass} htmlFor="quoteUnits">Number of Units</label>
+                <input
+                  id="quoteUnits"
+                  name="units"
+                  type="number"
+                  min="1"
+                  step="1"
+                  inputMode="numeric"
+                  required
+                  placeholder="e.g. 150"
+                  value={quoteForm.units}
+                  onChange={handleQuoteChange}
+                  className="ios-input"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={quoteLabelClass} htmlFor="quoteContactName">Your Name (Optional)</label>
+                  <input
+                    id="quoteContactName"
+                    name="contactName"
+                    type="text"
+                    placeholder="e.g. Rahul Sharma"
+                    value={quoteForm.contactName}
+                    onChange={handleQuoteChange}
+                    className="ios-input"
+                  />
+                </div>
+                <div>
+                  <label className={quoteLabelClass} htmlFor="quotePhone">Phone / WhatsApp (Optional)</label>
+                  <input
+                    id="quotePhone"
+                    name="phone"
+                    type="tel"
+                    placeholder="e.g. 98XXX XXXXX"
+                    value={quoteForm.phone}
+                    onChange={handleQuoteChange}
+                    className="ios-input"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="ios-btn-primary group w-full cursor-pointer px-6 py-3.5 text-body-sm shadow-[0_4px_16px_rgba(0,105,72,0.25)]"
+              >
+                <span className="material-symbols-outlined text-[18px]">chat</span>
+                <span>Send Details on WhatsApp</span>
+                <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-1">arrow_forward</span>
+              </button>
+              <p className="text-center text-[11px] leading-relaxed text-on-surface-muted">
+                You'll be redirected to WhatsApp with these details pre-filled in one message to our team.
+              </p>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
