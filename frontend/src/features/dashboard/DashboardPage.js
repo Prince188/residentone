@@ -2596,10 +2596,10 @@ export default function DashboardPage() {
 
       {/* 📦 Resident Parcel Waiting at Gate Banner */}
       {!isLocked && waitingParcels.length > 0 && (
-        <div className="rounded-2xl border-2 border-primary/40 bg-gradient-to-r from-primary/10 via-surface-container-lowest to-surface-container-lowest p-4 sm:p-5 shadow-sm space-y-3 animate-in fade-in zoom-in-95 duration-200">
+        <div className="rounded-[24px] border-2 border-primary/40 bg-gradient-to-r from-primary/10 via-surface-container-lowest to-surface-container-lowest p-4 sm:p-5 shadow-sm space-y-3 animate-in fade-in zoom-in-95 duration-200">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/60 pb-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary shadow-xs">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-on-primary shadow-xs">
                 <span className="material-symbols-outlined text-[24px]">package_2</span>
               </div>
               <div>
@@ -2630,7 +2630,7 @@ export default function DashboardPage() {
               return (
                 <div
                   key={p._id || p.id}
-                  className="rounded-xl border border-outline-variant/80 bg-surface-container-low p-3.5 shadow-xs flex items-center justify-between gap-3"
+                  className="rounded-2xl border border-black/[0.06] bg-white p-3.5 shadow-2xs flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -2646,7 +2646,7 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  <div className="rounded-xl bg-surface-container-lowest border border-primary/30 px-3 py-1.5 text-center shadow-inner shrink-0">
+                  <div className="rounded-2xl bg-surface-container-lowest border border-primary/30 px-3 py-1.5 text-center shadow-inner shrink-0">
                     <span className="block text-[9px] font-bold uppercase text-outline">Pickup PIN</span>
                     <span className="font-mono text-title-sm font-black text-primary tracking-wider">{pin}</span>
                   </div>
@@ -2660,7 +2660,7 @@ export default function DashboardPage() {
       {!isLocked && maintenanceAlert && (
         <Link
           to="/maintenance"
-          className={`group flex items-center gap-3 rounded-xl border px-4 py-3.5 no-underline shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+          className={`group flex items-center gap-3 rounded-[20px] border px-4 py-3.5 no-underline shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md ${
             maintenanceAlert.overdue
               ? "border-red-200 bg-red-50 hover:bg-red-100"
               : "border-amber-200 bg-amber-50 hover:bg-amber-100"
@@ -2716,7 +2716,7 @@ export default function DashboardPage() {
           <SectionTitle>Recent Notices</SectionTitle>
           <Link
             to="/notices"
-            className="group inline-flex items-center gap-1 rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1.5 text-label-sm font-medium text-primary no-underline transition-colors hover:bg-secondary-fixed sm:text-label-md"
+            className="group inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-label-sm font-semibold text-primary shadow-2xs no-underline transition-all duration-200 hover:border-primary/30 hover:shadow-[0_8px_20px_rgba(0,35,22,0.08)] sm:text-label-md"
           >
             View all
             <span className="material-symbols-outlined text-[15px] transition-transform duration-200 group-hover:translate-x-0.5">
@@ -2727,13 +2727,13 @@ export default function DashboardPage() {
         <div className="mt-3 space-y-2.5 sm:space-y-3">
           {noticesQuery.isLoading &&
             Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className="h-16 animate-pulse rounded-xl bg-surface-container-high" />
+              <div key={i} className="h-16 animate-pulse rounded-[20px] bg-surface-container-high" />
             ))}
           {recentNotices.map((notice, index) => (
             <NoticeItem key={notice.id} {...notice} featured={index === 0} />
           ))}
           {noticesQuery.isSuccess && recentNotices.length === 0 && (
-            <div className="rounded-xl border border-dashed border-outline-variant bg-surface-container-low p-8 text-center text-body-sm text-on-surface-variant">
+            <div className="rounded-[24px] border border-dashed border-outline-variant bg-white p-8 text-center text-body-sm text-on-surface-variant">
               No notices yet.
               {isAdmin && (
                 <Link to="/notices/new" className="ml-1 text-primary hover:underline">
