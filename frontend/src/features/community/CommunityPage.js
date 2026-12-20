@@ -500,35 +500,35 @@ export default function CommunityPage() {
 
       {/* Notice Detail Modal */}
       {selectedNotice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setSelectedNotice(null)}>
-          <div className="w-full max-w-xl rounded-2xl bg-surface-container-lowest p-6 shadow-xl space-y-4 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-outline-variant pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" onClick={() => setSelectedNotice(null)}>
+          <div className="w-full max-w-xl rounded-[24px] border border-black/[0.06] bg-white p-6 shadow-[0_24px_60px_rgba(0,35,22,0.25)] space-y-4 max-h-[85vh] overflow-y-auto animate-fade-slide-up" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-black/[0.06] pb-3">
               <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary capitalize">
                 {selectedNotice.category || "Notice"}
               </span>
               <button
                 onClick={() => setSelectedNotice(null)}
-                className="rounded-lg p-1 text-on-surface-variant hover:bg-surface-container"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/[0.08] bg-white text-on-surface-variant transition-all hover:bg-surface-container active:scale-95"
               >
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
 
             <div>
-              <h2 className="text-xl font-bold text-on-surface">{selectedNotice.title}</h2>
+              <h2 className="font-display text-xl font-bold text-on-surface">{selectedNotice.title}</h2>
               <p className="text-xs text-on-surface-variant mt-1">
                 Posted by {selectedNotice.postedByName || selectedNotice.author?.name || "Society Admin"} · {timeAgo(selectedNotice.createdAt)}
               </p>
             </div>
 
-            <div className="text-sm text-on-surface leading-relaxed whitespace-pre-line border-t border-b border-outline-variant py-4">
+            <div className="text-sm text-on-surface leading-relaxed whitespace-pre-line border-t border-b border-black/[0.06] py-4">
               {selectedNotice.content}
             </div>
 
             <div className="flex justify-end">
               <button
                 onClick={() => setSelectedNotice(null)}
-                className="rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary hover:bg-primary/90"
+                className="cursor-pointer rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(0,105,72,0.25)] transition-all hover:bg-primary-hover active:scale-[0.97]"
               >
                 Close
               </button>
