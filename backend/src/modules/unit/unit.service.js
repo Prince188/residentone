@@ -1145,7 +1145,10 @@ class UnitService {
 
     const { FamilyMember } = require("../family-member/family-member.model");
 
-    // Fetch units and family members in parallel
+    // Fetch units and family members in parallel.
+    // Intentionally UNPAGINATED: unlike the directory listing (page/limit), the
+    // Excel export must include every active unit in the society, filtered only
+    // by the requested occupancy option below. Do not add skip/limit here.
     const [units, familyMembers] = await Promise.all([
       Unit.find({ societyId, isActive: true })
         .populate("ownerId", "name phone email vehicles")

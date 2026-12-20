@@ -606,7 +606,7 @@ export default function ManageHousesPage() {
             </div>
 
             <p className="mt-3 text-body-sm text-on-surface-variant">
-              Choose which units you want to export. The downloaded spreadsheet includes flat numbers, resident details, phone numbers, vehicles, and registered family members.
+              Choose which units you want to export. Exports cover all units across every page — not just the page you're viewing. The spreadsheet includes flat numbers, resident details, phone numbers, vehicles, and registered family members.
             </p>
 
             <div className="mt-5 space-y-3">
@@ -617,7 +617,7 @@ export default function ManageHousesPage() {
                 className="flex w-full items-center justify-between rounded-xl border border-outline-variant/80 bg-surface-container-low/40 p-3.5 text-left hover:border-emerald-600 hover:bg-emerald-50/50 transition-all cursor-pointer group disabled:opacity-50"
               >
                 <div>
-                  <p className="text-body-md font-bold text-on-surface group-hover:text-emerald-800">All Houses ({houses.length})</p>
+                  <p className="text-body-md font-bold text-on-surface group-hover:text-emerald-800">All Houses ({totalUnits})</p>
                   <p className="text-body-xs text-on-surface-variant">Complete society housing directory including vacant units</p>
                 </div>
                 <span className="material-symbols-outlined text-[20px] text-outline group-hover:text-emerald-700">
