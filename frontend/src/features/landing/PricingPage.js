@@ -460,7 +460,7 @@ export default function PricingPage() {
           aria-label="Get an instant quote"
         >
           <div
-            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] border border-black/[0.06] bg-white p-6 shadow-[0_24px_60px_rgba(0,35,22,0.25)] animate-fade-slide-up sm:p-8"
+            className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-[28px] border border-black/[0.06] bg-white p-6 shadow-[0_24px_60px_rgba(0,35,22,0.25)] animate-fade-slide-up sm:p-8"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
