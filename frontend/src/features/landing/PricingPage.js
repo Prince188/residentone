@@ -549,6 +549,30 @@ export default function PricingPage() {
                 />
               </div>
 
+              <div>
+                <label className={quoteLabelClass} htmlFor="quoteDuration">Subscription Duration</label>
+                <div className="relative">
+                  <select
+                    id="quoteDuration"
+                    name="duration"
+                    value={billing}
+                    onChange={(e) => setBilling(e.target.value)}
+                    className="ios-input appearance-none pr-10 cursor-pointer"
+                  >
+                    {BILLING_DURATIONS.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.extraMonths > 0
+                          ? `${d.fullName} — +${d.extraMonths} Months Extra Offer (${d.totalMonths} Mos Total)`
+                          : d.fullName}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-on-surface-variant">
+                    <span className="material-symbols-outlined text-[20px]">expand_more</span>
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className={quoteLabelClass} htmlFor="quoteContactName">Your Name (Optional)</label>
