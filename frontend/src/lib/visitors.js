@@ -61,7 +61,8 @@ export const verifyParcelPickupCode = (parcelCode) =>
   api.post("/visitors/parcels/verify-pickup", { parcelCode });
 
 /** Marks a gate parcel as collected by the resident or authorized person. */
-export const collectGateParcel = (id) => api.post(`/visitors/parcels/${id}/collect`);
+export const collectGateParcel = (id, parcelCode) =>
+  api.post(`/visitors/parcels/${id}/collect`, parcelCode ? { parcelCode } : {});
 
 /**
  * Extracts a readable message from an API or generic Error object,

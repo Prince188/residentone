@@ -17,6 +17,30 @@ function generateParcelCode() {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
+function redactParcelPin(record) {
+  if (!record || typeof record !== "object") return record;
+  const clone = { ...record };
+  if (clone.parcelDetails) {
+    clone.parcelDetails = { ...clone.parcelDetails };
+    delete clone.parcelDetails.parcelCode;
+  }
+  if (clone.status === "left_at_gate" || clone.parcelDetails?.isParcel) {
+    delete clone.passcode;
+  }
+  return clone;
+}
+
+function redactVisitorPasscode(record) {
+  if (!record || typeof record !== "object") return record;
+  const clone = { ...record };
+  delete clone.passcode;
+  if (clone.parcelDetails) {
+    clone.parcelDetails = { ...clone.parcelDetails };
+    delete clone.parcelDetails.parcelCode;
+  }
+  return clone;
+}
+
 class VisitorService {
   async canManageVisitors(societyId, membership, guardUserId = null) {
     const targetUserId = guardUserId || membership?.userId;
@@ -150,10 +174,14 @@ class VisitorService {
       .populate("societyId", "name address city")
       .lean();
 
-    // Broadcast real-time event to society gate
+    // Broadcast real-time event to society gate (redacting 6-digit passcode from society room)
     try {
-      emitToSociety(societyId, "visitor:pre_approved", populated);
-      emitToSociety(societyId, "visitor:change", populated);
+      const societyPayload = redactVisitorPasscode(populated);
+      emitToSociety(societyId, "visitor:pre_approved", societyPayload);
+      emitToSociety(societyId, "visitor:change", societyPayload);
+      if (userId) {
+        emitToUser(String(userId), "visitor:pre_approved", populated);
+      }
     } catch (_) {}
 
     try {
@@ -252,8 +280,8 @@ class VisitorService {
         emitToUser(uid, "visitor:approval_request", populated);
         emitToUser(uid, "visitor:change", populated);
       });
-      // General update for list query invalidation across society (without ringing modal)
-      emitToSociety(societyId, "visitor:change", populated);
+      // General update for list query invalidation across society (without ringing modal or passcodes)
+      emitToSociety(societyId, "visitor:change", redactVisitorPasscode(populated));
     } catch (_) {}
 
     // Send in-app notification to all house residents
@@ -277,20 +305,19 @@ class VisitorService {
       }
     } catch (_) {}
 
-    return populated;
+    return redactVisitorPasscode(populated);
   }
 
   async respondApproval(societyId, visitorId, residentUserId, membership, action) {
     const visitor = await Visitor.findOne({ _id: visitorId, societyId });
     if (!visitor) throw new AppError("Visitor request not found", 404);
 
-    const myUnitIds = await this.getMyUnitIds(membership);
-    const canManage = await this.canManageVisitors(societyId, membership);
+    const myUnitIds = await this.getMyUnitIds(membership, residentUserId, societyId);
     const isHost = String(visitor.hostUserId) === String(residentUserId);
     const isUnitResident = myUnitIds.includes(String(visitor.unitId));
 
-    if (!canManage && !isHost && !isUnitResident) {
-      throw new AppError("You do not have permission to approve/deny visitors for this house", 403);
+    if (!isHost && !isUnitResident) {
+      throw new AppError("Only a resident of this house can approve/deny visitors", 403);
     }
 
     const normAction = String(action || "").toLowerCase().trim();
@@ -328,18 +355,19 @@ class VisitorService {
 
     // Broadcast real-time response to Gate Guards & Residents
     try {
-      emitToSociety(societyId, "visitor:approval_response", populated);
-      emitToSociety(societyId, "visitor:change", populated);
+      const societyPayload = redactVisitorPasscode(populated);
+      emitToSociety(societyId, "visitor:approval_response", societyPayload);
+      emitToSociety(societyId, "visitor:change", societyPayload);
       if (visitor.passType === "walk_in" && (normAction === "approve" || normAction === "approved")) {
         const guardId = visitor.checkedInBy
           ? String(visitor.checkedInBy._id || visitor.checkedInBy)
           : null;
         if (guardId) {
           // Direct modal popup alert ONLY to the specific guard who logged the walk-in
-          emitToUser(guardId, "visitor:walkin_approved", populated);
+          emitToUser(guardId, "visitor:walkin_approved", societyPayload);
         } else {
           // Fallback if no specific guard ID was recorded
-          emitToSociety(societyId, "visitor:walkin_approved", populated);
+          emitToSociety(societyId, "visitor:walkin_approved", societyPayload);
         }
       }
       if (visitor.hostUserId) {
@@ -370,6 +398,7 @@ class VisitorService {
 
     const now = new Date();
     const isExpired = new Date(visitor.validUntil) < now;
+    const isNotYetActive = visitor.validFrom ? new Date(visitor.validFrom) > now : false;
     const isInside = visitor.status === "inside";
     const isApproved = visitor.status === "approved";
     const isCheckedOut = visitor.status === "checked_out";
@@ -377,10 +406,11 @@ class VisitorService {
     return {
       visitor,
       isExpired,
+      isNotYetActive,
       isInside,
       isApproved,
       isCheckedOut,
-      isValid: !isExpired && isApproved,
+      isValid: !isExpired && !isNotYetActive && isApproved,
     };
   }
 
@@ -405,6 +435,32 @@ class VisitorService {
       throw new AppError("This visitor was rejected by the resident", 400);
     }
 
+    if (visitor.status === "pending_approval") {
+      throw new AppError("This visitor is still waiting for resident approval", 400);
+    }
+
+    if (visitor.status === "left_at_gate") {
+      throw new AppError("This entry is marked as a parcel left at gate, not a visitor check-in", 400);
+    }
+
+    if (visitor.status === "expired") {
+      throw new AppError("This visitor pass has expired or been cancelled", 400);
+    }
+
+    if (visitor.status !== "approved") {
+      throw new AppError(`Visitor cannot be checked in with status '${visitor.status}'`, 400);
+    }
+
+    const now = new Date();
+    if (visitor.validFrom && new Date(visitor.validFrom) > now) {
+      throw new AppError("This visitor pass is not active yet", 400);
+    }
+    if (visitor.validUntil && new Date(visitor.validUntil) < now) {
+      visitor.status = "expired";
+      await visitor.save();
+      throw new AppError("This visitor pass has expired", 400);
+    }
+
     visitor.status = "inside";
     visitor.checkInTime = new Date();
     visitor.checkedInBy = guardUserId;
@@ -416,10 +472,11 @@ class VisitorService {
       .populate("checkedInBy", "name")
       .lean();
 
-    // Broadcast socket event
+    // Broadcast socket event (redacted for society room, full for host)
+    const guardSafePopulated = redactVisitorPasscode(populated);
     try {
-      emitToSociety(societyId, "visitor:checked_in", populated);
-      emitToSociety(societyId, "visitor:change", populated);
+      emitToSociety(societyId, "visitor:checked_in", guardSafePopulated);
+      emitToSociety(societyId, "visitor:change", guardSafePopulated);
       if (visitor.hostUserId) {
         emitToUser(String(visitor.hostUserId), "visitor:checked_in", populated);
       }
@@ -437,7 +494,7 @@ class VisitorService {
       });
     } catch (_) {}
 
-    return populated;
+    return guardSafePopulated;
   }
 
   async checkOut(societyId, guardUserId, membership, visitorId, notes) {
@@ -461,16 +518,17 @@ class VisitorService {
       .populate("checkedOutBy", "name")
       .lean();
 
-    // Broadcast socket event
+    // Broadcast socket event (redacted for society room, full for host)
+    const guardSafePopulated = redactVisitorPasscode(populated);
     try {
-      emitToSociety(societyId, "visitor:checked_out", populated);
-      emitToSociety(societyId, "visitor:change", populated);
+      emitToSociety(societyId, "visitor:checked_out", guardSafePopulated);
+      emitToSociety(societyId, "visitor:change", guardSafePopulated);
       if (visitor.hostUserId) {
         emitToUser(String(visitor.hostUserId), "visitor:checked_out", populated);
       }
     } catch (_) {}
 
-    return populated;
+    return guardSafePopulated;
   }
 
   async cancelPass(societyId, userId, membership, visitorId) {
@@ -495,8 +553,8 @@ class VisitorService {
   }
 
   async list(societyId, userId, membership, query) {
-    const canManage = await this.canManageVisitors(societyId, membership);
-    const myUnitIds = await this.getMyUnitIds(membership);
+    const canManage = await this.canManageVisitors(societyId, membership, userId);
+    const myUnitIds = await this.getMyUnitIds(membership, userId, societyId);
 
     const filter = { societyId };
 
@@ -535,16 +593,17 @@ class VisitorService {
 
     if (query.search) {
       const rx = new RegExp(query.search.trim(), "i");
+      const searchFields = [
+        { name: rx },
+        { phone: rx },
+        { company: rx },
+        { vehicleNumber: rx },
+      ];
+      if (!canManage) {
+        searchFields.push({ passcode: rx });
+      }
       filter.$and = filter.$and || [];
-      filter.$and.push({
-        $or: [
-          { name: rx },
-          { phone: rx },
-          { company: rx },
-          { vehicleNumber: rx },
-          { passcode: rx },
-        ],
-      });
+      filter.$and.push({ $or: searchFields });
     }
 
     const page = Number(query.page) || 1;
@@ -565,8 +624,22 @@ class VisitorService {
       Visitor.countDocuments(filter),
     ]);
 
+    const safeItems = canManage
+      ? items.map((item) => {
+          const itemUnitId = String(item.unitId?._id || item.unitId || "");
+          const itemHostId = String(item.hostUserId?._id || item.hostUserId || "");
+          const isOwn =
+            (itemUnitId && myUnitIds.includes(itemUnitId)) ||
+            (userId && itemHostId === String(userId));
+          if (!isOwn) {
+            return redactVisitorPasscode(item);
+          }
+          return item;
+        })
+      : items;
+
     return {
-      items,
+      items: safeItems,
       pagination: {
         page,
         limit,
@@ -750,14 +823,15 @@ class VisitorService {
       if (m.userId) targetUserIds.add(String(m.userId));
     });
 
-    // Broadcast real-time socket events
+    // Broadcast real-time socket events (residents get PIN; society room gets redacted payload)
     try {
       targetUserIds.forEach((uid) => {
         emitToUser(uid, "parcel:new", populated);
         emitToUser(uid, "visitor:change", populated);
       });
-      emitToSociety(societyId, "parcel:change", populated);
-      emitToSociety(societyId, "visitor:change", populated);
+      const societyPayload = redactParcelPin(populated);
+      emitToSociety(societyId, "parcel:change", societyPayload);
+      emitToSociety(societyId, "visitor:change", societyPayload);
     } catch (_) {}
 
     // Send in-app notification with Pickup PIN to all residents of this flat
@@ -866,7 +940,7 @@ class VisitorService {
     const countWaiting = await Visitor.countDocuments(countWaitingFilter);
 
     return {
-      parcels,
+      parcels: isMineOnly ? parcels : parcels.map(redactParcelPin),
       countWaiting,
       pagination: buildPaginationMeta(totalParcels, page, isAll ? totalParcels : limit),
     };
@@ -902,7 +976,7 @@ class VisitorService {
   /**
    * Mark parcel as collected / handed over
    */
-  async collectParcel(societyId, parcelId, guardUserId, membership) {
+  async collectParcel(societyId, parcelId, guardUserId, membership, parcelCode = null) {
     const canManage = await this.canManageVisitors(societyId, membership, guardUserId);
     const myUnitIds = await this.getMyUnitIds(membership, guardUserId, societyId);
 
@@ -911,13 +985,27 @@ class VisitorService {
 
     const isHost = String(parcel.hostUserId) === String(guardUserId);
     const isUnitResident = myUnitIds.includes(String(parcel.unitId));
+    const isOwnParcel = isHost || isUnitResident;
 
-    if (!canManage && !isHost && !isUnitResident) {
+    if (!canManage && !isOwnParcel) {
       throw new AppError("You do not have permission to mark this parcel collected", 403);
+    }
+
+    if (parcel.status !== "left_at_gate" && !parcel.parcelDetails?.isParcel) {
+      throw new AppError("This record is not a gate parcel", 400);
     }
 
     if (parcel.parcelDetails?.collectedAt) {
       throw new AppError("This parcel has already been collected", 400);
+    }
+
+    // Guards/admins handing over another flat's parcel MUST provide the resident's 4-digit pickup PIN
+    if (!isOwnParcel) {
+      const submittedCode = String(parcelCode || "").trim();
+      const expectedCode = String(parcel.parcelDetails?.parcelCode || parcel.passcode || "").trim();
+      if (!submittedCode || !expectedCode || submittedCode !== expectedCode) {
+        throw new AppError("Valid 4-digit pickup PIN is required to hand over this parcel", 403);
+      }
     }
 
     parcel.status = "checked_out";
@@ -937,18 +1025,23 @@ class VisitorService {
       .populate("parcelDetails.collectedBy", "name")
       .lean();
 
-    // Broadcast real-time handover events
+    const guardSafePopulated = redactVisitorPasscode(populated);
+
+    // Broadcast real-time handover events (redacted for society room, full for host)
     try {
-      emitToSociety(societyId, "parcel:collected", populated);
-      emitToSociety(societyId, "parcel:change", populated);
-      emitToSociety(societyId, "visitor:change", populated);
+      emitToSociety(societyId, "parcel:collected", guardSafePopulated);
+      emitToSociety(societyId, "parcel:change", guardSafePopulated);
+      emitToSociety(societyId, "visitor:change", guardSafePopulated);
       if (parcel.hostUserId) {
         emitToUser(String(parcel.hostUserId), "parcel:collected", populated);
       }
     } catch (_) {}
 
-    return populated;
+    return isOwnParcel ? populated : guardSafePopulated;
   }
 }
 
-module.exports = new VisitorService();
+const visitorService = new VisitorService();
+visitorService.redactParcelPin = redactParcelPin;
+visitorService.redactVisitorPasscode = redactVisitorPasscode;
+module.exports = visitorService;

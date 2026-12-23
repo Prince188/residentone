@@ -80,6 +80,17 @@ export default function VisitorsPage() {
 
   const myHouses = activeMembership?.units || [];
 
+  const isOwnVisitor = (v) => {
+    const myUnitIds = myHouses.map((u) => String(u?._id || u?.id || u));
+    if (activeMembership?.unitId) {
+      myUnitIds.push(String(activeMembership.unitId?._id || activeMembership.unitId));
+    }
+    const myUserId = String(user?._id || user?.id || "");
+    const vUnitId = String(v.unitId?._id || v.unitId?.id || v.unitId || "");
+    const vHostId = String(v.hostUserId?._id || v.hostUserId?.id || v.hostUserId || "");
+    return (myUnitIds.length > 0 && myUnitIds.includes(vUnitId)) || (Boolean(myUserId) && vHostId === myUserId);
+  };
+
   // Summary counters for the top KPI cards and tab badges; polls every 15s as a socket fallback.
   // Query Stats
   const statsQuery = useQuery({
@@ -227,7 +238,9 @@ export default function VisitorsPage() {
     },
   });
 
-  const pendingApprovals = visitors.filter((v) => v.status === "pending_approval");
+  const pendingApprovals = visitors.filter(
+    (v) => v.status === "pending_approval" && isOwnVisitor(v)
+  );
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -313,14 +326,14 @@ export default function VisitorsPage() {
       </div>
 
       {/* Real-time banner displaying walk-in visitors awaiting approval with Approve/Deny/Gate Drop actions */}
-      {/* REAL-TIME GATE APPROVAL BANNER (When visitor is at the gate) */}
-      {stats.pending > 0 && (
+      {/* REAL-TIME GATE APPROVAL BANNER (When visitor is at the gate for this resident's house) */}
+      {pendingApprovals.length > 0 && (
         <div className="rounded-3xl border-2 border-amber-400 bg-gradient-to-r from-amber-50 via-surface-container-lowest to-amber-50/40 p-5 shadow-md space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="flex items-center gap-2 text-amber-900 font-extrabold text-title-sm">
             <span className="material-symbols-outlined text-[24px] text-amber-600 animate-pulse">
               doorbell
             </span>
-            <span>Visitor Waiting at Security Gate! ({stats.pending})</span>
+            <span>Visitor Waiting at Security Gate! ({pendingApprovals.length})</span>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -450,7 +463,7 @@ export default function VisitorsPage() {
                   setSearchQuery(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Search visitor, phone, PIN..."
+                placeholder={canManageVisitors ? "Search visitor, phone, vehicle..." : "Search visitor, phone, PIN..."}
                 className="rounded-xl border border-outline-variant bg-surface py-1.5 pl-9 pr-3 text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary w-48 sm:w-60"
               />
             </div>
@@ -620,9 +633,11 @@ export default function VisitorsPage() {
                         </p>
                       </div>
 
-                      <span className="font-mono text-title-sm font-extrabold text-primary shrink-0">
-                        #{v.passcode}
-                      </span>
+                      {v.passcode && (
+                        <span className="font-mono text-title-sm font-extrabold text-primary shrink-0">
+                          #{v.passcode}
+                        </span>
+                      )}
                     </div>
 
                     {/* Metadata Grid */}
@@ -669,7 +684,7 @@ export default function VisitorsPage() {
 
                   {/* Card Actions */}
                   <div className="border-t border-outline-variant/40 pt-2 flex items-center justify-between gap-2">
-                    {isExpected && (
+                    {isExpected && isOwnVisitor(v) && (
                       <>
                         <button
                           type="button"
@@ -693,7 +708,7 @@ export default function VisitorsPage() {
                       </>
                     )}
 
-                    {isPending && (
+                    {isPending && isOwnVisitor(v) && (
                       <div className="flex w-full gap-1.5">
                         <button
                           type="button"
@@ -712,7 +727,7 @@ export default function VisitorsPage() {
                       </div>
                     )}
 
-                    {!isExpected && !isPending && (
+                    {!(isExpected && isOwnVisitor(v)) && !(isPending && isOwnVisitor(v)) && (
                       <span className="text-[11px] text-outline">
                         {new Date(v.createdAt).toLocaleDateString("en-IN", {
                           day: "numeric",

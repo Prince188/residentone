@@ -214,8 +214,7 @@ export default function GateTerminalPage() {
       const blockMatch = String(p.unitId?.block || "").toLowerCase().includes(q);
       const companyMatch = String(p.company || "").toLowerCase().includes(q);
       const hostNameMatch = String(p.hostUserId?.name || "").toLowerCase().includes(q);
-      const pinMatch = String(p.parcelDetails?.parcelCode || p.passcode || "").includes(q);
-      return houseMatch || blockMatch || companyMatch || hostNameMatch || pinMatch;
+      return houseMatch || blockMatch || companyMatch || hostNameMatch;
     });
   }, [gateParcels, parcelListSearch]);
 
@@ -392,7 +391,7 @@ export default function GateTerminalPage() {
       queryClient.invalidateQueries({ queryKey: ["visitor-stats"] });
       toast.success(
         `📦 Package Logged: ${data.company || "Delivery"}`,
-        `Pickup PIN: ${data.parcelDetails?.parcelCode || data.passcode} · House ${data.unitId?.label || ""}`
+        `House ${data.unitId?.label || ""} · Pickup PIN sent to resident`
       );
       setIsLogParcelModalOpen(false);
       setParcelForm({
@@ -429,8 +428,8 @@ export default function GateTerminalPage() {
 
   // Mutation: Collect / Hand Over Parcel
   const collectParcelMutation = useMutation({
-    mutationFn: async (parcelId) => {
-      const res = await collectGateParcel(parcelId);
+    mutationFn: async ({ id, parcelCode }) => {
+      const res = await collectGateParcel(id, parcelCode);
       return res.data.data;
     },
     onSuccess: (data) => {
@@ -738,9 +737,6 @@ export default function GateTerminalPage() {
                           ? "Awaiting Resident Approval"
                           : "Entry Denied"}
                       </span>
-                    </span>
-                    <span className="font-mono text-title-md font-extrabold text-primary">
-                      #{verifiedPass.passcode}
                     </span>
                   </div>
 
@@ -1133,7 +1129,6 @@ export default function GateTerminalPage() {
               <div className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-md space-y-5">
                 <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
                   <h4 className="text-title-md font-bold text-on-surface">Resident Approval Status</h4>
-                  <span className="font-mono text-label-sm font-bold text-primary">#{pendingWalkIn.passcode}</span>
                 </div>
 
                 <div className="text-center py-4">
@@ -1200,8 +1195,8 @@ export default function GateTerminalPage() {
                       <p className="text-body-sm text-on-surface-variant">
                         Resident requested parcel/package to be left with security desk.
                       </p>
-                      <div className="rounded-2xl border border-purple-200 bg-purple-50 p-3 text-body-sm text-purple-900 font-mono font-bold">
-                        Parcel Pickup Code: {pendingWalkIn.parcelDetails?.parcelCode || "LOGGED"}
+                      <div className="rounded-2xl border border-purple-200 bg-purple-50 p-3 text-body-sm text-purple-900 font-semibold">
+                        Pickup PIN sent directly to resident&apos;s app
                       </div>
                       <button
                         type="button"
@@ -1279,10 +1274,6 @@ export default function GateTerminalPage() {
                       </h4>
                       <p className="text-label-sm text-outline">{v.phone}</p>
                     </div>
-
-                    <span className="shrink-0 font-mono text-[12px] font-bold text-primary">
-                      #{v.passcode}
-                    </span>
                   </div>
 
                   <div className="border-t border-outline-variant/40 pt-2.5 text-body-sm space-y-1">
@@ -1446,9 +1437,6 @@ export default function GateTerminalPage() {
                       <span className="material-symbols-outlined text-[14px]">check_circle</span>
                       Code Verified
                     </span>
-                    <span className="font-mono text-title-sm font-black text-primary">
-                      PIN: {verifiedParcel.parcelDetails?.parcelCode || verifiedParcel.passcode}
-                    </span>
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -1470,7 +1458,15 @@ export default function GateTerminalPage() {
 
                   <button
                     type="button"
-                    onClick={() => collectParcelMutation.mutate(verifiedParcel._id || verifiedParcel.id)}
+                    onClick={() =>
+                      collectParcelMutation.mutate({
+                        id: verifiedParcel._id || verifiedParcel.id,
+                        parcelCode:
+                          parcelPickupInput.trim() ||
+                          verifiedParcel.parcelDetails?.parcelCode ||
+                          verifiedParcel.passcode,
+                      })
+                    }
                     disabled={collectParcelMutation.isPending}
                     className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-label-md font-extrabold text-white shadow-md hover:bg-emerald-700 transition-colors cursor-pointer"
                   >
@@ -1503,7 +1499,7 @@ export default function GateTerminalPage() {
                     type="text"
                     value={parcelListSearch}
                     onChange={(e) => setParcelListSearch(e.target.value)}
-                    placeholder="Search flat, courier, PIN..."
+                    placeholder="Search flat, courier, resident..."
                     className="w-full rounded-xl border border-outline-variant bg-surface py-1.5 pl-8 pr-2.5 text-[12px] text-on-surface focus:border-primary focus:outline-none"
                   />
                 </div>
@@ -1512,7 +1508,6 @@ export default function GateTerminalPage() {
               {filteredParcels.length > 0 ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {filteredParcels.map((p) => {
-                    const pin = p.parcelDetails?.parcelCode || p.passcode || "—";
                     return (
                       <div
                         key={p._id || p.id}
@@ -1533,8 +1528,8 @@ export default function GateTerminalPage() {
                             </div>
                           </div>
 
-                          <span className="rounded-lg bg-surface-container-highest px-2 py-1 font-mono text-[11px] font-black text-primary border border-primary/20 shrink-0">
-                            PIN: {pin}
+                          <span className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-800 border border-amber-200 shrink-0">
+                            Awaiting Pickup
                           </span>
                         </div>
 

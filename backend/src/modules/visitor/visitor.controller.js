@@ -213,17 +213,18 @@ class VisitorController {
         req.membership,
         req.body
       );
+      const parcelCode = result?.parcelDetails?.parcelCode || result?.passcode;
       try {
         const { pushNotificationService } = require("../../shared/services/pushNotification.service");
         const { Unit } = require("../unit/unit.model");
-        const targetUnitId = result?.unitId || req.body?.unitId;
+        const targetUnitId = result?.unitId?._id || result?.unitId || req.body?.unitId;
         if (targetUnitId) {
           const unitDoc = await Unit.findById(targetUnitId).select("ownerId tenantId label").lean();
           const recipientUserIds = [unitDoc?.ownerId, unitDoc?.tenantId].filter(Boolean).map(String);
           pushNotificationService.sendPushToUsers({
             userIds: recipientUserIds,
             title: "📦 Parcel Received at Gate",
-            body: `Courier parcel (${req.body.courierName || 'Delivery'}) received at Security Desk for House ${unitDoc?.label || 'your unit'}. Code: ${result.pickupCode || 'Available'}`,
+            body: `Courier parcel (${req.body.courierName || req.body.company || 'Delivery'}) received at Security Desk for House ${unitDoc?.label || 'your unit'}. Code: ${parcelCode || result.pickupCode || 'Available'}`,
             data: { screen: "GateParcel" },
           });
         }
@@ -231,7 +232,7 @@ class VisitorController {
       res.status(201).json({
         success: true,
         message: "Parcel delivery logged at gate desk successfully",
-        data: result,
+        data: visitorService.redactParcelPin(result),
       });
     } catch (err) {
       next(err);
@@ -259,7 +260,8 @@ class VisitorController {
         req.societyId,
         req.params.id,
         req.userId,
-        req.membership
+        req.membership,
+        req.body?.parcelCode || req.body?.pickupCode
       );
       res.status(200).json({
         success: true,
