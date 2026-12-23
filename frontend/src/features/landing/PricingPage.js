@@ -26,6 +26,14 @@ import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 import { BILLING_DURATIONS } from "../../lib/societies";
 import { BillingIllustration } from "./Illustrations";
+import {
+  CrossedWord,
+  HandCircle,
+  HandNote,
+  HandTick,
+  ScribbleUnderline,
+  Stamp,
+} from "../../components/PencilNotes";
 
 // Shared checklist of core modules unlocked across every subscription duration.
 export const INCLUDED_FEATURES = [
@@ -249,11 +257,14 @@ export default function PricingPage() {
               Tailored society plans
             </p>
             <h1 className="mt-5 font-display text-[38px] font-bold leading-[1.06] tracking-[-0.03em] text-on-surface sm:text-[46px] lg:text-[54px]">
-              Custom pricing built around <span className="text-primary">your society.</span>
+              Custom pricing built around{" "}
+              <span className="text-primary">
+                <ScribbleUnderline>your society</ScribbleUnderline>.
+              </span>
             </h1>
             <p className="mt-6 max-w-xl text-[17px] leading-[1.65] text-on-surface-variant">
               Pay only for the units you manage with no minimum houses required. Every plan
-              unlocks all platform features with zero setup fees or hidden charges.
+              unlocks all platform features with <span className="marker-highlight">zero setup fees</span> or hidden charges.
             </p>
 
             {/* Trust anchors */}
@@ -262,7 +273,7 @@ export default function PricingPage() {
                 <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-primary">
                   verified
                 </span>
-                Zero setup fees
+                <HandCircle strokeClassName="text-primary">Zero setup fees</HandCircle>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-primary">
@@ -277,6 +288,11 @@ export default function PricingPage() {
                 Dedicated onboarding
               </span>
             </div>
+
+            <p className="mt-6 text-body-sm text-on-surface-variant">
+              No <CrossedWord correction="₹0, honestly">setup fee</CrossedWord> hiding in the
+              fine print.
+            </p>
           </div>
 
           <div className="lg:col-span-6">
@@ -306,6 +322,7 @@ export default function PricingPage() {
               ))}
             </div>
             <div className="md:col-span-4 md:justify-self-end">
+              <HandNote text="takes 30 seconds — we reply on WhatsApp" className="mb-3 -rotate-2 md:text-right" />
               <button
                 type="button"
                 onClick={() => setQuoteOpen(true)}
@@ -338,12 +355,15 @@ export default function PricingPage() {
                   Choose a duration
                 </p>
                 <h2 className="mt-3 font-display text-[28px] font-bold leading-[1.1] tracking-[-0.02em] text-on-surface md:text-[36px]">
-                  Pick how long you want to run.
+                  Pick how long you want to <ScribbleUnderline>run</ScribbleUnderline>.
                 </h2>
               </div>
-              <span className="text-xs font-semibold text-primary">
-                {selectedDuration.totalMonths} months total validity
-              </span>
+              <div className="flex flex-col gap-1.5 md:items-end">
+                <span className="text-xs font-semibold text-primary">
+                  {selectedDuration.totalMonths} months total validity
+                </span>
+                <HandNote text="most societies pick 12 months" className="rotate-1" />
+              </div>
             </div>
 
             {/* Duration buttons: flat bordered cells, emerald border when active */}

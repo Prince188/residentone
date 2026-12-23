@@ -18,6 +18,13 @@ import {
   GateIllustration,
   NoticesIllustration,
 } from "./Illustrations";
+import {
+  HandCircle,
+  HandNote,
+  HandTick,
+  ScribbleUnderline,
+  Stamp,
+} from "../../components/PencilNotes";
 
 // Four feature pillars rendered in the deep-dive grid.
 const featureDetails = [
@@ -31,6 +38,7 @@ const featureDetails = [
       "Zero-convenience-fee UPI and QR code payments via Cashfree",
       "Real-time expense tracking with digital audit trails",
     ],
+    note: "the treasurer opens this every Monday",
   },
   {
     tag: "Gate & guard",
@@ -42,6 +50,7 @@ const featureDetails = [
       "Audible guard-to-resident intercom on phones, no wiring",
       "Leave-at-gate delivery logs and a full vehicle registry",
     ],
+    note: "big buttons on purpose",
   },
   {
     tag: "Community governance",
@@ -53,6 +62,7 @@ const featureDetails = [
       "Secret and open ballot community polls",
       "Resident directory with privacy number masking",
     ],
+    note: "read receipts end most arguments",
   },
   {
     tag: "Amenities",
@@ -64,6 +74,7 @@ const featureDetails = [
       "Amenity fee and refundable deposit collection",
       "Configurable usage rules and peak-hour quotas",
     ],
+    note: "no more double-booked hall",
   },
 ];
 
@@ -122,11 +133,11 @@ export default function FeaturesPage() {
               Platform architecture
             </p>
             <h1 className="mt-5 font-display text-[38px] font-bold leading-[1.06] tracking-[-0.03em] text-on-surface sm:text-[48px] lg:text-[54px]">
-              Every module your society runs on.
+              Every module your society <ScribbleUnderline>runs on</ScribbleUnderline>.
             </h1>
             <p className="mt-6 max-w-xl text-[17px] leading-[1.65] text-on-surface-variant">
               From the entrance gate to the treasurer's balance sheet, ResidentOne covers the
-              daily work of a housing society without the spreadsheets.
+              daily work of a housing society <span className="marker-highlight">without the spreadsheets</span>.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
               <Link
@@ -189,7 +200,7 @@ export default function FeaturesPage() {
                 What's inside
               </p>
               <h2 className="mt-4 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-on-surface md:text-[42px]">
-                Four modules. One society.
+                Four modules. <span className="text-primary"><HandCircle strokeClassName="text-primary">One society</HandCircle></span>.
               </h2>
             </div>
             <p className="text-body-md leading-relaxed text-on-surface-variant md:col-span-5 md:justify-self-end">
@@ -231,16 +242,15 @@ export default function FeaturesPage() {
                     <ul className="mt-6 space-y-2.5">
                       {f.items.map((item) => (
                         <li key={item} className="flex items-start gap-2.5 text-body-sm leading-snug text-on-surface">
-                          <span
-                            aria-hidden="true"
-                            className="material-symbols-outlined mt-px shrink-0 text-[17px] text-primary"
-                          >
-                            check
-                          </span>
+                          <HandTick className="mt-0.5" />
                           <span>{item}</span>
                         </li>
                       ))}
                     </ul>
+                    <div className="mt-7 flex flex-wrap items-start justify-between gap-4">
+                      <StickyNote text={f.note} />
+                      <Stamp text="Included ✓" className="mt-2" />
+                    </div>
                   </div>
                 </section>
               );
@@ -258,7 +268,7 @@ export default function FeaturesPage() {
               Ready when you are
             </p>
             <h2 className="mt-5 max-w-2xl font-display text-[32px] font-bold leading-[1.06] tracking-[-0.03em] text-white md:text-[44px]">
-              Ready to move your society onto one platform?
+              Ready to move your society onto <HandCircle>one platform</HandCircle>?
             </h2>
           </div>
           <div className="md:col-span-5">

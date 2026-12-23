@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file LandingPage.js
  * @description Primary public marketing homepage for ResidentOne.
  *
@@ -15,6 +15,14 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 import CommunityIllustration from "./CommunityIllustration";
+import {
+  CrossedWord,
+  HandCircle,
+  HandNote,
+  HandTick,
+  ScribbleUnderline,
+  Stamp,
+} from "../../components/PencilNotes";
 
 // Metadata for the four interactive module tabs (copy, benefits, and CTA link).
 const PRODUCT_MODULES = [
@@ -325,26 +333,6 @@ const landingSchema = {
   },
 };
 
-/** Handwritten margin note with a small drawn arrow, used sparingly across the page. */
-function HandNote({ text, className = "" }) {
-  return (
-    <span className={`inline-flex items-start gap-1.5 text-primary ${className}`}>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 34 22"
-        className="mt-1 h-4 w-6 shrink-0 -scale-x-100"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      >
-        <path d="M4 4c9 8 16 11 26 10" />
-        <path d="M25 9l6 5-7 3" />
-      </svg>
-      <span className="hand-note text-[21px] leading-[1.1]">{text}</span>
-    </span>
-  );
-}
 
 export default function LandingPage() {
   // Index of the selected tab in the platform section.
@@ -398,12 +386,14 @@ export default function LandingPage() {
               <br />
               Visitors verified.
               <br />
-              <span className="text-primary">Books audit-ready.</span>
+              <span className="text-primary">
+                Books <ScribbleUnderline>audit-ready</ScribbleUnderline>.
+              </span>
             </h1>
 
             <p className="mt-6 max-w-[34rem] text-[17px] leading-[1.65] text-on-surface-variant">
               One place for maintenance billing, gate entries, complaints, notices and society
-              accounts — built for Indian housing societies and the committees that run them.
+              accounts — built for <span className="marker-highlight">Indian housing societies</span> and the committees that run them.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
@@ -479,12 +469,15 @@ export default function LandingPage() {
                 The process
               </p>
               <h2 className="mt-4 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-on-surface md:text-[42px]">
-                Stop running the society on phone calls and paper registers.
+                Stop running the society on phone calls and{" "}
+                <ScribbleUnderline>paper registers</ScribbleUnderline>.
               </h2>
             </div>
             <p className="text-body-md leading-relaxed text-on-surface-variant md:col-span-5 md:justify-self-end">
-              Most committees juggle a guard register, a WhatsApp group, a spreadsheet and a bank
-              statement. ResidentOne puts all four in one place.
+              Most committees juggle a guard register,{" "}
+              <CrossedWord correction="one register">a WhatsApp group</CrossedWord>, a spreadsheet
+              and a bank statement. ResidentOne{" "}
+              <span className="marker-highlight">puts all four in one place</span>.
             </p>
           </div>
 
@@ -519,12 +512,7 @@ export default function LandingPage() {
               <ul className="mt-4 divide-y divide-primary/10">
                 {COMPARISON_ROWS.map((row) => (
                   <li key={row.area} className="flex items-start gap-3 py-4">
-                    <span
-                      aria-hidden="true"
-                      className="material-symbols-outlined mt-px shrink-0 text-[18px] text-primary"
-                    >
-                      check
-                    </span>
+                    <HandTick className="mt-0.5" />
                     <span className="text-body-sm leading-snug text-on-surface">
                       <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-primary/70">
                         {row.area}
@@ -549,7 +537,7 @@ export default function LandingPage() {
                 Pick your chair
               </p>
               <h2 className="mt-4 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-on-surface md:text-[42px]">
-                Same society. Four very different Mondays.
+                Same society. Four very <ScribbleUnderline>different Mondays</ScribbleUnderline>.
               </h2>
             </div>
             <div className="md:col-span-5 md:justify-self-end">
@@ -603,9 +591,7 @@ export default function LandingPage() {
               <ul className="mt-6 space-y-2.5">
                 {role.points.map((point) => (
                   <li key={point} className="flex items-start gap-2.5 text-body-sm leading-snug text-on-surface">
-                    <span aria-hidden="true" className="material-symbols-outlined mt-px shrink-0 text-[17px] text-primary">
-                      check
-                    </span>
+                    <HandTick className="mt-0.5" />
                     <span>{point}</span>
                   </li>
                 ))}
@@ -969,6 +955,7 @@ export default function LandingPage() {
                         <span className="text-[11px] text-on-surface-muted">
                           One-click export for the CA audit
                         </span>
+                        <Stamp text="AGM ready" className="hidden sm:inline-block" />
                         <button
                           type="button"
                           className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary-light px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-fixed/40"
@@ -1060,12 +1047,13 @@ export default function LandingPage() {
                 Try it, right here
               </p>
               <h2 className="mt-4 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-on-surface md:text-[42px]">
-                Four ordinary moments. Tap through them.
+                Four ordinary moments. <ScribbleUnderline>Tap through them</ScribbleUnderline>.
               </h2>
             </div>
             <p className="text-body-md leading-relaxed text-on-surface-variant md:col-span-5 md:justify-self-end">
-              No tour, no video. Pick a moment and press the button in the phone —
-              that’s genuinely most of what using ResidentOne feels like.
+              No tour, no video. Pick a moment and{" "}
+              <span className="marker-highlight">press the button in the phone</span> — that’s
+              genuinely most of what using ResidentOne feels like.
             </p>
           </div>
 
@@ -1222,7 +1210,8 @@ export default function LandingPage() {
                               </span>
                               Payment received — receipt issued instantly.
                             </p>
-                            <div className="mt-3 border border-primary/20 bg-surface-container-low p-3 text-xs leading-relaxed text-on-surface-variant">
+                            <div className="relative mt-3 border border-primary/20 bg-surface-container-low p-3 text-xs leading-relaxed text-on-surface-variant">
+                              <Stamp text="Paid ✓" className="absolute -top-3 right-3 bg-[#fffdf6]" />
                               Receipt #R-2026-0841 · Settled to the society
                               account · UPI txn confirmed, no screenshot needed.
                             </div>
@@ -1334,6 +1323,7 @@ export default function LandingPage() {
                               Published to 180 flats.
                             </p>
                             <div className="mt-3 space-y-1.5 text-xs text-on-surface-variant">
+                              <Stamp text="142 read ✓" className="mb-1" />
                               <div className="flex justify-between border-b border-black/[0.06] py-1.5">
                                 <span>Read so far</span>
                                 <span className="font-semibold text-on-surface">142 / 180 flats</span>
@@ -1375,7 +1365,7 @@ export default function LandingPage() {
                 A day at the society
               </p>
               <h2 className="mt-4 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-on-surface md:text-[42px]">
-                This is most societies, roughly.
+                This is most societies, <ScribbleUnderline>roughly</ScribbleUnderline>.
               </h2>
             </div>
             <div className="md:col-span-5 md:justify-self-end">
@@ -1428,8 +1418,9 @@ export default function LandingPage() {
               </h2>
             </div>
             <p className="text-body-md leading-relaxed text-on-surface-variant md:col-span-5 md:justify-self-end">
-              Different societies, same three sentences — usually in the first five minutes of the
-              first call.
+              Different societies,{" "}
+              <span className="marker-highlight">same three sentences</span> — usually in the first
+              five minutes of the first call.
             </p>
           </div>
 
@@ -1534,7 +1525,7 @@ export default function LandingPage() {
               Ready when you are
             </p>
             <h2 className="mt-5 max-w-2xl font-display text-[34px] font-bold leading-[1.06] tracking-[-0.03em] text-white md:text-[48px]">
-              Ready to move your society off the WhatsApp group?
+              Ready to move your society off the <HandCircle>WhatsApp group</HandCircle>?
             </h2>
           </div>
           <div className="md:col-span-5">
