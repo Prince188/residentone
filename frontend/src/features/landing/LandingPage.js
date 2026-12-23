@@ -147,6 +147,169 @@ const COMPARISON_ROWS = [
   },
 ];
 
+// Role-switcher stories: the same society, seen from four different chairs.
+const ROLES = [
+  {
+    id: "secretary",
+    label: "Secretary",
+    icon: "record_voice_over",
+    headline: "One official place to announce things",
+    intro:
+      "The secretary is the society's memory. Notices, meeting decisions and follow-ups stop living in one person's WhatsApp thread.",
+    painLine: "“We pinned it, forwarded it, announced it twice — half the wing still missed it.”",
+    points: [
+      "Publish notices and see exactly which flats have read them",
+      "Keep announcements, decisions and documents in one searchable place",
+      "Run polls and ballots instead of collecting \"yes\" messages in a group chat",
+    ],
+    note: "the read-receipt bit alone ends most arguments",
+  },
+  {
+    id: "treasurer",
+    label: "Treasurer",
+    icon: "account_balance_wallet",
+    headline: "Who paid, who hasn't — no spreadsheet archaeology",
+    intro:
+      "Collections, receipts and expenses sit in one ledger that matches the bank. Month-end stops being a screenshot-matching exercise.",
+    painLine: "“By the 10th I was matching payment screenshots to the bank statement. Again.”",
+    points: [
+      "UPI payments settle to the society account with instant receipts",
+      "See collections, dues and expenses in one live view",
+      "Export a clean pack for the CA and the AGM whenever asked",
+    ],
+    note: "this is the screen opened every Monday",
+  },
+  {
+    id: "guard",
+    label: "Guard at Gate 1",
+    icon: "shield_person",
+    headline: "A register that works in a hurry, at night, in the rain",
+    intro:
+      "The gate console is built for thumbs and tired eyes: pre-approved visitors, big buttons, and a call to the flat when someone arrives.",
+    painLine: "“Paper register, calling the flat, waiting… the queue behind is honking.”",
+    points: [
+      "Pre-approved guests and deliveries with QR / PIN passes",
+      "Two-tap entry with a photo for leave-at-gate deliveries",
+      "Call the flat from the console — no separate intercom wiring",
+    ],
+    note: "big buttons on purpose",
+  },
+  {
+    id: "resident",
+    label: "Resident",
+    icon: "home",
+    headline: "Pay, approve, book, complain — without calling the office",
+    intro:
+      "Everything a resident actually does in a week, in one place on their phone. No chasing the maintenance clerk, no \"did you see my message?\"",
+    painLine: "“I found out about the water shutdown from the plumber.”",
+    points: [
+      "Pay maintenance by UPI and get the receipt instantly",
+      "Approve a visitor before they reach the gate",
+      "Raise a complaint with a photo and follow it to closure",
+    ],
+    note: "the pass is ready before guests reach the gate",
+  },
+];
+
+// Interactive demo scenes shown in the tappable phone.
+const DEMO_SCENES = [
+  {
+    id: "visitor",
+    label: "Approve a visitor",
+    icon: "how_to_reg",
+    desc: "A guest arrives. The resident approves from their phone; the guard sees it instantly.",
+  },
+  {
+    id: "billing",
+    label: "Pay maintenance",
+    icon: "payments",
+    desc: "One invoice, one UPI payment, one instant receipt.",
+  },
+  {
+    id: "complaint",
+    label: "Fix a complaint",
+    icon: "handyman",
+    desc: "Photo complaint routed to the right person, followed to closure.",
+  },
+  {
+    id: "notice",
+    label: "Publish a notice",
+    icon: "campaign",
+    desc: "The secretary publishes once and watches the reads come in.",
+  },
+];
+
+// One ordinary day, hour by hour.
+const DAY_TIMELINE = [
+  {
+    time: "06:30",
+    who: "Guard on duty",
+    icon: "wb_sunny",
+    title: "The morning visitors are already sorted",
+    desc: "Two pre-approved guests and a milk delivery show passes at the console. No register, no phone call to the flat.",
+  },
+  {
+    time: "08:15",
+    who: "Resident, B-402",
+    icon: "payments",
+    title: "Maintenance paid before the lift reaches the ground floor",
+    desc: "₹2,500 by UPI. The receipt lands in the app and on WhatsApp before the coffee is poured.",
+  },
+  {
+    time: "10:30",
+    who: "Secretary",
+    icon: "campaign",
+    title: "\"Water off Sunday, 9–11 AM\" — published once",
+    desc: "Tank cleaning notice goes out. By lunch, 142 of 180 flats have read it. The rest get a gentle nudge.",
+  },
+  {
+    time: "13:00",
+    who: "Treasurer",
+    icon: "account_balance",
+    title: "Collection day, minus the collection chase",
+    desc: "96% collected with zero reminder calls. The ledger already matches the bank entry from the morning.",
+  },
+  {
+    time: "16:45",
+    who: "Helpdesk",
+    icon: "handyman",
+    title: "Leaky tap in B-402, closed with a photo",
+    desc: "The plumber marked it done at 4:15. The resident got the update without asking anyone twice.",
+  },
+  {
+    time: "19:30",
+    who: "A family in A-201",
+    icon: "celebration",
+    title: "Clubhouse booked for Saturday",
+    desc: "Party hall reserved, deposit collected, slot blocked. Nobody else can double-book it.",
+  },
+];
+
+// Committee voices, written from the frustrations societies describe every week.
+const VOICES = [
+  {
+    role: "The Secretary",
+    society: "the Monday announcement problem",
+    quote:
+      "We announced it in the group, pinned it, and announced it again. Half the wing still said they never saw it.",
+    rotate: "-rotate-1",
+  },
+  {
+    role: "The Treasurer",
+    society: "the 10th-of-the-month ritual",
+    quote:
+      "By the 10th, I was matching payment screenshots to the bank statement with a highlighter. Every month. Again.",
+    rotate: "rotate-1",
+  },
+  {
+    role: "The Resident",
+    society: "the gate-side phone call",
+    quote:
+      "My parents don't call the guard anymore. The pass is on my phone before our guests even reach the gate.",
+    rotate: "-rotate-[0.5deg]",
+  },
+];
+
 // JSON-LD structured data describing the homepage and SoftwareApplication entity.
 const landingSchema = {
   "@context": "https://schema.org",
@@ -162,11 +325,41 @@ const landingSchema = {
   },
 };
 
+/** Handwritten margin note with a small drawn arrow, used sparingly across the page. */
+function HandNote({ text, className = "" }) {
+  return (
+    <span className={`inline-flex items-start gap-1.5 text-primary ${className}`}>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 34 22"
+        className="mt-1 h-4 w-6 shrink-0 -scale-x-100"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      >
+        <path d="M4 4c9 8 16 11 26 10" />
+        <path d="M25 9l6 5-7 3" />
+      </svg>
+      <span className="hand-note text-[21px] leading-[1.1]">{text}</span>
+    </span>
+  );
+}
+
 export default function LandingPage() {
   // Index of the selected tab in the platform section.
   const [activeTab, setActiveTab] = useState(0);
+  // Selected role in the "four chairs" switcher.
+  const [activeRole, setActiveRole] = useState(0);
+  // Interactive phone demo: chosen scene plus each mini-action's state.
+  const [demoScene, setDemoScene] = useState("visitor");
+  const [visitorApproved, setVisitorApproved] = useState(false);
+  const [billPaid, setBillPaid] = useState(false);
+  const [complaintStep, setComplaintStep] = useState(0);
+  const [noticePublished, setNoticePublished] = useState(false);
 
   const activeModule = PRODUCT_MODULES[activeTab];
+  const role = ROLES[activeRole];
 
   return (
     <div className="bg-white">
@@ -317,6 +510,7 @@ export default function LandingPage() {
                   </li>
                 ))}
               </ul>
+              <HandNote text="the spreadsheet bit is the worst, honestly" className="mt-5 -rotate-2" />
             </div>
 
             {/* With ResidentOne */}
@@ -340,6 +534,105 @@ export default function LandingPage() {
                   </li>
                 ))}
               </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Four chairs: the same society seen by the people who run it */}
+      <section className="border-b border-black/[0.08] bg-white py-16 md:py-24">
+        <div className="mx-auto max-w-container px-4 sm:px-6 md:px-8">
+          <div className="grid gap-6 md:grid-cols-12 md:items-end">
+            <div className="md:col-span-7">
+              <p className="flex items-center gap-3 text-sm font-semibold text-primary">
+                <span aria-hidden="true" className="h-px w-7 bg-primary" />
+                Pick your chair
+              </p>
+              <h2 className="mt-4 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-on-surface md:text-[42px]">
+                Same society. Four very different Mondays.
+              </h2>
+            </div>
+            <div className="md:col-span-5 md:justify-self-end">
+              <p className="text-body-md leading-relaxed text-on-surface-variant">
+                Choose the hat you wear on committee day. The problems — and the screens that fix
+                them — change completely.
+              </p>
+              <HandNote text="go on, pick yours" className="mt-3 -rotate-2" />
+            </div>
+          </div>
+
+          {/* Role rail */}
+          <div
+            role="tablist"
+            aria-label="Choose a role"
+            className="mt-10 flex gap-1 overflow-x-auto border-b border-black/[0.10] lg:grid lg:grid-cols-4 lg:overflow-visible"
+          >
+            {ROLES.map((r, idx) => {
+              const isActive = activeRole === idx;
+              return (
+                <button
+                  key={r.id}
+                  role="tab"
+                  aria-selected={isActive}
+                  type="button"
+                  onClick={() => setActiveRole(idx)}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap border-b-2 px-4 py-3 text-body-sm transition-colors ${
+                    isActive
+                      ? "border-primary font-semibold text-primary"
+                      : "border-transparent font-medium text-on-surface-variant hover:text-on-surface"
+                  }`}
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined text-[19px]">
+                    {r.icon}
+                  </span>
+                  <span>{r.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Role story panel */}
+          <div className="grid grid-cols-1 gap-8 border border-black/[0.08] border-t-0 bg-white p-6 sm:p-8 lg:grid-cols-12 lg:p-10">
+            <div className="lg:col-span-7">
+              <h3 className="font-display text-[26px] font-bold leading-[1.15] tracking-[-0.02em] text-on-surface sm:text-[30px]">
+                {role.headline}
+              </h3>
+              <p className="mt-4 max-w-xl text-body-md leading-relaxed text-on-surface-variant">
+                {role.intro}
+              </p>
+              <ul className="mt-6 space-y-2.5">
+                {role.points.map((point) => (
+                  <li key={point} className="flex items-start gap-2.5 text-body-sm leading-snug text-on-surface">
+                    <span aria-hidden="true" className="material-symbols-outlined mt-px shrink-0 text-[17px] text-primary">
+                      check
+                    </span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link
+                to="/features"
+                className="mt-8 inline-flex items-center gap-1.5 text-body-sm font-semibold text-primary underline-offset-4 transition-colors hover:underline"
+              >
+                <span>See the {role.label.toLowerCase()}’s screens</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[17px]">
+                  arrow_forward
+                </span>
+              </Link>
+            </div>
+            <div className="lg:col-span-5">
+              <figure className="h-full -rotate-1 border border-black/[0.10] bg-[#fffdf6] p-6">
+                <span aria-hidden="true" className="material-symbols-outlined text-[28px] text-primary/40">
+                  format_quote
+                </span>
+                <blockquote className="mt-2 font-display text-[19px] font-semibold leading-snug text-on-surface">
+                  {role.painLine}
+                </blockquote>
+                <figcaption className="mt-4 text-xs font-medium text-on-surface-variant">
+                  Heard, in some form, at almost every first committee meeting.
+                </figcaption>
+                <HandNote text={role.note} className="mt-5 -rotate-2" />
+              </figure>
             </div>
           </div>
         </div>
@@ -754,6 +1047,417 @@ export default function LandingPage() {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Interactive demo: tap through four ordinary moments in the app */}
+      <section className="border-b border-black/[0.08] bg-white py-16 md:py-24">
+        <div className="mx-auto max-w-container px-4 sm:px-6 md:px-8">
+          <div className="grid gap-6 md:grid-cols-12 md:items-end">
+            <div className="md:col-span-7">
+              <p className="flex items-center gap-3 text-sm font-semibold text-primary">
+                <span aria-hidden="true" className="h-px w-7 bg-primary" />
+                Try it, right here
+              </p>
+              <h2 className="mt-4 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-on-surface md:text-[42px]">
+                Four ordinary moments. Tap through them.
+              </h2>
+            </div>
+            <p className="text-body-md leading-relaxed text-on-surface-variant md:col-span-5 md:justify-self-end">
+              No tour, no video. Pick a moment and press the button in the phone —
+              that’s genuinely most of what using ResidentOne feels like.
+            </p>
+          </div>
+
+          <div className="mt-12 grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
+            {/* Scene picker */}
+            <div className="order-2 space-y-1 lg:order-1 lg:col-span-5">
+              {DEMO_SCENES.map((scene) => {
+                const isActive = demoScene === scene.id;
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setDemoScene(scene.id)}
+                    className={`w-full cursor-pointer border-l-2 px-4 py-4 text-left transition-colors ${
+                      isActive
+                        ? "border-primary bg-surface-container-low"
+                        : "border-transparent hover:bg-surface-container-low/60"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-primary">
+                        {scene.icon}
+                      </span>
+                      <span className={`font-display text-[17px] font-bold ${isActive ? "text-primary" : "text-on-surface"}`}>
+                        {scene.label}
+                      </span>
+                    </span>
+                    <span className="mt-1.5 block pl-[30px] text-body-sm leading-relaxed text-on-surface-variant">
+                      {scene.desc}
+                    </span>
+                  </button>
+                );
+              })}
+              <HandNote text="tap it — it works" className="ml-4 mt-4 -rotate-2" />
+            </div>
+
+            {/* Phone */}
+            <div className="order-1 mx-auto w-full max-w-[360px] lg:order-2 lg:col-span-4">
+              <div className="rounded-[26px] border border-black/[0.14] bg-white p-3 shadow-[0_18px_44px_rgba(0,35,22,0.12)]">
+                <div className="overflow-hidden rounded-[18px] border border-black/[0.08]">
+                  <div className="flex items-center justify-between border-b border-black/[0.06] bg-surface-container-low px-4 py-2.5">
+                    <span className="flex items-center gap-1.5 text-[11px] font-semibold text-on-surface">
+                      <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-primary">
+                        apartment
+                      </span>
+                      Shanti Enclave
+                    </span>
+                    <span className="flex items-center gap-1 text-[10px] font-medium text-on-surface-variant">
+                      <span aria-hidden="true" className="material-symbols-outlined text-[13px]">
+                        lock
+                      </span>
+                      Sample data
+                    </span>
+                  </div>
+
+                  <div className="min-h-[300px] p-4">
+                    {demoScene === "visitor" && (
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">
+                          Gate 1 · Visitor waiting
+                        </p>
+                        <div className="mt-3 border border-black/[0.08] p-3.5">
+                          <p className="flex items-center gap-2 text-sm font-bold text-on-surface">
+                            <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-primary">
+                              person
+                            </span>
+                            Amit Sharma
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                            Guest for Flat B-402 · White City, DL-3C-8912
+                            <br />
+                            “Here to see Rakesh and family.”
+                          </p>
+                        </div>
+                        {!visitorApproved ? (
+                          <>
+                            <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-amber-700">
+                              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+                                schedule
+                              </span>
+                              Waiting for the resident to approve…
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setVisitorApproved(true)}
+                              className="mt-4 w-full cursor-pointer rounded bg-primary py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+                            >
+                              Approve entry
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-primary">
+                              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+                                check_circle
+                              </span>
+                              Approved — the guard’s console just updated.
+                            </p>
+                            <div className="mt-3 border border-dashed border-primary/40 bg-surface-container-low p-3 text-center">
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant">
+                                Gate pass PIN
+                              </p>
+                              <p className="mt-0.5 font-display text-2xl font-bold tracking-[0.2em] text-on-surface">4826</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setVisitorApproved(false)}
+                              className="mt-3 cursor-pointer text-xs font-semibold text-primary underline underline-offset-2"
+                            >
+                              Run it again
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {demoScene === "billing" && (
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">
+                          Maintenance · December
+                        </p>
+                        <div className="mt-3 space-y-1.5 text-xs text-on-surface-variant">
+                          <div className="flex justify-between border-b border-black/[0.06] py-1.5">
+                            <span>Society maintenance</span>
+                            <span className="font-semibold text-on-surface">₹1,800</span>
+                          </div>
+                          <div className="flex justify-between border-b border-black/[0.06] py-1.5">
+                            <span>Lift AMC &amp; DG surcharge</span>
+                            <span className="font-semibold text-on-surface">₹350</span>
+                          </div>
+                          <div className="flex justify-between border-b border-black/[0.06] py-1.5">
+                            <span>Sinking fund</span>
+                            <span className="font-semibold text-on-surface">₹150</span>
+                          </div>
+                          <div className="flex justify-between pt-1.5 text-sm font-bold text-on-surface">
+                            <span>Total due</span>
+                            <span>₹2,300</span>
+                          </div>
+                        </div>
+                        {!billPaid ? (
+                          <button
+                            type="button"
+                            onClick={() => setBillPaid(true)}
+                            className="mt-4 w-full cursor-pointer rounded bg-primary py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+                          >
+                            Pay ₹2,300 via UPI
+                          </button>
+                        ) : (
+                          <>
+                            <p className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-primary">
+                              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+                                check_circle
+                              </span>
+                              Payment received — receipt issued instantly.
+                            </p>
+                            <div className="mt-3 border border-primary/20 bg-surface-container-low p-3 text-xs leading-relaxed text-on-surface-variant">
+                              Receipt #R-2026-0841 · Settled to the society
+                              account · UPI txn confirmed, no screenshot needed.
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setBillPaid(false)}
+                              className="mt-3 cursor-pointer text-xs font-semibold text-primary underline underline-offset-2"
+                            >
+                              Run it again
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {demoScene === "complaint" && (
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">
+                          Complaint · Flat B-402
+                        </p>
+                        <p className="mt-3 text-sm font-bold text-on-surface">Leaky kitchen tap</p>
+                        <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                          Raised with a photo at 9:04 AM. No phone call to the office needed.
+                        </p>
+                        <ol className="mt-4 space-y-2.5 text-xs">
+                          <li className="flex items-center gap-2 font-medium text-on-surface">
+                            <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-primary">
+                              {complaintStep >= 0 ? "check_circle" : "radio_button_unchecked"}
+                            </span>
+                            Raised by resident
+                            {complaintStep === 0 && <span className="text-on-surface-variant">— waiting</span>}
+                          </li>
+                          <li
+                            className={`flex items-center gap-2 ${
+                              complaintStep >= 1 ? "font-medium text-on-surface" : "text-on-surface-variant"
+                            }`}
+                          >
+                            <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-primary">
+                              {complaintStep >= 1 ? "check_circle" : "radio_button_unchecked"}
+                            </span>
+                            Ramesh (plumber) assigned · ETA today, 4 PM
+                          </li>
+                          <li
+                            className={`flex items-center gap-2 ${
+                              complaintStep >= 2 ? "font-medium text-on-surface" : "text-on-surface-variant"
+                            }`}
+                          >
+                            <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-primary">
+                              {complaintStep >= 2 ? "check_circle" : "radio_button_unchecked"}
+                            </span>
+                            Fixed, photo uploaded · resident confirmed
+                          </li>
+                        </ol>
+                        {complaintStep === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setComplaintStep(1)}
+                            className="mt-5 w-full cursor-pointer rounded bg-primary py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+                          >
+                            Assign to Ramesh
+                          </button>
+                        )}
+                        {complaintStep === 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setComplaintStep(2)}
+                            className="mt-5 w-full cursor-pointer rounded bg-primary py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+                          >
+                            Mark job done
+                          </button>
+                        )}
+                        {complaintStep === 2 && (
+                          <button
+                            type="button"
+                            onClick={() => setComplaintStep(0)}
+                            className="mt-5 cursor-pointer text-xs font-semibold text-primary underline underline-offset-2"
+                          >
+                            Run it again
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {demoScene === "notice" && (
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">
+                          New notice · Draft
+                        </p>
+                        <div className="mt-3 border border-black/[0.08] p-3.5">
+                          <p className="text-sm font-bold text-on-surface">Water supply off Sunday, 9–11 AM</p>
+                          <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                            Tank cleaning in Towers A &amp; B. Please store water in advance.
+                          </p>
+                        </div>
+                        {!noticePublished ? (
+                          <button
+                            type="button"
+                            onClick={() => setNoticePublished(true)}
+                            className="mt-4 w-full cursor-pointer rounded bg-primary py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+                          >
+                            Publish to all flats
+                          </button>
+                        ) : (
+                          <>
+                            <p className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-primary">
+                              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+                                check_circle
+                              </span>
+                              Published to 180 flats.
+                            </p>
+                            <div className="mt-3 space-y-1.5 text-xs text-on-surface-variant">
+                              <div className="flex justify-between border-b border-black/[0.06] py-1.5">
+                                <span>Read so far</span>
+                                <span className="font-semibold text-on-surface">142 / 180 flats</span>
+                              </div>
+                              <div className="flex justify-between py-1.5">
+                                <span>Reminder to unread flats</span>
+                                <span className="font-semibold text-on-surface">Sent automatically</span>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setNoticePublished(false)}
+                              className="mt-3 cursor-pointer text-xs font-semibold text-primary underline underline-offset-2"
+                            >
+                              Run it again
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <p className="mt-3 text-center text-[11px] text-on-surface-variant">
+                A miniature, with sample data — the real app does the same thing for real.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* A day at the society: hour-by-hour timeline */}
+      <section className="border-b border-black/[0.08] bg-surface py-16 md:py-24">
+        <div className="mx-auto max-w-container px-4 sm:px-6 md:px-8">
+          <div className="grid gap-6 md:grid-cols-12 md:items-end">
+            <div className="md:col-span-7">
+              <p className="flex items-center gap-3 text-sm font-semibold text-primary">
+                <span aria-hidden="true" className="h-px w-7 bg-primary" />
+                A day at the society
+              </p>
+              <h2 className="mt-4 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-on-surface md:text-[42px]">
+                This is most societies, roughly.
+              </h2>
+            </div>
+            <div className="md:col-span-5 md:justify-self-end">
+              <p className="text-body-md leading-relaxed text-on-surface-variant">
+                Nothing dramatic happens in a housing society. That’s rather the point — the
+                minutes are the ones that add up.
+              </p>
+              <HandNote text="sound familiar?" className="mt-3 rotate-1" />
+            </div>
+          </div>
+
+          <ol className="relative mt-12 border-t border-black/[0.12]">
+            {DAY_TIMELINE.map((entry) => (
+              <li
+                key={entry.time}
+                className="grid grid-cols-[52px_1fr] items-start gap-4 border-b border-black/[0.08] py-6 sm:grid-cols-[72px_1fr_1.4fr] sm:gap-8"
+              >
+                <span className="font-display text-[15px] font-bold text-primary">{entry.time}</span>
+                <div>
+                  <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant">
+                    <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-primary">
+                      {entry.icon}
+                    </span>
+                    {entry.who}
+                  </span>
+                  <h3 className="mt-1.5 font-display text-[17px] font-bold leading-snug text-on-surface">
+                    {entry.title}
+                  </h3>
+                </div>
+                <p className="col-span-2 pl-[68px] text-body-sm leading-relaxed text-on-surface-variant sm:col-span-1 sm:pl-0">
+                  {entry.desc}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* Committee voices: the frustrations, in their own words */}
+      <section className="border-b border-black/[0.08] bg-white py-16 md:py-24">
+        <div className="mx-auto max-w-container px-4 sm:px-6 md:px-8">
+          <div className="grid gap-6 md:grid-cols-12 md:items-end">
+            <div className="md:col-span-7">
+              <p className="flex items-center gap-3 text-sm font-semibold text-primary">
+                <span aria-hidden="true" className="h-px w-7 bg-primary" />
+                Sound familiar?
+              </p>
+              <h2 className="mt-4 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-on-surface md:text-[42px]">
+                Every committee tells us some version of these.
+              </h2>
+            </div>
+            <p className="text-body-md leading-relaxed text-on-surface-variant md:col-span-5 md:justify-self-end">
+              Different societies, same three sentences — usually in the first five minutes of the
+              first call.
+            </p>
+          </div>
+
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            {VOICES.map((voice) => (
+              <figure
+                key={voice.role}
+                className={`relative border border-black/[0.10] bg-[#fffdf6] p-6 pt-8 ${voice.rotate}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-3 left-1/2 h-6 w-20 -translate-x-1/2 rotate-[-2deg] bg-[#e9dcb8]/80"
+                />
+                <span aria-hidden="true" className="material-symbols-outlined text-[26px] text-primary/40">
+                  format_quote
+                </span>
+                <blockquote className="mt-2 font-display text-[18px] font-semibold leading-snug text-on-surface">
+                  {voice.quote}
+                </blockquote>
+                <figcaption className="mt-5 border-t border-black/[0.08] pt-3">
+                  <span className="block text-sm font-bold text-on-surface">{voice.role}</span>
+                  <span className="mt-0.5 block text-xs text-on-surface-variant">{voice.society}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+
+          <HandNote text="if one of these is yours — we built this page for you" className="mt-8 -rotate-1" />
         </div>
       </section>
 
