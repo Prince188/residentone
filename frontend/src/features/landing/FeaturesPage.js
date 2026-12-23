@@ -1,74 +1,79 @@
 /**
  * @file FeaturesPage.js
- * @description Detailed product overview page showcasing ResidentOne's four
- * core functional pillars: maintenance billing, gate security, community
- * governance, and amenity reservations.
+ * @description Product overview page showing ResidentOne's four core modules:
+ * maintenance billing, gate security, community governance, and amenity bookings.
+ *
+ * Layout follows the same editorial system as the landing page: tinted hero with
+ * a hand-drawn illustration, hairline module strip below, and flat feature cards
+ * each topped with its own illustration.
  *
  * SEO & Schema:
- * - Renders `<SEO>` with canonical path `/features`, feature-focused keywords,
- *   and an `ItemList` JSON-LD schema (`featuresSchema`) indexing each module.
- *
- * State & User Flows:
- * - Stateless marketing page: contained glass hero with a module tile preview,
- *   a 2x2 bento grid of feature deep-dives, and a deep-emerald conversion panel.
- * - Directs visitors to create an account (`/register`) or review subscription
- *   tiers (`/pricing`).
+ * - Renders `<SEO>` with canonical path `/features` and an `ItemList` JSON-LD schema.
  */
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
+import {
+  AmenitiesIllustration,
+  BillingIllustration,
+  GateIllustration,
+  NoticesIllustration,
+} from "./Illustrations";
 
-// Feature pillar definitions rendered as cards in the bento grid.
-// `tint` pairs background and icon colors for each module's visual badge.
+// Four feature pillars rendered in the deep-dive grid.
 const featureDetails = [
   {
-    tag: "Maintenance & Ledgers",
+    tag: "Maintenance & ledgers",
     icon: "build",
-    tint: "bg-[#E0F2FE] text-[#0369A1]",
-    title: "Automated Maintenance & Zero-Fee UPI",
-    desc: "Eliminate manual bookkeeping and messy receipts. Automate recurring monthly billing, send instant WhatsApp/SMS reminders, and give residents a transparent ledger with instant PDF receipts.",
+    title: "Maintenance billing and zero-fee UPI",
+    desc: "Stop chasing payments and filing receipts. Generate recurring invoices, send payment links on WhatsApp or SMS, and give every resident a ledger they can check themselves.",
     items: [
-      "Automated monthly & quarterly maintenance invoice generation",
-      "Instant zero-convenience-fee UPI & QR code payments",
-      "Real-time society expense tracking and digital audit trails",
+      "Automated monthly and quarterly maintenance invoices",
+      "Zero-convenience-fee UPI and QR code payments via Cashfree",
+      "Real-time expense tracking with digital audit trails",
     ],
   },
   {
-    tag: "Gate & Guard OS",
+    tag: "Gate & guard",
     icon: "shield_person",
-    tint: "bg-[#E8FDF2] text-[#006948]",
-    title: "Smart Gate Pass & Intercom Security",
-    desc: "Transform entry gates with modern digital passes. Residents pre-approve guests and deliveries with one tap, while security guards verify vehicles and staff without touching paper registers.",
+    title: "Visitor passes and intercom at the gate",
+    desc: "Replace the paper register with a tablet the guard can actually use. Residents pre-approve guests and deliveries with one tap, and get a call at the flat when someone arrives.",
     items: [
-      "Digital visitor pre-approvals with QR entry passes",
-      "Real-time audible guard intercom ringing directly on phones",
-      "Leave at gate delivery logs and full vehicle registries",
+      "Digital visitor pre-approvals with QR and PIN passes",
+      "Audible guard-to-resident intercom on phones, no wiring",
+      "Leave-at-gate delivery logs and a full vehicle registry",
     ],
   },
   {
-    tag: "Community Governance",
+    tag: "Community governance",
     icon: "forum",
-    tint: "bg-[#EDE9FE] text-[#6D28D9]",
-    title: "Moderated Notices & Secret Digital Ballots",
-    desc: "Create an official, spam-free space for committee announcements, emergency alerts, and democratic community polling. Eliminate WhatsApp arguments with structured discussions.",
+    title: "Notices, discussions and secret ballots",
+    desc: "Give the committee one official place to publish. Notices carry read receipts, and elections or polls run as secure ballots instead of noisy group chats.",
     items: [
       "Official committee notices with read-receipt tracking",
-      "Secure secret and open ballot community elections",
-      "Full resident directory with privacy number masking",
+      "Secret and open ballot community polls",
+      "Resident directory with privacy number masking",
     ],
   },
   {
-    tag: "Amenities & Lifestyle",
+    tag: "Amenities",
     icon: "event_available",
-    tint: "bg-[#FEF3C7] text-[#B45309]",
-    title: "Clubhouse & Facility Reservation",
-    desc: "Offer transparent self-service scheduling for clubhouses, swimming pools, tennis courts, and party halls. Automated time slot allocation prevents duplicate bookings.",
+    title: "Clubhouse and facility bookings",
+    desc: "Let residents book the party hall, pool or tennis court themselves. Slots are blocked the moment they are taken, with the fee and deposit collected at booking.",
     items: [
-      "Real-time calendar view with automatic conflict prevention",
-      "Integrated amenity fee collection and deposit handling",
-      "Configurable usage guidelines and peak hour quotas",
+      "Live calendar with automatic conflict prevention",
+      "Amenity fee and refundable deposit collection",
+      "Configurable usage rules and peak-hour quotas",
     ],
   },
 ];
+
+// Illustration paired with each module card, keyed by the module tag.
+const FEATURE_ART = {
+  "Maintenance & ledgers": BillingIllustration,
+  "Gate & guard": GateIllustration,
+  "Community governance": NoticesIllustration,
+  Amenities: AmenitiesIllustration,
+};
 
 // JSON-LD ItemList schema surfacing the core feature modules in search results.
 const featuresSchema = {
@@ -80,13 +85,13 @@ const featuresSchema = {
     { "@type": "ListItem", "position": 1, "name": "Automated Maintenance Tracking" },
     { "@type": "ListItem", "position": 2, "name": "Smart Security & Visitor Management" },
     { "@type": "ListItem", "position": 3, "name": "Community Communication Hub" },
-    { "@type": "ListItem", "position": 4, "name": "Facility & Amenity Booking System" }
-  ]
+    { "@type": "ListItem", "position": 4, "name": "Facility & Amenity Booking System" },
+  ],
 };
 
 export default function FeaturesPage() {
   return (
-    <main className="flex-grow bg-surface">
+    <div className="bg-white">
       <SEO
         title="Features & Modules — Gate Security, Billing & Resident Tools"
         description="Explore ResidentOne features: automated maintenance tracking, digital visitor security, complaint resolution, facility bookings, and official notices."
@@ -102,130 +107,188 @@ export default function FeaturesPage() {
         schema={featuresSchema}
       />
 
-      {/* Hero: contained frosted panel, left-aligned copy beside a 2x2 module tile preview */}
-      <section className="relative overflow-hidden pt-28 pb-14 md:pt-36 md:pb-20">
-        <div aria-hidden="true" className="pointer-events-none absolute -top-16 right-[12%] h-80 w-80 rounded-full bg-primary/[0.07] blur-[90px]" />
-        <div aria-hidden="true" className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-emerald-300/[0.12] blur-[100px]" />
-
-        <div className="relative mx-auto max-w-container px-4 sm:px-margin-mobile md:px-margin-desktop">
-          <div className="grid items-center gap-10 rounded-[28px] border border-black/[0.06] bg-white/70 px-5 py-10 shadow-[0_24px_60px_rgba(0,35,22,0.08)] backdrop-blur-xl sm:px-8 md:px-12 md:py-14 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block mb-4">
-                Platform Architecture
-              </span>
-              <h1 className="text-[34px] md:text-[46px] lg:text-[52px] leading-[1.08] tracking-tight font-bold text-on-surface mb-5 font-display">
-                Powerful Modules for <span className="text-gradient-emerald">Modern Societies</span>
-              </h1>
-              <p className="text-body-md md:text-body-lg text-on-surface-variant max-w-xl mb-8 leading-relaxed">
-                From the entrance gate to the treasurer's balance sheet, ResidentOne is built to streamline every aspect of residential living with effortless precision.
-              </p>
-              <div className="flex flex-wrap gap-3.5">
-                <Link
-                  to="/register"
-                  className="ios-btn-primary group px-8 py-3.5 text-body-sm no-underline shadow-[0_4px_16px_rgba(0,105,72,0.25)]"
+      {/* Hero: editorial copy beside the hand-drawn gate scene, module strip below */}
+      <header
+        className="border-b border-black/[0.08]"
+        style={{
+          background:
+            "radial-gradient(ellipse at 84% 24%, #e1eee4 0%, transparent 48%), #f4f6f5",
+        }}
+      >
+        <div className="mx-auto grid max-w-container grid-cols-1 items-center gap-10 px-4 pb-12 pt-12 sm:px-6 md:px-8 md:pb-14 md:pt-16 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-6">
+            <p className="flex items-center gap-3 text-sm font-semibold text-primary">
+              <span aria-hidden="true" className="h-px w-7 bg-primary" />
+              Platform architecture
+            </p>
+            <h1 className="mt-5 font-display text-[38px] font-bold leading-[1.06] tracking-[-0.03em] text-on-surface sm:text-[48px] lg:text-[54px]">
+              Every module your society runs on.
+            </h1>
+            <p className="mt-6 max-w-xl text-[17px] leading-[1.65] text-on-surface-variant">
+              From the entrance gate to the treasurer's balance sheet, ResidentOne covers the
+              daily work of a housing society without the spreadsheets.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
+              <Link
+                to="/register"
+                className="group inline-flex items-center gap-2 rounded bg-primary px-6 py-3.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-primary-hover"
+              >
+                <span>Create your society</span>
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-outlined text-[18px] transition-transform duration-150 group-hover:translate-x-0.5"
                 >
-                  <span>Get Started Free</span>
-                  <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-1">
-                    arrow_forward
-                  </span>
-                </Link>
-                <Link
-                  to="/pricing"
-                  className="ios-btn-secondary px-7 py-3.5 text-body-sm no-underline"
-                >
-                  Compare Plans
-                </Link>
-              </div>
-            </div>
-
-            {/* Module tile preview: the four pillars at a glance */}
-            <div className="grid grid-cols-2 gap-3 lg:col-span-5">
-              {featureDetails.map((f, i) => (
-                <div
-                  key={f.tag}
-                  style={{ animationDelay: `${i * 0.7}s` }}
-                  className="animate-float-slow rounded-2xl border border-black/[0.06] bg-white p-4 shadow-[0_12px_30px_rgba(0,35,22,0.06)]"
-                >
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${f.tint}`}>
-                    <span className="material-symbols-outlined text-[20px]">{f.icon}</span>
-                  </div>
-                  <p className="mt-3 text-xs font-bold leading-snug text-on-surface">{f.tag}</p>
-                </div>
-              ))}
+                  arrow_forward
+                </span>
+              </Link>
+              <Link
+                to="/pricing"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-on-surface no-underline underline-offset-4 transition-colors hover:text-primary hover:underline"
+              >
+                <span>Compare plans</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-primary">
+                  arrow_outward
+                </span>
+              </Link>
             </div>
           </div>
+
+          <div className="lg:col-span-6">
+            <GateIllustration className="mx-auto h-auto w-full max-w-[540px]" />
+          </div>
         </div>
-      </section>
 
-      {/* Feature deep-dives: 2x2 bento grid with a visual panel atop each card */}
-      <div className="mx-auto max-w-container px-4 sm:px-margin-mobile md:px-margin-desktop pb-20">
-        <div className="grid gap-6 md:grid-cols-2">
-          {featureDetails.map((f, i) => (
-            <section
-              key={f.title}
-              className="group rounded-[28px] border border-black/[0.06] bg-white p-5 shadow-[0_16px_40px_rgba(0,35,22,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_60px_rgba(0,35,22,0.10)] sm:p-7"
-            >
-              {/* Visual panel: module icon tile over a ghost watermark icon, with ghost index */}
-              <div className="relative flex h-44 items-center justify-center overflow-hidden rounded-2xl border border-black/[0.04] bg-surface-container-low">
-                <span className="absolute right-4 top-3 font-display text-4xl font-bold leading-none text-black/[0.07]">
-                  {`0${i + 1}`}
-                </span>
-                <span aria-hidden="true" className="material-symbols-outlined absolute -bottom-8 -right-5 rotate-12 text-[150px] text-primary opacity-[0.07]">
-                  {f.icon}
-                </span>
-                <div className={`flex h-16 w-16 items-center justify-center rounded-[22px] shadow-xs transition-transform duration-300 group-hover:scale-110 ${f.tint}`}>
-                  <span className="material-symbols-outlined text-[32px]">{f.icon}</span>
-                </div>
-              </div>
-
-              <div className="mt-6">
-                <span className="inline-flex items-center gap-2 bg-primary-light text-primary px-3.5 py-1 rounded-full text-xs font-bold">
+        {/* Module strip: four numbered hairline cells */}
+        <div className="mx-auto max-w-container px-4 sm:px-6 md:px-8">
+          <div className="grid grid-cols-2 border-t border-black/[0.10] md:grid-cols-4">
+            {featureDetails.map((f, i) => (
+              <div
+                key={f.tag}
+                className="flex items-center justify-between gap-3 border-b border-black/[0.10] py-4 pr-4 md:border-b-0 md:border-r md:px-5 md:first:pl-0 md:last:border-r-0"
+              >
+                <span className="flex items-center gap-2.5 text-[13px] font-semibold text-on-surface">
+                  <span className="font-display text-[11px] font-bold text-primary">{`0${i + 1}`}</span>
                   {f.tag}
                 </span>
-                <h2 className="mt-3 text-[22px] md:text-[26px] font-bold leading-snug text-on-surface font-display">{f.title}</h2>
-                <p className="mt-2.5 text-body-sm leading-relaxed text-on-surface-variant">{f.desc}</p>
-                <ul className="mt-5 space-y-2.5">
-                  {f.items.map((item) => (
-                    <li key={item} className="flex items-center gap-2.5 text-body-sm text-on-surface">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary">
-                        <span className="material-symbols-outlined text-[14px]">check</span>
-                      </span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+                <span aria-hidden="true" className="material-symbols-outlined text-[19px] text-primary">
+                  {f.icon}
+                </span>
               </div>
-            </section>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Bottom Conversion CTA: deep-emerald floating panel, matching the footer panel language */}
-      <section className="px-3 pb-20 sm:px-6 md:pb-24">
-        <div className="relative mx-auto max-w-container overflow-hidden rounded-[28px] bg-gradient-to-br from-primary-deep via-[#043C29] to-primary-deep px-6 py-14 text-center text-white shadow-[0_24px_60px_rgba(0,35,22,0.18)] md:py-16">
-          <div aria-hidden="true" className="pointer-events-none absolute -top-24 right-[10%] h-64 w-64 rounded-full bg-emerald-400/15 blur-3xl" />
-          <div className="relative mx-auto max-w-2xl">
-            <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-300">
-              <span className="material-symbols-outlined text-[28px]">apartment</span>
+      {/* Feature deep-dives: flat two-column cards, each paired with an illustration */}
+      <section className="border-b border-black/[0.08] bg-white py-16 md:py-24">
+        <div className="mx-auto max-w-container px-4 sm:px-6 md:px-8">
+          <div className="grid gap-6 md:grid-cols-12 md:items-end">
+            <div className="md:col-span-7">
+              <p className="flex items-center gap-3 text-sm font-semibold text-primary">
+                <span aria-hidden="true" className="h-px w-7 bg-primary" />
+                What's inside
+              </p>
+              <h2 className="mt-4 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-on-surface md:text-[42px]">
+                Four modules. One society.
+              </h2>
             </div>
-            <h2 className="text-[28px] md:text-[36px] font-bold font-display text-white mb-3">
-              Ready to Transform Your Community?
-            </h2>
-            <p className="text-body-md leading-relaxed text-white/70 max-w-xl mx-auto mb-8">
-              Bring billing, gate security, and community communication into one calm dashboard — ResidentOne makes it simple.
+            <p className="text-body-md leading-relaxed text-on-surface-variant md:col-span-5 md:justify-self-end">
+              Each module works on its own, and they share the same flats, residents and
+              committee roles — so nothing is entered twice.
             </p>
-            <Link
-              to="/register"
-              className="group inline-flex items-center gap-2 rounded-full bg-white px-8 py-3.5 text-body-sm font-semibold text-primary-deep no-underline shadow-[0_12px_30px_rgba(0,0,0,0.25)] transition-all duration-150 hover:bg-emerald-50 active:scale-[0.97]"
-            >
-              <span>Get Started Today</span>
-              <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-1">
-                arrow_forward
-              </span>
-            </Link>
+          </div>
+
+          <div className="mt-12 grid gap-6 md:grid-cols-2">
+            {featureDetails.map((f, i) => {
+              const Art = FEATURE_ART[f.tag];
+              return (
+                <section
+                  key={f.title}
+                  className="overflow-hidden rounded-md border border-black/[0.10] bg-white transition-colors duration-150 hover:border-primary/35"
+                >
+                  {/* Illustration band */}
+                  <div className="border-b border-black/[0.06] bg-surface/70 px-4 pb-2 pt-4 sm:px-6">
+                    <Art className="mx-auto h-auto w-full max-w-[420px]" />
+                  </div>
+
+                  <div className="p-6 sm:p-8">
+                    <div className="flex items-center justify-between border-b border-black/[0.08] pb-5">
+                      <span className="flex items-center gap-2.5 text-xs font-semibold text-primary">
+                        <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                          {f.icon}
+                        </span>
+                        {f.tag}
+                      </span>
+                      <span className="font-display text-sm font-bold text-on-surface-muted">
+                        {`0${i + 1}`}
+                      </span>
+                    </div>
+
+                    <h3 className="mt-6 font-display text-[23px] font-bold leading-snug tracking-[-0.01em] text-on-surface md:text-[26px]">
+                      {f.title}
+                    </h3>
+                    <p className="mt-3 text-body-sm leading-relaxed text-on-surface-variant">{f.desc}</p>
+                    <ul className="mt-6 space-y-2.5">
+                      {f.items.map((item) => (
+                        <li key={item} className="flex items-start gap-2.5 text-body-sm leading-snug text-on-surface">
+                          <span
+                            aria-hidden="true"
+                            className="material-symbols-outlined mt-px shrink-0 text-[17px] text-primary"
+                          >
+                            check
+                          </span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </section>
+              );
+            })}
           </div>
         </div>
       </section>
-    </main>
+
+      {/* Bottom CTA: flat deep-emerald band */}
+      <section className="bg-primary-dark text-white">
+        <div className="mx-auto grid max-w-container gap-10 px-4 py-16 sm:px-6 md:grid-cols-12 md:items-end md:px-8 md:py-20">
+          <div className="md:col-span-7">
+            <p className="flex items-center gap-3 text-sm font-semibold text-emerald-300">
+              <span aria-hidden="true" className="h-px w-7 bg-emerald-300" />
+              Ready when you are
+            </p>
+            <h2 className="mt-5 max-w-2xl font-display text-[32px] font-bold leading-[1.06] tracking-[-0.03em] text-white md:text-[44px]">
+              Ready to move your society onto one platform?
+            </h2>
+          </div>
+          <div className="md:col-span-5">
+            <p className="max-w-md text-[15px] leading-relaxed text-white/70">
+              Start with your flats and residents. Every module is included from day one, with
+              no setup fee.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4">
+              <Link
+                to="/register"
+                className="group inline-flex items-center gap-2 rounded bg-white px-6 py-3.5 text-sm font-semibold text-primary-dark no-underline transition-colors hover:bg-emerald-50"
+              >
+                <span>Create your society</span>
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-outlined text-[18px] transition-transform duration-150 group-hover:translate-x-0.5"
+                >
+                  arrow_forward
+                </span>
+              </Link>
+              <Link
+                to="/pricing"
+                className="text-sm font-semibold text-white underline decoration-white/35 underline-offset-4 transition-colors hover:decoration-white"
+              >
+                See plans &amp; pricing
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

@@ -18,6 +18,7 @@ import { useNavigate, Link } from "react-router-dom";
 import useAuthStore from "../../stores/auth.store";
 import SEO from "../../components/SEO";
 import PhoneInput from "../../components/ui/PhoneInput";
+import { LedgerIllustration } from "../landing/Illustrations";
 
 /**
  * Computes a simple 0–5 password strength score from length and character-class variety,
@@ -36,6 +37,33 @@ function getPasswordStrength(pw) {
   if (score === 4) return { score, label: "Good", color: "bg-emerald-500", width: "75%" };
   return { score, label: "Strong", color: "bg-emerald-600", width: "100%" };
 }
+
+const onboardingSteps = [
+  {
+    icon: "rocket_launch",
+    title: "Set up in 5 minutes",
+    desc: "Create your society and invite residents instantly",
+    step: "01",
+  },
+  {
+    icon: "group_add",
+    title: "Invite & onboard",
+    desc: "Bulk import residents or share a secure invite link",
+    step: "02",
+  },
+  {
+    icon: "insights",
+    title: "Go live with confidence",
+    desc: "Billing, complaints, visitors — everything just works",
+    step: "03",
+  },
+];
+
+const inputClass =
+  "w-full rounded-md border border-black/[0.12] bg-white px-3.5 py-3 text-sm text-on-surface placeholder:text-on-surface-variant/50 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15";
+
+const labelClass =
+  "mb-2 block text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant";
 
 export default function RegisterPage() {
   const [firstName, setFirstName] = useState("");
@@ -89,490 +117,374 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="w-full bg-surface-container-lowest pt-16 md:pt-24">
+    <div className="w-full bg-white">
       <SEO
         title="Create Society Account — 30 Days Free Trial"
         description="Register your housing society or apartment complex with ResidentOne. Get started in 5 minutes with a 30-day free trial, no credit card required."
         canonicalPath="/register"
       />
-      <div className="w-full flex flex-col lg:flex-row min-h-[calc(100vh-64px)] md:min-h-[calc(100vh-96px)] max-w-[1680px] mx-auto">
-          {/* Left - Editorial */}
-          <div className="hidden lg:flex lg:w-[54%] xl:w-[56%] relative bg-inverse-surface overflow-hidden flex-col justify-between">
-            <div
-              className="absolute inset-0 opacity-[0.07]"
-              style={{
-                backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)",
-                backgroundSize: "32px 32px",
-              }}
-            />
-            <div className="absolute -top-40 -right-40 w-[640px] h-[640px] bg-primary rounded-full blur-[140px] opacity-[0.18]" />
-            <div className="absolute -bottom-40 -left-40 w-[560px] h-[560px] bg-tertiary rounded-full blur-[140px] opacity-[0.14]" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] border border-white/[0.06] rounded-full" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[680px] h-[680px] border border-white/[0.04] rounded-full" />
-
-            <div className="relative z-10 p-10 xl:p-14 2xl:p-16 pb-8">
-              <Link to="/" className="inline-block mb-8">
-                <div className="bg-white/95 rounded-2xl p-2 px-3.5 inline-flex items-center shadow-lg">
-                  <img src="/logo.png" alt="ResidentOne" className="h-8 w-auto object-contain" />
-                </div>
-              </Link>
-              <div className="inline-flex items-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-full px-4 py-2">
-                <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-                <span className="text-white/90 text-xs font-semibold tracking-widest uppercase">
-                  New societies get 30 days free • No card required
-                </span>
-              </div>
-
-              <h1 className="mt-10 font-display text-[42px] xl:text-[54px] 2xl:text-[58px] font-bold leading-[0.9] tracking-tight text-white">
-                Join your
-                <br />
-                <span className="font-light italic text-primary-fixed-dim">digital</span>
-                <br />
-                community.
-              </h1>
-              <p className="mt-6 text-white/60 text-[16px] xl:text-[17px] leading-relaxed max-w-[520px]">
-                Experience a new standard of residential management. Transparency,
-                effortless connection, and professional governance at your
-                fingertips.
-              </p>
-
-              <div className="mt-10 space-y-4 max-w-[520px]">
-                {[
-                  {
-                    icon: "rocket_launch",
-                    title: "Set up in 5 minutes",
-                    desc: "Create your society and invite residents instantly",
-                    step: "01",
-                  },
-                  {
-                    icon: "group_add",
-                    title: "Invite & onboard",
-                    desc: "Bulk import residents or share a secure invite link",
-                    step: "02",
-                  },
-                  {
-                    icon: "insights",
-                    title: "Go live with confidence",
-                    desc: "Billing, complaints, visitors — everything just works",
-                    step: "03",
-                  },
-                ].map((f) => (
-                  <div
-                    key={f.title}
-                    className="flex items-center gap-4 bg-white/[0.06] backdrop-blur border border-white/10 rounded-2xl px-5 py-4"
-                  >
-                    <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0">
-                      <span className="material-symbols-outlined text-white text-[22px]">{f.icon}</span>
-                    </div>
-                    <div className="flex-1">
-                      <div className="text-white text-sm font-semibold leading-none flex items-center gap-2">
-                        {f.title}
-                        <span className="text-white/30 text-[11px] font-mono tracking-widest">{f.step}</span>
-                      </div>
-                      <div className="text-white/60 text-xs mt-1">{f.desc}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="relative z-10 p-10 xl:p-14 2xl:p-16 pt-6">
-              <div className="grid grid-cols-3 gap-4 mb-6">
-                {[
-                  { k: "₹0", v: "Setup Fees" },
-                  { k: "UPI", v: "Cashfree Collection" },
-                  { k: "All", v: "Modules Included" },
-                ].map((s) => (
-                  <div
-                    key={s.v}
-                    className="bg-white/[0.06] backdrop-blur border border-white/10 rounded-2xl p-4 text-center"
-                  >
-                    <div className="text-white font-bold text-xl leading-none">{s.k}</div>
-                    <div className="text-white/60 text-[11px] tracking-widest uppercase font-semibold mt-1">
-                      {s.v}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="bg-white/10 backdrop-blur-xl border border-white/15 rounded-[20px] p-6 xl:p-7">
-                <div className="flex items-center gap-3.5">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10">
-                    <span className="material-symbols-outlined text-white text-[22px]">groups</span>
-                  </span>
-                  <div>
-                    <div className="text-white text-sm font-semibold leading-none">
-                      Onboard your whole society
-                    </div>
-                    <div className="text-white/60 text-xs mt-1.5 leading-relaxed">
-                      Import residents or share a secure invite link — billing, visitors, and notices go live from day one.
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+      <div className="mx-auto grid min-h-[calc(100vh-67px)] w-full max-w-container grid-cols-1 lg:grid-cols-12">
+        {/* Left — onboarding editorial panel with hand-drawn ledger scene */}
+        <aside className="relative hidden flex-col overflow-hidden border-r border-black/[0.08] bg-[#f4f6f5] px-10 py-12 lg:col-span-6 lg:flex xl:col-span-7 xl:px-14">
+          <div className="mt-2 max-w-xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+              New societies get 30 days free · No card required
+            </p>
+            <h1 className="mt-4 font-display text-[38px] font-bold leading-[1.04] tracking-[-0.03em] text-on-surface xl:text-[48px]">
+              Join your digital community.
+            </h1>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-on-surface-variant">
+              A calmer way to run maintenance, gate security, notices and records — with transparency built in from day one.
+            </p>
           </div>
 
-          {/* Right - Form */}
-          <div className="flex-1 flex items-start lg:items-center justify-center bg-surface-container-lowest px-4 sm:px-6 lg:px-10 xl:px-14 py-8 lg:py-10 overflow-y-auto">
-            <div className="w-full max-w-[480px] my-auto">
-              <div className="lg:hidden flex items-center justify-between mb-8">
-                <Link to="/" className="flex items-center gap-2">
-                  <img src="/logo-transparent.png" alt="ResidentOne" className="h-9 w-auto object-contain" />
-                </Link>
-                <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
-                  30 days free
+          <div className="mt-8 grid max-w-xl grid-cols-1 gap-0 border-t border-black/[0.10] sm:grid-cols-3 lg:grid-cols-1">
+            {onboardingSteps.map((f) => (
+              <div key={f.title} className="flex items-start gap-3 border-b border-black/[0.08] py-3 lg:items-center lg:gap-4">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-primary/20 bg-white text-primary">
+                  <span className="material-symbols-outlined text-[19px]">{f.icon}</span>
                 </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+                    {f.title}
+                    <span className="font-mono text-[10px] tracking-widest text-on-surface-variant/60">{f.step}</span>
+                  </div>
+                  <div className="mt-0.5 text-xs leading-relaxed text-on-surface-variant">{f.desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 max-w-[400px]">
+            <LedgerIllustration className="h-auto w-full" />
+          </div>
+
+          <div className="mt-auto grid grid-cols-3 border-t border-black/[0.10] pt-5">
+            {[
+              { k: "₹0", v: "Setup Fees" },
+              { k: "UPI", v: "Cashfree Collection" },
+              { k: "All", v: "Modules Included" },
+            ].map((s) => (
+              <div key={s.v}>
+                <div className="font-display text-xl font-bold leading-none text-on-surface">{s.k}</div>
+                <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                  {s.v}
+                </div>
+              </div>
+            ))}
+          </div>
+        </aside>
+
+        {/* Right — registration form */}
+        <div className="flex items-start justify-center px-4 py-10 sm:px-6 lg:col-span-6 lg:px-10 xl:col-span-5 xl:px-14">
+          <div className="w-full max-w-[460px]">
+            <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary lg:hidden">
+              Create your society account
+            </p>
+
+            <div className="border border-black/[0.10] bg-white">
+              <div className="border-b border-black/[0.08] px-6 py-6 sm:px-8">
+                <h2 className="font-display text-2xl font-bold tracking-tight text-on-surface">
+                  Create account
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-on-surface-variant">
+                  Start managing your society operations efficiently. No credit card required.
+                </p>
               </div>
 
-              <div className="bg-white border border-outline-variant/30 rounded-[28px] shadow-[0_24px_64px_-24px_rgba(0,23,75,0.18),0_12px_32px_-16px_rgba(0,23,75,0.08)] overflow-hidden">
-                <div className="h-1 w-full bg-gradient-to-r from-primary via-primary to-tertiary" />
-                <div className="p-7 sm:p-8">
-                  <div className="mb-7">
-                    <h2 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-on-surface leading-none">
-                      Create account
-                    </h2>
-                    <p className="text-on-surface-variant text-sm mt-2.5 leading-relaxed">
-                      Start managing your society operations efficiently. No credit card
-                      required.
-                    </p>
+              <div className="p-6 sm:p-8">
+                {/* Dismissible inline registration error alert */}
+                {error && (
+                  <div className="mb-6 flex gap-3 border border-error/20 bg-error-container px-4 py-3.5">
+                    <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-error">error</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-on-error-container">Unable to create account</p>
+                      <p className="mt-1 break-words text-sm leading-snug text-on-error-container/80">{error}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setError("")}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center text-on-error-container/60 transition-colors hover:text-on-error-container"
+                      aria-label="Dismiss error"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">close</span>
+                    </button>
                   </div>
+                )}
 
-                  {/* Dismissible inline registration error alert */}
-                  {error && (
-                    <div className="mb-6 bg-error-container border border-error/15 rounded-2xl px-4 py-3.5 flex gap-3">
-                      <div className="w-8 h-8 rounded-full bg-error/10 flex items-center justify-center shrink-0 mt-0.5">
-                        <span className="material-symbols-outlined text-error text-[18px]">error</span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-on-error-container text-sm font-semibold leading-none">
-                          Unable to create account
-                        </p>
-                        <p className="text-on-error-container/80 text-sm mt-1 leading-snug break-words">
-                          {error}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setError("")}
-                        className="self-start w-7 h-7 rounded-full hover:bg-error/10 flex items-center justify-center text-on-error-container/60 hover:text-on-error-container transition-colors"
-                        aria-label="Dismiss error"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">close</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {/* New account form: name, email, optional phone/DOB, password, terms */}
-                  <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label
-                          htmlFor="firstName"
-                          className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant mb-2"
-                        >
-                          First name <span className="text-error">*</span>
-                        </label>
-                        <div className="relative group">
-                          <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 group-focus-within:text-primary transition-colors text-[20px] pointer-events-none">
-                            person
-                          </span>
-                          <input
-                            id="firstName"
-                            name="firstName"
-                            type="text"
-                            autoComplete="given-name"
-                            placeholder="Rahul"
-                            value={firstName}
-                            onChange={(e) => setFirstName(e.target.value)}
-                            required
-                            className="w-full bg-surface-container-low border border-outline-variant/40 rounded-xl pl-11 pr-4 py-3.5 text-[15px] text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="lastName"
-                          className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant mb-2"
-                        >
-                          Last name
-                        </label>
+                {/* New account form: name, email, optional phone/DOB, password, terms */}
+                <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="firstName" className={labelClass}>
+                        First name <span className="text-error">*</span>
+                      </label>
+                      <div className="group relative">
+                        <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-on-surface-variant/60 transition-colors group-focus-within:text-primary">
+                          person
+                        </span>
                         <input
-                          id="lastName"
-                          name="lastName"
+                          id="firstName"
+                          name="firstName"
                           type="text"
-                          autoComplete="family-name"
-                          placeholder="Sharma"
-                          value={lastName}
-                          onChange={(e) => setLastName(e.target.value)}
-                          className="w-full bg-surface-container-low border border-outline-variant/40 rounded-xl px-4 py-3.5 text-[15px] text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="email"
-                        className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant mb-2"
-                      >
-                        Email address <span className="text-error">*</span>
-                      </label>
-                      <div className="relative group">
-                        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 group-focus-within:text-primary transition-colors text-[20px] pointer-events-none">
-                          mail
-                        </span>
-                        <input
-                          id="email"
-                          name="email"
-                          type="email"
-                          autoComplete="email"
-                          placeholder="Enter your email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
+                          autoComplete="given-name"
+                          placeholder="Rahul"
+                          value={firstName}
+                          onChange={(e) => setFirstName(e.target.value)}
                           required
-                          className="w-full bg-surface-container-low border border-outline-variant/40 rounded-xl pl-11 pr-4 py-3.5 text-[15px] text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
+                          className={`${inputClass} pl-10`}
                         />
                       </div>
                     </div>
-
                     <div>
-                      <label
-                        htmlFor="phone"
-                        className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant mb-2"
-                      >
-                        Phone number{" "}
-                        <span className="font-normal normal-case tracking-normal text-on-surface-variant/60">
-                          (optional)
-                        </span>
+                      <label htmlFor="lastName" className={labelClass}>
+                        Last name
                       </label>
-                      <PhoneInput
-                        id="phone"
-                        name="phone"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="Enter your number"
-                        size="lg"
-                        showDigitCounter={true}
-                        inputClassName="bg-surface-container-low border-outline-variant/40 py-3.5 text-[15px] focus:bg-white focus:ring-4 focus:ring-primary/10"
+                      <input
+                        id="lastName"
+                        name="lastName"
+                        type="text"
+                        autoComplete="family-name"
+                        placeholder="Sharma"
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        className={inputClass}
                       />
                     </div>
+                  </div>
 
-                    <div>
-                      <label
-                        htmlFor="dateOfBirth"
-                        className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant mb-2"
-                      >
-                        Date of birth{" "}
-                        <span className="font-normal normal-case tracking-normal text-on-surface-variant/60">
-                          (optional · for birthday wishes)
-                        </span>
-                      </label>
-                      <div className="relative group">
-                        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 group-focus-within:text-primary transition-colors text-[20px] pointer-events-none">
-                          cake
-                        </span>
-                        <input
-                          id="dateOfBirth"
-                          name="dateOfBirth"
-                          type="date"
-                          max={new Date().toISOString().split("T")[0]}
-                          value={dateOfBirth}
-                          onChange={(e) => setDateOfBirth(e.target.value)}
-                          className="w-full bg-surface-container-low border border-outline-variant/40 rounded-xl pl-11 pr-4 py-3.5 text-[15px] text-on-surface focus:outline-none focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
-                        />
-                      </div>
+                  <div>
+                    <label htmlFor="email" className={labelClass}>
+                      Email address <span className="text-error">*</span>
+                    </label>
+                    <div className="group relative">
+                      <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-on-surface-variant/60 transition-colors group-focus-within:text-primary">
+                        mail
+                      </span>
+                      <input
+                        id="email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="Enter your email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        className={`${inputClass} pl-10`}
+                      />
                     </div>
+                  </div>
 
-                    <div>
-                      <label
-                        htmlFor="password"
-                        className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant mb-2"
-                      >
-                        Password <span className="text-error">*</span>
-                      </label>
-                      <div className="relative group">
-                        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 group-focus-within:text-primary transition-colors text-[20px] pointer-events-none">
-                          lock
-                        </span>
-                        <input
-                          id="password"
-                          name="password"
-                          type={showPassword ? "text" : "password"}
-                          autoComplete="new-password"
-                          placeholder="At least 6 characters"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          required
-                          minLength={6}
-                          className="w-full bg-surface-container-low border border-outline-variant/40 rounded-xl pl-11 pr-11 py-3.5 text-[15px] text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors"
-                          aria-label={showPassword ? "Hide password" : "Show password"}
-                        >
-                          <span className="material-symbols-outlined text-[20px]">
-                            {showPassword ? "visibility_off" : "visibility"}
-                          </span>
-                        </button>
-                      </div>
-                      {/* Live password strength bar shown once user starts typing */}
-                      {password && (
-                        <div className="mt-3">
-                          <div className="flex items-center justify-between mb-1.5">
-                            <span className="text-xs font-medium text-on-surface-variant">
-                              Password strength
-                            </span>
-                            <span
-                              className={`text-xs font-bold ${
-                                strength.label === "Weak"
-                                  ? "text-error"
-                                  : strength.label === "Fair"
-                                  ? "text-amber-600"
-                                  : "text-emerald-600"
-                              }`}
-                            >
-                              {strength.label}
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
-                            <div
-                              className={`h-full ${strength.color} transition-all duration-500`}
-                              style={{ width: strength.width }}
-                            />
-                          </div>
-                          <p className="text-[11px] text-on-surface-variant/70 mt-1.5 leading-relaxed">
-                            Use 8+ characters with a mix of letters, numbers & symbols.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="confirmPassword"
-                        className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant mb-2"
-                      >
-                        Confirm password <span className="text-error">*</span>
-                      </label>
-                      <div className="relative group">
-                        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 group-focus-within:text-primary transition-colors text-[20px] pointer-events-none">
-                          lock_reset
-                        </span>
-                        <input
-                          id="confirmPassword"
-                          name="confirmPassword"
-                          type={showConfirm ? "text" : "password"}
-                          autoComplete="new-password"
-                          placeholder="Repeat your password"
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          required
-                          className={`w-full bg-surface-container-low border rounded-xl pl-11 pr-11 py-3.5 text-[15px] text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:bg-white focus:ring-4 transition-all ${
-                            !passwordsMatch
-                              ? "border-error focus:border-error focus:ring-error/10"
-                              : "border-outline-variant/40 focus:border-primary focus:ring-primary/10"
-                          }`}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowConfirm(!showConfirm)}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors"
-                          aria-label={showConfirm ? "Hide password" : "Show password"}
-                        >
-                          <span className="material-symbols-outlined text-[20px]">
-                            {showConfirm ? "visibility_off" : "visibility"}
-                          </span>
-                        </button>
-                      </div>
-                      {!passwordsMatch && (
-                        <p className="text-xs text-error mt-1.5 flex items-center gap-1">
-                          <span className="material-symbols-outlined text-[14px]">error</span>
-                          Passwords do not match
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Terms of Service & Privacy Policy acceptance checkbox */}
-                    <label className="flex items-start gap-3 cursor-pointer group select-none py-1">
-                      <div className="relative flex items-center mt-0.5">
-                        <input
-                          type="checkbox"
-                          checked={agree}
-                          onChange={(e) => setAgree(e.target.checked)}
-                          className="peer w-[18px] h-[18px] rounded-[6px] border-[1.5px] border-outline-variant bg-white checked:bg-primary checked:border-primary transition-all appearance-none"
-                        />
-                        <span className="material-symbols-outlined absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-[14px] opacity-0 peer-checked:opacity-100 pointer-events-none font-bold">
-                          check
-                        </span>
-                      </div>
-                      <span className="text-sm leading-relaxed text-on-surface-variant">
-                        I agree to the{" "}
-                        <Link
-                          to="/terms"
-                          target="_blank"
-                          className="font-semibold text-on-surface underline decoration-outline-variant underline-offset-4 hover:text-primary hover:decoration-primary"
-                        >
-                          Terms of Service
-                        </Link>{" "}
-                        and{" "}
-                        <Link
-                          to="/privacy"
-                          target="_blank"
-                          className="font-semibold text-on-surface underline decoration-outline-variant underline-offset-4 hover:text-primary hover:decoration-primary"
-                        >
-                          Privacy Policy
-                        </Link>
-                        .
+                  <div>
+                    <label htmlFor="phone" className={labelClass}>
+                      Phone number{" "}
+                      <span className="font-normal normal-case tracking-normal text-on-surface-variant/60">
+                        (optional)
                       </span>
                     </label>
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full bg-primary hover:bg-primary-container active:bg-[#0e3828] disabled:bg-primary/60 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-xl shadow-[0_10px_24px_-10px_rgba(19,74,54,0.5)] hover:shadow-[0_12px_28px_-10px_rgba(19,74,54,0.55)] hover:-translate-y-[1px] active:translate-y-0 transition-all flex items-center justify-center gap-2 text-[15px] mt-2"
-                    >
-                      {loading ? (
-                        <>
-                          <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          Creating account...
-                        </>
-                      ) : (
-                        <>
-                          Create account
-                          <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
-                        </>
-                      )}
-                    </button>
-                  </form>
-
-                  <div className="mt-7 text-center">
-                    <p className="text-sm text-on-surface-variant">
-                      Already have an account?{" "}
-                      <Link
-                        to="/login"
-                        className="font-semibold text-primary hover:underline underline-offset-4 decoration-2"
-                      >
-                        Log in
-                      </Link>
-                    </p>
+                    <PhoneInput
+                      id="phone"
+                      name="phone"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="Enter your number"
+                      size="lg"
+                      showDigitCounter={true}
+                      inputClassName="border-black/[0.12] bg-white py-2.5 text-sm"
+                    />
                   </div>
-                </div>
-                <div className="bg-surface-container-low border-t border-outline-variant/20 px-7 sm:px-8 py-4 flex items-center justify-center gap-2 text-xs text-on-surface-variant text-center">
-                  <span className="material-symbols-outlined text-[16px] text-emerald-600 shrink-0">
-                    verified_user
-                  </span>
-                  <span>Protected by 256-bit encryption • GDPR compliant</span>
+
+                  <div>
+                    <label htmlFor="dateOfBirth" className={labelClass}>
+                      Date of birth{" "}
+                      <span className="font-normal normal-case tracking-normal text-on-surface-variant/60">
+                        (optional · for birthday wishes)
+                      </span>
+                    </label>
+                    <div className="group relative">
+                      <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-on-surface-variant/60 transition-colors group-focus-within:text-primary">
+                        cake
+                      </span>
+                      <input
+                        id="dateOfBirth"
+                        name="dateOfBirth"
+                        type="date"
+                        max={new Date().toISOString().split("T")[0]}
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        className={`${inputClass} pl-10`}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="password" className={labelClass}>
+                      Password <span className="text-error">*</span>
+                    </label>
+                    <div className="group relative">
+                      <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-on-surface-variant/60 transition-colors group-focus-within:text-primary">
+                        lock
+                      </span>
+                      <input
+                        id="password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder="At least 6 characters"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        minLength={6}
+                        className={`${inputClass} pl-10 pr-11`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-on-surface-variant transition-colors hover:text-primary"
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                      >
+                        <span className="material-symbols-outlined text-[20px]">
+                          {showPassword ? "visibility_off" : "visibility"}
+                        </span>
+                      </button>
+                    </div>
+                    {/* Live password strength bar shown once user starts typing */}
+                    {password && (
+                      <div className="mt-3">
+                        <div className="mb-1.5 flex items-center justify-between">
+                          <span className="text-xs font-medium text-on-surface-variant">Password strength</span>
+                          <span
+                            className={`text-xs font-bold ${
+                              strength.label === "Weak"
+                                ? "text-error"
+                                : strength.label === "Fair"
+                                ? "text-amber-600"
+                                : "text-emerald-600"
+                            }`}
+                          >
+                            {strength.label}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-sm bg-surface-container">
+                          <div
+                            className={`h-full ${strength.color} transition-all duration-500`}
+                            style={{ width: strength.width }}
+                          />
+                        </div>
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-on-surface-variant/70">
+                          Use 8+ characters with a mix of letters, numbers &amp; symbols.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label htmlFor="confirmPassword" className={labelClass}>
+                      Confirm password <span className="text-error">*</span>
+                    </label>
+                    <div className="group relative">
+                      <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-on-surface-variant/60 transition-colors group-focus-within:text-primary">
+                        lock_reset
+                      </span>
+                      <input
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        type={showConfirm ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder="Repeat your password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        required
+                        className={`${inputClass} pl-10 pr-11 ${
+                          !passwordsMatch ? "border-error focus:border-error focus:ring-error/15" : ""
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirm(!showConfirm)}
+                        className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-on-surface-variant transition-colors hover:text-primary"
+                        aria-label={showConfirm ? "Hide password" : "Show password"}
+                      >
+                        <span className="material-symbols-outlined text-[20px]">
+                          {showConfirm ? "visibility_off" : "visibility"}
+                        </span>
+                      </button>
+                    </div>
+                    {!passwordsMatch && (
+                      <p className="mt-1.5 flex items-center gap-1 text-xs text-error">
+                        <span className="material-symbols-outlined text-[14px]">error</span>
+                        Passwords do not match
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Terms of Service & Privacy Policy acceptance checkbox */}
+                  <label className="group flex cursor-pointer select-none items-start gap-3 py-1">
+                    <div className="relative mt-0.5 flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={agree}
+                        onChange={(e) => setAgree(e.target.checked)}
+                        className="peer h-[18px] w-[18px] appearance-none rounded-sm border border-black/20 bg-white transition-colors checked:border-primary checked:bg-primary"
+                      />
+                      <span className="material-symbols-outlined pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[14px] font-bold text-white opacity-0 peer-checked:opacity-100">
+                        check
+                      </span>
+                    </div>
+                    <span className="text-sm leading-relaxed text-on-surface-variant">
+                      I agree to the{" "}
+                      <Link to="/terms" target="_blank" className="font-semibold text-on-surface underline underline-offset-4 hover:text-primary">
+                        Terms of Service
+                      </Link>{" "}
+                      and{" "}
+                      <Link to="/privacy" target="_blank" className="font-semibold text-on-surface underline underline-offset-4 hover:text-primary">
+                        Privacy Policy
+                      </Link>
+                      .
+                    </span>
+                  </label>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="mt-2 flex w-full items-center justify-center gap-2 rounded bg-primary py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-primary/60"
+                  >
+                    {loading ? (
+                      <>
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        Creating account...
+                      </>
+                    ) : (
+                      <>
+                        Create account
+                        <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="mt-6 border-t border-black/[0.08] pt-5 text-center">
+                  <p className="text-sm text-on-surface-variant">
+                    Already have an account?{" "}
+                    <Link to="/login" className="font-semibold text-primary hover:underline">
+                      Log in
+                    </Link>
+                  </p>
                 </div>
               </div>
 
-              <p className="text-center text-[11px] text-on-surface-variant/60 mt-4 px-4">
-                By creating an account you agree to our Terms and confirm you have read our
-                Privacy Policy.
-              </p>
+              <div className="flex items-center justify-center gap-1.5 border-t border-black/[0.08] bg-[#fbfcfb] px-6 py-3.5 text-center text-xs text-on-surface-variant">
+                <span className="material-symbols-outlined shrink-0 text-[16px] text-primary">verified_user</span>
+                <span>Protected by 256-bit encryption · Privacy-first by design</span>
+              </div>
             </div>
+
+            <p className="mt-4 px-4 text-center text-[11px] leading-relaxed text-on-surface-variant/70">
+              By creating an account you agree to our Terms and confirm you have read our Privacy Policy.
+            </p>
           </div>
         </div>
+      </div>
     </div>
   );
 }

@@ -4,8 +4,9 @@
  * housing societies and existing residents to submit a contact request or reach
  * the team directly via WhatsApp, email, phone, or headquarters location.
  *
- * Layout: contained glass hero panel with the response-time card promoted into
- * it, form card beside direct-contact cards, and a contained rounded map card.
+ * Layout: tinted editorial hero with the hand-drawn support illustration, a flat
+ * bordered form beside a hairline list of direct contact rows, and a plain
+ * bordered map card.
  *
  * SEO & Schema:
  * - Renders `<SEO>` with canonical path `/contact` and a `ContactPage` JSON-LD
@@ -18,8 +19,10 @@
  *   it resets the form and displays a confirmation state with a reset button.
  */
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 import api from "../../lib/api";
+import { SupportIllustration } from "./Illustrations";
 
 // Support/sales WhatsApp number in E.164 digits without the leading "+".
 const WHATSAPP_NUMBER = "919106269655";
@@ -98,7 +101,7 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="flex flex-col bg-surface min-h-screen">
+    <div className="bg-white">
       <SEO
         title="Contact Us & Get Society Quote"
         description="Get in touch with ResidentOne. Contact our sales and support team or request a custom society quote for your residential management committee."
@@ -112,77 +115,83 @@ export default function ContactPage() {
         schema={contactSchema}
       />
 
-      {/* Hero panel: headline beside the response-time promise card */}
-      <section className="relative overflow-hidden pt-28 pb-12 md:pt-36 md:pb-16">
-        <div aria-hidden="true" className="pointer-events-none absolute -top-16 right-[12%] h-80 w-80 rounded-full bg-primary/[0.07] blur-[90px]" />
-        <div aria-hidden="true" className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-emerald-300/[0.12] blur-[100px]" />
+      {/* Hero: headline and response promise beside the support illustration */}
+      <header
+        className="border-b border-black/[0.08]"
+        style={{
+          background:
+            "radial-gradient(ellipse at 84% 24%, #e1eee4 0%, transparent 48%), #f4f6f5",
+        }}
+      >
+        <div className="mx-auto grid max-w-container grid-cols-1 items-center gap-10 px-4 pb-12 pt-12 sm:px-6 md:px-8 md:pb-16 md:pt-16 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-6">
+            <p className="flex items-center gap-3 text-sm font-semibold text-primary">
+              <span aria-hidden="true" className="h-px w-7 bg-primary" />
+              Direct support &amp; sales
+            </p>
+            <h1 className="mt-5 font-display text-[40px] font-bold leading-[1.04] tracking-[-0.03em] text-on-surface sm:text-[50px] lg:text-[56px]">
+              We'd love to <span className="text-primary">hear from you.</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-[17px] leading-[1.65] text-on-surface-variant">
+              Have questions about onboarding your society, custom pricing, or platform features?
+              Send us a message and our team will respond promptly.
+            </p>
 
-        <div className="relative mx-auto max-w-container px-4 sm:px-margin-mobile md:px-margin-desktop">
-          <div className="grid items-center gap-10 rounded-[28px] border border-black/[0.06] bg-white/70 px-5 py-10 shadow-[0_24px_60px_rgba(0,35,22,0.08)] backdrop-blur-xl sm:px-8 md:px-12 md:py-12 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <span className="text-xs font-bold text-primary uppercase tracking-widest bg-primary-light px-3.5 py-1 rounded-full border border-primary/15 inline-block mb-4">
-                Direct Support &amp; Sales
+            {/* Response promise and phone line */}
+            <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-black/[0.08] pt-6 text-sm">
+              <span className="inline-flex items-center gap-2 font-semibold text-on-surface">
+                <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-primary">
+                  timer
+                </span>
+                Under 4 hours average reply
               </span>
-              <h1 className="text-[34px] md:text-[46px] lg:text-[52px] leading-[1.08] tracking-tight font-bold text-on-surface mb-4 font-display">
-                We'd Love to <span className="text-gradient-emerald">Hear From You</span>
-              </h1>
-              <p className="text-body-md md:text-body-lg text-on-surface-variant max-w-xl leading-relaxed">
-                Have questions about onboarding your society, custom pricing, or platform features? Send us a message and our team will respond promptly.
-              </p>
-            </div>
-
-            {/* Response-time promise card, promoted from the contact column */}
-            <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-primary-deep via-[#043C29] to-primary-deep p-6 text-white shadow-[0_20px_50px_rgba(0,35,22,0.18)] sm:p-7 lg:col-span-5">
-              <div aria-hidden="true" className="pointer-events-none absolute -top-16 right-[10%] h-40 w-40 rounded-full bg-emerald-400/20 blur-3xl" />
-              <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-300">
-                <span className="material-symbols-outlined text-[22px]">timer</span>
-              </span>
-              <p className="relative mt-5 text-xs font-bold uppercase tracking-[0.18em] text-emerald-200">
-                Response Time
-              </p>
-              <p className="relative mt-1.5 font-display text-3xl font-bold leading-tight md:text-4xl">
-                Under 4 hours
-              </p>
-              <p className="relative mt-2 text-sm leading-relaxed text-white/70">
-                Average reply across WhatsApp, email, and phone — whichever channel you pick.
-              </p>
               <a
                 href="tel:+919106269655"
-                className="relative mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-primary-deep no-underline shadow-[0_12px_30px_rgba(0,0,0,0.25)] transition-all duration-150 hover:bg-emerald-50 active:scale-[0.97]"
+                className="inline-flex items-center gap-2 font-semibold text-primary no-underline hover:underline"
               >
-                <span className="material-symbols-outlined text-[17px]">call</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                  call
+                </span>
                 +91 91062 69655
               </a>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* Main Content Grid: pairs the interactive contact form (left) with quick-contact cards (right) */}
-      <section className="max-w-container mx-auto px-4 sm:px-margin-mobile md:px-margin-desktop pb-14 w-full">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 items-start">
-          {/* Contact Form Card: toggles between the editable inquiry form and the post-submit confirmation view */}
-          <div className="rounded-[28px] border border-black/[0.06] bg-white p-6 shadow-[0_20px_50px_rgba(0,35,22,0.08)] md:col-span-7 md:p-10 lg:col-span-8">
+          <div className="lg:col-span-6">
+            <SupportIllustration className="mx-auto h-auto w-full max-w-[540px]" />
+          </div>
+        </div>
+      </header>
+
+      {/* Main content: flat inquiry form beside hairline direct-contact rows */}
+      <section className="mx-auto w-full max-w-container px-4 py-14 sm:px-6 md:px-8 md:py-20">
+        <div className="grid grid-cols-1 items-start gap-12 md:grid-cols-12 lg:gap-14">
+          {/* Contact form card */}
+          <div className="rounded-md border border-black/[0.10] bg-white p-6 md:col-span-7 md:p-9 lg:col-span-8">
             {!submitted ? (
               <>
-                <div className="flex items-center gap-3.5 mb-6">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-deep to-primary text-white shadow-[0_8px_20px_rgba(0,105,72,0.30)]">
-                    <span className="material-symbols-outlined text-[22px]">send</span>
-                  </span>
-                  <h2 className="text-2xl font-bold text-on-surface font-display">
-                    Send us a message
-                  </h2>
-                </div>
+                <p className="flex items-center gap-3 text-sm font-semibold text-primary">
+                  <span aria-hidden="true" className="h-px w-7 bg-primary" />
+                  Send a message
+                </p>
+                <h2 className="mt-3 font-display text-[26px] font-bold tracking-[-0.02em] text-on-surface md:text-[30px]">
+                  Tell us about your society.
+                </h2>
+                <p className="mt-2 text-body-sm text-on-surface-variant">
+                  Fields marked with an asterisk are required. We reply on WhatsApp or email.
+                </p>
+
                 {error && (
-                  <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-body-sm text-rose-700 flex items-start gap-2.5">
-                    <span className="material-symbols-outlined text-[18px] shrink-0 mt-0.5">
+                  <div className="mt-5 flex items-start gap-2.5 rounded border border-rose-200 bg-rose-50 px-4 py-3 text-body-sm text-rose-700">
+                    <span aria-hidden="true" className="material-symbols-outlined mt-0.5 shrink-0 text-[18px]">
                       error
                     </span>
                     <span>{error}</span>
                   </div>
                 )}
-                <form onSubmit={handleSubmit} className="space-y-5">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+                <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <div className="flex flex-col gap-1.5">
                       <label className={labelClass} htmlFor="fullName">
                         Full Name
@@ -214,7 +223,7 @@ export default function ContactPage() {
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <div className="flex flex-col gap-1.5">
                       <label className={labelClass} htmlFor="phoneNumber">
                         Phone / WhatsApp (Optional)
@@ -250,7 +259,7 @@ export default function ContactPage() {
                     </label>
                     <div className="relative">
                       <select
-                        className="ios-input appearance-none pr-10"
+                        className="ios-input cursor-pointer appearance-none pr-10"
                         id="subject"
                         name="subject"
                         value={form.subject}
@@ -267,7 +276,9 @@ export default function ContactPage() {
                         <option value="other">General Feedback</option>
                       </select>
                       <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-on-surface-variant">
-                        <span className="material-symbols-outlined text-[20px]">expand_more</span>
+                        <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                          expand_more
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -290,30 +301,34 @@ export default function ContactPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="ios-btn-primary group px-8 py-3.5 text-body-sm shadow-[0_4px_16px_rgba(0,105,72,0.25)] disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="group inline-flex cursor-pointer items-center justify-center gap-2 rounded bg-primary px-8 py-3.5 text-body-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <span>{submitting ? "Sending..." : "Send Message"}</span>
-                    <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-0.5">
+                    <span
+                      aria-hidden="true"
+                      className="material-symbols-outlined text-[18px] transition-transform duration-150 group-hover:translate-x-0.5"
+                    >
                       {submitting ? "hourglass_top" : "send"}
                     </span>
                   </button>
                 </form>
               </>
             ) : (
-              <div className="text-center py-14 px-6">
-                <div className="flex h-16 w-16 items-center justify-center rounded-[22px] bg-gradient-to-br from-primary-deep to-primary text-white mx-auto mb-4 shadow-[0_12px_30px_rgba(0,105,72,0.35)]">
-                  <span className="material-symbols-outlined text-[32px]">check_circle</span>
-                </div>
-                <h2 className="text-2xl font-bold text-on-surface mb-2 font-display">
-                  Message Received!
+              <div className="px-2 py-12 text-center sm:px-6">
+                <span aria-hidden="true" className="material-symbols-outlined text-[38px] text-primary">
+                  check_circle
+                </span>
+                <h2 className="mt-3 font-display text-2xl font-bold text-on-surface">
+                  Message received.
                 </h2>
-                <p className="text-body-md text-on-surface-variant max-w-sm mx-auto mb-6">
-                  Thank you for reaching out. Your message has been emailed to our team and a ResidentOne specialist will connect with you shortly.
+                <p className="mx-auto mt-2 max-w-sm text-body-md leading-relaxed text-on-surface-variant">
+                  Thank you for reaching out. Your message has been emailed to our team and a
+                  ResidentOne specialist will connect with you shortly.
                 </p>
                 <button
                   type="button"
                   onClick={() => setSubmitted(false)}
-                  className="ios-btn-secondary px-6 py-2.5 text-body-sm"
+                  className="ios-btn-secondary mt-6 px-6 py-2.5 text-body-sm"
                 >
                   Send Another Message
                 </button>
@@ -321,94 +336,113 @@ export default function ContactPage() {
             )}
           </div>
 
-          {/* Direct Contact Cards: WhatsApp deep link, email, phone, and HQ address */}
+          {/* Direct contact rows */}
           <div className="md:col-span-5 lg:col-span-4">
-            <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-on-surface-muted mb-4">
+            <p className="flex items-center gap-3 text-sm font-semibold text-primary">
+              <span aria-hidden="true" className="h-px w-7 bg-primary" />
               Or reach us directly
-            </h2>
-            <div className="flex flex-col gap-4">
+            </p>
+
+            <div className="mt-5 divide-y divide-black/[0.08] border-y border-black/[0.08]">
               <a
                 href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
                   "Hi ResidentOne team, I have an inquiry about our residential society."
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center gap-4 rounded-[24px] border border-emerald-500/25 bg-white p-5 shadow-[0_12px_30px_rgba(0,35,22,0.06)] no-underline transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-[0_20px_50px_rgba(0,35,22,0.10)]"
+                className="group flex items-center gap-3.5 py-4 no-underline transition-colors hover:bg-primary-light/30"
               >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 shadow-xs">
-                  <span className="material-symbols-outlined text-[22px]">chat</span>
-                </div>
-                <div>
-                  <h3 className="text-xs uppercase tracking-wider text-emerald-700 font-bold">
-                    WhatsApp Sales &amp; Quote
-                  </h3>
-                  <span className="text-body-sm text-on-surface font-semibold mt-0.5 block">
-                    Chat on WhatsApp (+91 91062 69655)
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-primary/20 bg-primary-light text-primary">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                    chat
                   </span>
-                </div>
-                <span className="material-symbols-outlined ml-auto shrink-0 text-[18px] text-on-surface-muted transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary">
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-muted">
+                    WhatsApp sales &amp; quote
+                  </span>
+                  <span className="mt-0.5 block text-sm font-semibold text-on-surface">
+                    Chat on WhatsApp
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-outlined ml-auto shrink-0 text-[18px] text-on-surface-muted transition-colors group-hover:text-primary"
+                >
                   arrow_outward
                 </span>
               </a>
 
-              <div className="flex items-center gap-4 rounded-[24px] border border-black/[0.06] bg-white p-5 shadow-[0_12px_30px_rgba(0,35,22,0.06)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(0,35,22,0.10)]">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-2xs">
-                  <span className="material-symbols-outlined text-[22px]">mail</span>
-                </div>
-                <div>
-                  <h3 className="text-xs uppercase tracking-wider text-on-surface-muted font-bold">
-                    Email Us
-                  </h3>
+              <div className="flex items-center gap-3.5 py-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-black/[0.08] bg-surface text-primary">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                    mail
+                  </span>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-muted">
+                    Email us
+                  </p>
                   <a
                     href="mailto:support@residentone.in"
-                    className="text-body-sm text-on-surface font-semibold mt-0.5 hover:text-primary transition-colors block underline decoration-primary/30"
+                    className="mt-0.5 block break-all text-sm font-semibold text-on-surface no-underline transition-colors hover:text-primary"
                   >
                     support@residentone.in
                   </a>
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 rounded-[24px] border border-black/[0.06] bg-white p-5 shadow-[0_12px_30px_rgba(0,35,22,0.06)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(0,35,22,0.10)]">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-2xs">
-                  <span className="material-symbols-outlined text-[22px]">call</span>
-                </div>
-                <div>
-                  <h3 className="text-xs uppercase tracking-wider text-on-surface-muted font-bold">
-                    Phone Support
-                  </h3>
+              <div className="flex items-center gap-3.5 py-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-black/[0.08] bg-surface text-primary">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                    call
+                  </span>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-muted">
+                    Phone support
+                  </p>
                   <a
                     href="tel:+919106269655"
-                    className="text-body-sm text-on-surface font-semibold mt-0.5 hover:text-primary transition-colors block underline decoration-primary/30"
+                    className="mt-0.5 block text-sm font-semibold text-on-surface no-underline transition-colors hover:text-primary"
                   >
                     +91 91062 69655
                   </a>
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 rounded-[24px] border border-black/[0.06] bg-white p-5 shadow-[0_12px_30px_rgba(0,35,22,0.06)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(0,35,22,0.10)]">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-2xs">
-                  <span className="material-symbols-outlined text-[22px]">location_on</span>
-                </div>
-                <div>
-                  <h3 className="text-xs uppercase tracking-wider text-on-surface-muted font-bold">
+              <div className="flex items-center gap-3.5 py-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-black/[0.08] bg-surface text-primary">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                    location_on
+                  </span>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-muted">
                     Headquarters
-                  </h3>
-                  <p className="text-body-sm text-on-surface font-semibold mt-0.5">
-                    Surat, Gujarat, India
                   </p>
+                  <p className="mt-0.5 text-sm font-semibold text-on-surface">Surat, Gujarat, India</p>
                 </div>
               </div>
             </div>
+
+            <p className="mt-6 border-l-2 border-primary/30 pl-4 text-xs leading-relaxed text-on-surface-variant">
+              Prefer a quote first?{" "}
+              <Link to="/pricing" className="font-semibold text-primary hover:underline">
+                Get an instant quote
+              </Link>{" "}
+              for your society in one WhatsApp message.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* Headquarters Map: contained rounded card with a glass location caption */}
-      <section className="mx-auto w-full max-w-container px-4 pb-20 sm:px-margin-mobile md:px-margin-desktop">
-        <div className="relative h-64 overflow-hidden rounded-[28px] border border-black/[0.06] shadow-[0_20px_50px_rgba(0,35,22,0.08)] md:h-80">
+      {/* Headquarters map: plain bordered frame with a flat caption */}
+      <section className="mx-auto w-full max-w-container px-4 pb-20 sm:px-6 md:px-8">
+        <div className="relative h-64 overflow-hidden rounded-md border border-black/[0.10] md:h-80">
           <iframe
             title="ResidentOne Office - Surat"
-            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d235013.70717495973!2d72.74109999999999!3d21.1702401!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3be04e4d4b346e13%3A0x7f8c3b8c9c6b5b5b!2sSurat%2C%20Gujarat!5e0!3m2!1sen!2sin!4v1700000000000!5m2!1sen!2sin"
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d235013.70717495973!2d72.74109999999999!3d21.1702401!2m3!1f0!2f0!3f0!2m3!1i1024!2i768!4f13.1!3m3!1m2!1s0x3be04e4d4b346e13%3A0x7f8c3b8c9c6b5b5b!2sSurat%2C%20Gujarat!5e0!3m2!1sen!2sin!4v1700000000000!5m2!1sen!2sin"
             width="100%"
             height="100%"
             style={{ border: 0 }}
@@ -416,8 +450,10 @@ export default function ContactPage() {
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
           />
-          <span className="pointer-events-none absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full border border-black/[0.06] bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-on-surface shadow-[0_12px_30px_rgba(0,35,22,0.12)] backdrop-blur">
-            <span className="material-symbols-outlined text-[15px] text-primary">location_on</span>
+          <span className="pointer-events-none absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded border border-black/[0.10] bg-white px-3 py-1.5 text-xs font-semibold text-on-surface">
+            <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-primary">
+              location_on
+            </span>
             Surat, Gujarat, India
           </span>
         </div>

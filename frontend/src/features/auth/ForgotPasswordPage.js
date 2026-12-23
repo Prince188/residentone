@@ -71,20 +71,18 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="w-full bg-surface-container-lowest pt-20 md:pt-28 pb-16 px-4 min-h-screen flex items-center justify-center">
+    <div className="flex min-h-[calc(100vh-67px)] w-full items-center justify-center bg-[#f4f6f5] px-4 py-12 sm:py-16">
       <SEO
         title="Forgot Password"
         description="Reset your ResidentOne account password using the email linked to your registered mobile number."
         canonicalPath="/forgot-password"
       />
 
-      <div className="w-full max-w-[460px]">
-        <div className="bg-white border border-outline-variant/30 rounded-[28px] shadow-[0_24px_64px_-24px_rgba(0,23,75,0.18),0_12px_32px_-16px_rgba(0,23,75,0.08)] overflow-hidden">
-          <div className="h-1 w-full bg-gradient-to-r from-primary via-primary to-tertiary" />
-
-          <div className="p-7 sm:p-8">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-5">
-              <span className="material-symbols-outlined text-primary text-[24px]">
+      <div className="w-full max-w-[440px]">
+        <div className="border border-black/[0.10] bg-white">
+          <div className="p-6 sm:p-8">
+            <div className="mb-5 flex h-11 w-11 items-center justify-center border border-primary/20 bg-surface-container-low">
+              <span className="material-symbols-outlined text-[22px] text-primary">
                 {sentInfo ? "mark_email_read" : "lock_reset"}
               </span>
             </div>
@@ -92,19 +90,17 @@ export default function ForgotPasswordPage() {
             {/* Conditional card content: mobile entry form vs. confirmation instructions */}
             {!sentInfo ? (
               <>
-                <h1 className="text-[24px] sm:text-[26px] font-bold tracking-tight text-on-surface leading-tight">
+                <h1 className="font-display text-2xl font-bold tracking-tight text-on-surface">
                   Forgot password?
                 </h1>
-                <p className="text-on-surface-variant text-sm mt-2 leading-relaxed">
+                <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">
                   Enter your registered mobile number. We&apos;ll send a secure reset link to the email address linked to your account.
                 </p>
 
                 {error && (
-                  <div className="mt-5 bg-error-container border border-error/15 rounded-2xl px-4 py-3.5 flex gap-3">
-                    <span className="material-symbols-outlined text-error text-[18px] shrink-0 mt-0.5">
-                      error
-                    </span>
-                    <p className="text-on-error-container text-sm leading-snug break-words">{error}</p>
+                  <div className="mt-5 flex gap-3 border border-error/20 bg-error-container px-4 py-3.5">
+                    <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-error">error</span>
+                    <p className="break-words text-sm leading-snug text-on-error-container">{error}</p>
                   </div>
                 )}
 
@@ -112,16 +108,16 @@ export default function ForgotPasswordPage() {
                   <div>
                     <label
                       htmlFor="forgot-phone"
-                      className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant mb-2"
+                      className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant"
                     >
-                      Registered Mobile Number
+                      Registered mobile number
                     </label>
                     <div className="flex items-center gap-2.5">
-                      <div className="bg-surface-container-low border border-outline-variant/40 rounded-xl px-3.5 py-3.5 text-sm font-semibold text-on-surface shrink-0">
-                        🇮🇳 +91
+                      <div className="flex shrink-0 items-center gap-1.5 rounded-md border border-black/[0.12] bg-[#fbfcfb] px-3 py-3 text-sm font-semibold text-on-surface">
+                        <span aria-hidden="true">🇮🇳</span> +91
                       </div>
-                      <div className="relative flex-1 group">
-                        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 group-focus-within:text-primary transition-colors text-[20px] pointer-events-none">
+                      <div className="group relative flex-1">
+                        <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-on-surface-variant/60 transition-colors group-focus-within:text-primary">
                           smartphone
                         </span>
                         <input
@@ -136,7 +132,7 @@ export default function ForgotPasswordPage() {
                             if (error) setError("");
                           }}
                           required
-                          className="w-full bg-surface-container-low border border-outline-variant/40 rounded-xl pl-11 pr-4 py-3.5 text-[15px] text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
+                          className="w-full rounded-md border border-black/[0.12] bg-white py-3 pl-10 pr-4 text-sm text-on-surface placeholder:text-on-surface-variant/50 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
                         />
                       </div>
                     </div>
@@ -145,16 +141,16 @@ export default function ForgotPasswordPage() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full bg-primary hover:bg-primary-container disabled:bg-primary/60 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-xl shadow-[0_10px_24px_-10px_rgba(19,74,54,0.5)] transition-all flex items-center justify-center gap-2 text-[15px]"
+                    className="flex w-full items-center justify-center gap-2 rounded bg-primary py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-primary/60"
                   >
                     {loading ? (
                       <>
-                        <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        Sending Reset Link...
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        Sending reset link...
                       </>
                     ) : (
                       <>
-                        Send Reset Link
+                        Send reset link
                         <span className="material-symbols-outlined text-[18px]">send</span>
                       </>
                     )}
@@ -164,26 +160,26 @@ export default function ForgotPasswordPage() {
             ) : (
               /* Email-sent confirmation state with masked recipient, expiry notice, and resend controls */
               <>
-                <h1 className="text-[24px] font-bold tracking-tight text-on-surface leading-tight">
+                <h1 className="font-display text-2xl font-bold tracking-tight text-on-surface">
                   Check your email
                 </h1>
-                <p className="text-on-surface-variant text-sm mt-2.5 leading-relaxed">
+                <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">
                   We&apos;ve sent a password reset link to{" "}
-                  <span className="font-bold text-on-surface">{sentInfo.maskedEmail}</span>.
+                  <span className="font-semibold text-on-surface">{sentInfo.maskedEmail}</span>.
                 </p>
 
-                <div className="mt-5 bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2 text-xs text-emerald-900">
+                <div className="mt-5 space-y-2 border-l-2 border-primary bg-surface-container-low p-4 text-xs text-on-surface">
                   <div className="flex items-center gap-2 font-semibold">
-                    <span className="material-symbols-outlined text-[16px] text-emerald-700">schedule</span>
+                    <span className="material-symbols-outlined text-[16px] text-primary">schedule</span>
                     Link expires in {sentInfo.expiresInMinutes} minutes
                   </div>
-                  <p className="text-emerald-800/90 leading-relaxed">
+                  <p className="leading-relaxed text-on-surface-variant">
                     Open the email and click the <strong>Reset Password</strong> button. If you don&apos;t see it within a minute, check your Spam or Promotions folder.
                   </p>
                 </div>
 
                 {error && (
-                  <div className="mt-4 bg-error-container border border-error/15 rounded-xl px-4 py-3 text-sm text-on-error-container">
+                  <div className="mt-4 border border-error/20 bg-error-container px-4 py-3 text-sm text-on-error-container">
                     {error}
                   </div>
                 )}
@@ -193,13 +189,13 @@ export default function ForgotPasswordPage() {
                     type="button"
                     disabled={loading || cooldown > 0}
                     onClick={sendResetLink}
-                    className="w-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/40 disabled:opacity-60 text-on-surface font-semibold py-3 rounded-xl transition-all text-sm"
+                    className="w-full rounded border border-black/[0.12] bg-white py-2.5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {loading
                       ? "Resending..."
                       : cooldown > 0
                       ? `Resend link in ${cooldown}s`
-                      : "Resend Reset Link"}
+                      : "Resend reset link"}
                   </button>
                   <button
                     type="button"
@@ -207,7 +203,7 @@ export default function ForgotPasswordPage() {
                       setSentInfo(null);
                       setError("");
                     }}
-                    className="w-full text-xs font-semibold text-primary hover:underline py-1"
+                    className="w-full py-1 text-xs font-semibold text-primary hover:underline"
                   >
                     Use a different mobile number
                   </button>
@@ -216,17 +212,20 @@ export default function ForgotPasswordPage() {
             )}
 
             {/* Footer link back to sign in */}
-            <div className="mt-6 pt-5 border-t border-outline-variant/20 text-center">
+            <div className="mt-6 border-t border-black/[0.08] pt-5 text-center">
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline underline-offset-4"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
               >
                 <span className="material-symbols-outlined text-[16px]">arrow_back</span>
-                Back to Sign In
+                Back to sign in
               </Link>
             </div>
           </div>
         </div>
+        <p className="mt-4 text-center text-[11px] leading-relaxed text-on-surface-variant/70">
+          For security, reset links are sent only to the email linked to your registered mobile number.
+        </p>
       </div>
     </div>
   );

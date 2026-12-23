@@ -16,6 +16,28 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import useAuthStore from "../../stores/auth.store";
 import SEO from "../../components/SEO";
+import CommunityIllustration from "../landing/CommunityIllustration";
+
+const trustPoints = [
+  {
+    icon: "verified_user",
+    title: "Bank-grade security",
+    desc: "Encrypted connections & role-based access",
+  },
+  {
+    icon: "bolt",
+    title: "Lightning fast",
+    desc: "Everyday society tasks done in a few taps",
+  },
+  {
+    icon: "support_agent",
+    title: "Human support",
+    desc: "Average response time under 4 hours",
+  },
+];
+
+const inputClass =
+  "w-full rounded-md border border-black/[0.12] bg-white py-3 pl-10 pr-4 text-sm text-on-surface placeholder:text-on-surface-variant/50 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -43,351 +65,227 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="w-full bg-surface-container-lowest pt-16 md:pt-24">
+    <div className="w-full bg-white">
       <SEO
         title="Member Sign In"
         description="Sign in to your ResidentOne account to manage society dues, approve visitors, lodge complaints, and view notices."
         canonicalPath="/login"
       />
-      <div className="w-full flex flex-col lg:flex-row min-h-[calc(100vh-64px)] md:min-h-[calc(100vh-96px)] max-w-[1680px] mx-auto">
-          {/* Left - Brand / Editorial */}
-          <div className="hidden lg:flex lg:w-[54%] xl:w-[56%] relative bg-inverse-surface overflow-hidden flex-col justify-between">
-            {/* subtle pattern */}
-            <div
-              className="absolute inset-0 opacity-[0.07]"
-              style={{
-                backgroundImage:
-                  "radial-gradient(circle at 1px 1px, white 1px, transparent 0)",
-                backgroundSize: "32px 32px",
-              }}
-            />
-            <div className="absolute -top-40 -right-40 w-[640px] h-[640px] bg-primary rounded-full blur-[140px] opacity-[0.18]" />
-            <div className="absolute -bottom-40 -left-40 w-[560px] h-[560px] bg-tertiary rounded-full blur-[140px] opacity-[0.12]" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] border border-white/[0.06] rounded-full" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[680px] h-[680px] border border-white/[0.04] rounded-full" />
-
-            <div className="relative z-10 p-10 xl:p-14 2xl:p-16 pb-8">
-              <Link to="/" className="inline-block mb-8">
-                <div className="bg-white/95 rounded-2xl p-2 px-3.5 inline-flex items-center shadow-lg">
-                  <img src="/logo.png" alt="ResidentOne" className="h-8 w-auto object-contain" />
-                </div>
-              </Link>
-              <div className="inline-flex items-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-full px-4 py-2">
-                <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-                <span className="text-white/90 text-xs font-semibold tracking-widest uppercase">
-                  One secure workspace for your society
-                </span>
-              </div>
-
-              <h1 className="mt-10 font-display text-[44px] xl:text-[56px] 2xl:text-[62px] font-bold leading-[0.9] tracking-tight text-white">
-                Welcome
-                <br />
-                <span className="font-light italic text-primary-fixed-dim">back</span> to
-                <br />
-                your community.
-              </h1>
-              <p className="mt-6 text-white/60 text-[16px] xl:text-[17px] leading-relaxed max-w-[520px]">
-                Sign in to manage maintenance, visitors, complaints and stay
-                connected with your society — all in one secure place.
-              </p>
-
-              <div className="mt-10 grid grid-cols-1 gap-4 max-w-[520px]">
-                {[
-                  {
-                    icon: "verified_user",
-                    title: "Bank-grade security",
-                    desc: "Encrypted connections & role-based access",
-                  },
-                  {
-                    icon: "bolt",
-                    title: "Lightning fast",
-                    desc: "Everyday society tasks done in a few taps",
-                  },
-                  {
-                    icon: "support_agent",
-                    title: "Human support",
-                    desc: "Average response time under 4 hours",
-                  },
-                ].map((f) => (
-                  <div
-                    key={f.title}
-                    className="flex items-center gap-4 bg-white/[0.06] backdrop-blur border border-white/10 rounded-2xl px-5 py-4"
-                  >
-                    <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0">
-                      <span className="material-symbols-outlined text-white text-[22px]">
-                        {f.icon}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="text-white text-sm font-semibold leading-none">
-                        {f.title}
-                      </div>
-                      <div className="text-white/60 text-xs mt-1">
-                        {f.desc}
-                      </div>
-                    </div>
-                    <span className="material-symbols-outlined text-white/20 ml-auto text-[18px]">
-                      arrow_forward
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="relative z-10 p-10 xl:p-14 2xl:p-16 pt-6">
-              <div className="bg-white/10 backdrop-blur-xl border border-white/15 rounded-[20px] p-6 xl:p-7 shadow-2xl">
-                <div className="flex items-center gap-3.5">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10">
-                    <span className="material-symbols-outlined text-white text-[22px]">apartment</span>
-                  </span>
-                  <div>
-                    <div className="text-white text-sm font-semibold leading-none">
-                      One workspace for your society
-                    </div>
-                    <div className="text-white/60 text-xs mt-1.5 leading-relaxed">
-                      Maintenance, gate passes, complaints, and notices — managed from a single secure dashboard.
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-5 mt-6 text-white/50 text-xs">
-                <span className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px]">
-                    shield
-                  </span>{" "}
-                  Secure &amp; Encrypted
-                </span>
-                <span className="w-1 h-1 bg-white/20 rounded-full" />
-                <span className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px]">
-                    lock
-                  </span>{" "}
-                  SSL Secured
-                </span>
-                <span className="w-1 h-1 bg-white/20 rounded-full" />
-                <span>Privacy First</span>
-              </div>
-            </div>
+      <div className="mx-auto grid min-h-[calc(100vh-67px)] w-full max-w-container grid-cols-1 lg:grid-cols-12">
+        {/* Left — editorial panel with hand-drawn community scene */}
+        <aside className="relative hidden flex-col overflow-hidden border-r border-black/[0.08] bg-[#f4f6f5] px-10 py-12 lg:col-span-6 lg:flex xl:col-span-7 xl:px-14">
+          <div className="mt-2 max-w-xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+              One secure workspace for your society
+            </p>
+            <h1 className="mt-4 font-display text-[38px] font-bold leading-[1.04] tracking-[-0.03em] text-on-surface xl:text-[48px]">
+              Welcome back to your community.
+            </h1>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-on-surface-variant">
+              Sign in to manage maintenance, visitors, complaints and stay connected with your society — all in one secure place.
+            </p>
           </div>
 
-          {/* Right - Form */}
-          <div className="flex-1 flex items-center justify-center bg-surface-container-lowest px-4 sm:px-6 lg:px-10 xl:px-14 py-8 lg:py-10">
-            <div className="w-full max-w-[460px]">
-              {/* Mobile brand */}
-              <div className="lg:hidden flex items-center justify-between mb-8">
-                <Link to="/" className="flex items-center gap-2">
-                  <img src="/logo-transparent.png" alt="ResidentOne" className="h-9 w-auto object-contain" />
-                </Link>
-                <span className="text-xs font-medium text-on-surface-variant bg-surface-container border border-outline-variant/30 px-3 py-1.5 rounded-full">
-                  Secure login
-                </span>
+          <div className="mt-8 max-w-[560px]">
+            <CommunityIllustration />
+          </div>
+
+          <div className="mt-auto grid grid-cols-3 border-t border-black/[0.10] pt-6">
+            {trustPoints.map((f) => (
+              <div key={f.title} className="pr-5">
+                <span className="material-symbols-outlined text-[20px] text-primary">{f.icon}</span>
+                <div className="mt-1.5 text-sm font-semibold text-on-surface">{f.title}</div>
+                <div className="mt-0.5 text-xs leading-relaxed text-on-surface-variant">{f.desc}</div>
+              </div>
+            ))}
+          </div>
+        </aside>
+
+        {/* Right — sign-in form */}
+        <div className="flex items-start justify-center px-4 py-10 sm:px-6 lg:col-span-6 lg:items-center lg:px-10 xl:col-span-5 xl:px-14">
+          <div className="w-full max-w-[420px]">
+            <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary lg:hidden">
+              ResidentOne account
+            </p>
+
+            <div className="border border-black/[0.10] bg-white">
+              <div className="border-b border-black/[0.08] px-6 py-6 sm:px-8">
+                <h2 className="font-display text-2xl font-bold tracking-tight text-on-surface">
+                  Sign in
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-on-surface-variant">
+                  Welcome back — please enter your details to access your dashboard.
+                </p>
               </div>
 
-              <div className="bg-white border border-outline-variant/30 rounded-[28px] shadow-[0_24px_64px_-24px_rgba(0,23,75,0.18),0_12px_32px_-16px_rgba(0,23,75,0.08)] overflow-hidden">
-                {/* Top accent */}
-                <div className="h-1 w-full bg-gradient-to-r from-primary via-primary to-tertiary" />
-                <div className="p-7 sm:p-8">
-                  <div className="mb-7">
-                    <h2 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-on-surface leading-none">
-                      Sign in
-                    </h2>
-                    <p className="text-on-surface-variant text-sm mt-2.5 leading-relaxed">
-                      Welcome back — please enter your details to access your
-                      dashboard.
-                    </p>
+              <div className="p-6 sm:p-8">
+                {/* Dismissible inline authentication error banner */}
+                {error && (
+                  <div className="mb-6 flex gap-3 border border-error/20 bg-error-container px-4 py-3.5">
+                    <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-error">error</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-on-error-container">Unable to sign in</p>
+                      <p className="mt-1 break-words text-sm leading-snug text-on-error-container/80">{error}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setError("")}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center text-on-error-container/60 transition-colors hover:text-on-error-container"
+                      aria-label="Dismiss error"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">close</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Sign-in credentials form (uses custom handling with native validation disabled) */}
+                <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+                  <div>
+                    <label
+                      htmlFor="email"
+                      className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant"
+                    >
+                      Email or phone
+                    </label>
+                    <div className="group relative">
+                      <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant/60 transition-colors group-focus-within:text-primary">
+                        mail
+                      </span>
+                      <input
+                        id="email"
+                        name="email"
+                        type="text"
+                        autoComplete="username"
+                        placeholder="Enter your email or number"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        className={inputClass}
+                      />
+                    </div>
                   </div>
 
-                  {/* Dismissible inline authentication error banner */}
-                  {error && (
-                    <div className="mb-6 bg-error-container border border-error/15 rounded-2xl px-4 py-3.5 flex gap-3 animate-[fadeIn_0.2s_ease]">
-                      <div className="w-8 h-8 rounded-full bg-error/10 flex items-center justify-center shrink-0 mt-0.5">
-                        <span className="material-symbols-outlined text-error text-[18px]">
-                          error
-                        </span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-on-error-container text-sm font-semibold leading-none">
-                          Unable to sign in
-                        </p>
-                        <p className="text-on-error-container/80 text-sm mt-1 leading-snug break-words">
-                          {error}
-                        </p>
-                      </div>
+                  <div>
+                    <div className="mb-2 flex items-center justify-between">
+                      <label
+                        htmlFor="password"
+                        className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant"
+                      >
+                        Password
+                      </label>
+                      <Link
+                        to="/forgot-password"
+                        state={{ phone: email }}
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        Forgot password?
+                      </Link>
+                    </div>
+                    <div className="group relative">
+                      <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant/60 transition-colors group-focus-within:text-primary">
+                        lock
+                      </span>
+                      <input
+                        id="password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="current-password"
+                        placeholder="••••••••"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        className={`${inputClass} pr-11`}
+                      />
                       <button
                         type="button"
-                        onClick={() => setError("")}
-                        className="self-start w-7 h-7 rounded-full hover:bg-error/10 flex items-center justify-center text-on-error-container/60 hover:text-on-error-container transition-colors"
-                        aria-label="Dismiss error"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-on-surface-variant transition-colors hover:text-primary"
+                        aria-label={showPassword ? "Hide password" : "Show password"}
                       >
-                        <span className="material-symbols-outlined text-[18px]">
-                          close
+                        <span className="material-symbols-outlined text-[20px]">
+                          {showPassword ? "visibility_off" : "visibility"}
                         </span>
                       </button>
                     </div>
-                  )}
-
-                  {/* Sign-in credentials form (uses custom handling with native validation disabled) */}
-                  <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-                    <div>
-                      <label
-                        htmlFor="email"
-                        className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant mb-2"
-                      >
-                        Email or phone
-                      </label>
-                      <div className="relative group">
-                        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 group-focus-within:text-primary transition-colors text-[20px] pointer-events-none">
-                          mail
-                        </span>
-                        <input
-                          id="email"
-                          name="email"
-                          type="text"
-                          autoComplete="username"
-                          placeholder="Enter your email or number"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          required
-                          className="w-full bg-surface-container-low border border-outline-variant/40 rounded-xl pl-11 pr-4 py-3.5 text-[15px] text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <label
-                          htmlFor="password"
-                          className="block text-xs font-semibold tracking-widest uppercase text-on-surface-variant"
-                        >
-                          Password
-                        </label>
-                        <Link
-                          to="/forgot-password"
-                          state={{ phone: email }}
-                          className="text-xs font-semibold text-primary hover:underline underline-offset-4"
-                        >
-                          Forgot password?
-                        </Link>
-
-                      </div>
-                      <div className="relative group">
-                        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 group-focus-within:text-primary transition-colors text-[20px] pointer-events-none">
-                          lock
-                        </span>
-                        <input
-                          id="password"
-                          name="password"
-                          type={showPassword ? "text" : "password"}
-                          autoComplete="current-password"
-                          placeholder="••••••••"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          required
-                          className="w-full bg-surface-container-low border border-outline-variant/40 rounded-xl pl-11 pr-11 py-3.5 text-[15px] text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors"
-                          aria-label={
-                            showPassword ? "Hide password" : "Show password"
-                          }
-                        >
-                          <span className="material-symbols-outlined text-[20px]">
-                            {showPassword ? "visibility_off" : "visibility"}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Remember-me checkbox (local UI toggle) and device status pill */}
-                    <label className="flex items-center gap-3 cursor-pointer group select-none py-1">
-                      <div className="relative flex items-center">
-                        <input
-                          type="checkbox"
-                          checked={remember}
-                          onChange={(e) => setRemember(e.target.checked)}
-                          className="peer w-[18px] h-[18px] rounded-[6px] border-[1.5px] border-outline-variant bg-white checked:bg-primary checked:border-primary transition-all appearance-none"
-                        />
-                        <span className="material-symbols-outlined absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-[14px] opacity-0 peer-checked:opacity-100 pointer-events-none font-bold">
-                          check
-                        </span>
-                      </div>
-                      <span className="text-sm font-medium text-on-surface group-hover:text-on-surface transition-colors">
-                        Remember for 30 days
-                      </span>
-                      <span className="ml-auto hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-                        <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                        Secure device
-                      </span>
-                    </label>
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full bg-primary hover:bg-primary-container active:bg-[#0e3828] disabled:bg-primary/60 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-xl shadow-[0_10px_24px_-10px_rgba(19,74,54,0.5)] hover:shadow-[0_12px_28px_-10px_rgba(19,74,54,0.55)] hover:-translate-y-[1px] active:translate-y-0 transition-all flex items-center justify-center gap-2 text-[15px]"
-                    >
-                      {loading ? (
-                        <>
-                          <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          Signing in...
-                        </>
-                      ) : (
-                        <>
-                          Sign in
-                          <span className="material-symbols-outlined text-[18px]">
-                            arrow_forward
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  </form>
-
-                  <div className="mt-7 text-center">
-                    <p className="text-sm text-on-surface-variant">
-                      Don&apos;t have an account?{" "}
-                      <Link
-                        to="/register"
-                        className="font-semibold text-primary hover:underline underline-offset-4 decoration-2"
-                      >
-                        Create account
-                      </Link>
-                    </p>
                   </div>
-                </div>
 
-                {/* Bottom trust */}
-                <div className="bg-surface-container-low border-t border-outline-variant/20 px-7 sm:px-8 py-4 flex items-center justify-center gap-2 text-xs text-on-surface-variant">
-                  <span className="material-symbols-outlined text-[16px] text-emerald-600">
-                    verified_user
-                  </span>
-                  Protected by 256-bit encryption •{" "}
-                  <a
-                    href="#privacy"
-                    onClick={(e) => e.preventDefault()}
-                    className="underline decoration-dotted underline-offset-4 hover:text-on-surface"
+                  {/* Remember-me checkbox (local UI toggle) and encryption note */}
+                  <label className="group flex cursor-pointer select-none items-center gap-3 py-1">
+                    <div className="relative flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={remember}
+                        onChange={(e) => setRemember(e.target.checked)}
+                        className="peer h-[18px] w-[18px] appearance-none rounded-sm border border-black/20 bg-white transition-colors checked:border-primary checked:bg-primary"
+                      />
+                      <span className="material-symbols-outlined pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[14px] font-bold text-white opacity-0 peer-checked:opacity-100">
+                        check
+                      </span>
+                    </div>
+                    <span className="text-sm font-medium text-on-surface">Remember for 30 days</span>
+                    <span className="ml-auto flex items-center gap-1 text-xs text-on-surface-variant">
+                      <span className="material-symbols-outlined text-[15px] text-primary">verified_user</span>
+                      256-bit TLS
+                    </span>
+                  </label>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex w-full items-center justify-center gap-2 rounded bg-primary py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-primary/60"
                   >
-                    Privacy
-                  </a>{" "}
-                  &{" "}
-                  <a
-                    href="#terms"
-                    onClick={(e) => e.preventDefault()}
-                    className="underline decoration-dotted underline-offset-4 hover:text-on-surface"
-                  >
-                    Terms
-                  </a>
+                    {loading ? (
+                      <>
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        Signing in...
+                      </>
+                    ) : (
+                      <>
+                        Sign in
+                        <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="mt-6 border-t border-black/[0.08] pt-5 text-center">
+                  <p className="text-sm text-on-surface-variant">
+                    Don&apos;t have an account?{" "}
+                    <Link to="/register" className="font-semibold text-primary hover:underline">
+                      Create account
+                    </Link>
+                  </p>
                 </div>
               </div>
 
-              <p className="text-center text-[11px] text-on-surface-variant/60 mt-4">
-                By signing in you agree to our Terms and acknowledge our Privacy
-                Policy.
-              </p>
+              {/* Bottom trust bar */}
+              <div className="flex items-center justify-center gap-1.5 border-t border-black/[0.08] bg-[#fbfcfb] px-6 py-3.5 text-xs text-on-surface-variant">
+                <span className="material-symbols-outlined text-[16px] text-primary">verified_user</span>
+                Protected by 256-bit encryption ·
+                <a
+                  href="#privacy"
+                  onClick={(e) => e.preventDefault()}
+                  className="underline underline-offset-4 hover:text-on-surface"
+                >
+                  Privacy
+                </a>{" "}
+                &amp;{" "}
+                <a
+                  href="#terms"
+                  onClick={(e) => e.preventDefault()}
+                  className="underline underline-offset-4 hover:text-on-surface"
+                >
+                  Terms
+                </a>
+              </div>
             </div>
+
+            <p className="mt-4 text-center text-[11px] leading-relaxed text-on-surface-variant/70">
+              By signing in you agree to our Terms and acknowledge our Privacy Policy.
+            </p>
           </div>
         </div>
-
-          </div>
+      </div>
+    </div>
   );
 }

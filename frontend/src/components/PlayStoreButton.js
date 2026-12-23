@@ -2,8 +2,8 @@
  * "Get it on Google Play" badge linking to ResidentOne's live Play Store listing.
  *
  * Variants:
- * - `dark` (default): black pill for light backgrounds (hero, mobile drawer).
- * - `light`: white pill for dark backgrounds (footer panel).
+ * - `dark` (default): dark surface for light backgrounds (hero, mobile menu).
+ * - `light`: white surface for dark backgrounds (footer panel).
  *
  * Props:
  * - `variant` (`"dark" | "light"`): color scheme.
@@ -18,10 +18,10 @@ export default function PlayStoreButton({ variant = "dark", className = "" }) {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Get ResidentOne on Google Play"
-      className={`inline-flex items-center gap-2.5 rounded-full px-4 py-2 no-underline transition-all duration-200 active:scale-[0.97] ${
+      className={`inline-flex items-center gap-2.5 rounded px-4 py-2 no-underline transition-colors duration-150 active:translate-y-px ${
         isLight
-          ? "border border-white/25 bg-white text-primary-deep shadow-[0_12px_30px_rgba(0,0,0,0.25)] hover:bg-emerald-50"
-          : "border border-black/10 bg-slate-900 text-white shadow-[0_4px_16px_rgba(0,35,22,0.18)] hover:bg-slate-800"
+          ? "border border-white/25 bg-white text-primary-deep hover:bg-emerald-50"
+          : "border border-black/10 bg-slate-900 text-white hover:bg-slate-800"
       } ${className}`}
     >
       <span

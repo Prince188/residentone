@@ -47,7 +47,7 @@ export default function TermsOfServicePage() {
   };
 
   return (
-    <main className="flex-grow bg-[#FAFBF9] min-h-screen">
+    <main className="min-h-screen flex-grow bg-white">
       <SEO
         title="Terms of Service & Resident Agreement"
         description="Official Terms of Service and End User License Agreement for ResidentOne residential community management platform."
@@ -62,24 +62,22 @@ export default function TermsOfServicePage() {
       />
 
       {/* Header Banner: dark hero displaying agreement badge, title, and jurisdiction metadata */}
-      <header className="relative bg-[#002117] text-white py-16 md:py-20 border-b border-emerald-950 overflow-hidden">
-        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#006948_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none" />
-        <div className="relative z-10 max-w-container mx-auto px-margin-mobile md:px-margin-desktop text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/20 text-emerald-300 text-xs font-semibold tracking-wider uppercase mb-4">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+      <header className="bg-[#002117] text-white">
+        <div className="mx-auto max-w-container px-4 pb-14 pt-12 sm:px-6 md:px-8 md:pb-16 md:pt-16">
+          <div className="mb-4 block text-[11px] font-bold uppercase tracking-[0.18em] text-[#8fd6b4]">
             Official Platform Agreement
           </div>
-          <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-white mb-4">
+          <h1 className="mt-4 max-w-3xl font-display text-3xl font-bold leading-[1.05] tracking-[-0.03em] text-white md:text-5xl">
             Terms of Service
           </h1>
-          <p className="text-emerald-100/80 text-sm md:text-base max-w-2xl mx-auto leading-relaxed">
+          <p className="mt-5 max-w-2xl text-sm leading-relaxed text-emerald-100/75 md:text-base">
             Please read these terms carefully before accessing or using ResidentOne web and mobile applications.
           </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-xs text-emerald-200/70">
+          <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-white/10 pt-5 text-xs text-emerald-200/60">
             <span>Last Updated: December 2026</span>
-            <span>&bull;</span>
+            <span className="text-white/20">/</span>
             <span>Jurisdiction: India</span>
-            <span>&bull;</span>
+            <span className="text-white/20">/</span>
             <span>Applicable to: All Societies &amp; Residents</span>
           </div>
         </div>
@@ -91,8 +89,8 @@ export default function TermsOfServicePage() {
 
           {/* Quick Navigation Sticky Sidebar */}
           <aside className="lg:col-span-4">
-            <div className="sticky top-24 bg-white border border-gray-200/80 rounded-2xl p-6 shadow-sm">
-              <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">
+            <div className="sticky top-24 border border-black/[0.08] bg-white p-5">
+              <h3 className="mb-4 text-[11px] font-bold uppercase tracking-[0.16em] text-on-surface-variant/70">
                 Terms Navigation
               </h3>
               <nav className="flex flex-col space-y-1">
@@ -100,10 +98,10 @@ export default function TermsOfServicePage() {
                   <button
                     key={s.id}
                     onClick={() => scrollTo(s.id)}
-                    className={`text-left text-sm py-2 px-3 rounded-xl transition-all flex items-center justify-between ${
+                    className={`flex w-full items-center justify-between border-l-2 py-2 pl-3 pr-2 text-left text-sm transition-colors ${
                       activeSection === s.id
-                        ? "bg-emerald-50 font-bold text-emerald-800 border-l-4 border-emerald-600"
-                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                        ? "border-primary bg-surface-container-low font-semibold text-primary"
+                        : "border-transparent text-on-surface-variant hover:text-primary"
                     }`}
                   >
                     <span>{s.label}</span>
@@ -112,13 +110,13 @@ export default function TermsOfServicePage() {
                 ))}
               </nav>
 
-              <div className="mt-8 pt-6 border-t border-gray-100">
-                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-                  <div className="text-xs font-bold text-gray-800 mb-1">Related Policy</div>
-                  <p className="text-xs text-gray-600 mb-2">Review how your digital personal data is handled under DPDP 2023.</p>
+              <div className="mt-8 pt-6 border-t border-black/[0.08]">
+                <div className="border border-black/[0.08] bg-surface-container-low p-4">
+                  <div className="text-xs font-semibold text-on-surface mb-1">Related Policy</div>
+                  <p className="text-xs text-on-surface-variant mb-2">Review how your digital personal data is handled under DPDP 2023.</p>
                   <Link
                     to="/privacy"
-                    className="text-xs font-bold text-emerald-700 hover:text-emerald-800 underline flex items-center gap-1"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
                   >
                     View Privacy Policy &rarr;
                   </Link>
@@ -128,40 +126,40 @@ export default function TermsOfServicePage() {
           </aside>
 
           {/* Detailed Terms Content: 9 numbered clauses covering roles, gate security, billing, conduct, ads, liability, and law */}
-          <article className="lg:col-span-8 space-y-12 text-gray-700 text-sm md:text-base leading-relaxed">
+          <article className="lg:col-span-8 space-y-6 text-sm leading-relaxed text-on-surface-variant md:text-base">
 
             {/* Section 1 */}
-            <section id="acceptance" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+            <section id="acceptance" className="scroll-mt-28 border border-black/[0.08] bg-white p-6 md:p-8">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-primary/15 bg-surface-container-low font-display text-lg font-bold text-primary">
                   1
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                <h2 className="font-display text-xl font-bold tracking-tight text-on-surface md:text-2xl">
                   Acceptance of Terms
                 </h2>
               </div>
               <p className="mb-4">
                 These Terms of Service (&ldquo;Terms&rdquo;) constitute a legally binding agreement between you (&ldquo;User&rdquo;, &ldquo;Resident&rdquo;, or &ldquo;Society Administrator&rdquo;) and <strong>ResidentOne Technologies Pvt. Ltd.</strong> (&ldquo;ResidentOne&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;).
               </p>
-              <p className="text-gray-600 mb-2">
+              <p className="text-on-surface-variant mb-2">
                 By registering an account, linking your flat unit, downloading the mobile app, or using any feature on ResidentOne, you agree to comply with and be bound by these Terms and our <strong>Privacy Policy</strong>.
               </p>
             </section>
 
             {/* Section 2 */}
-            <section id="accounts" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+            <section id="accounts" className="scroll-mt-28 border border-black/[0.08] bg-white p-6 md:p-8">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-primary/15 bg-surface-container-low font-display text-lg font-bold text-primary">
                   2
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                <h2 className="font-display text-xl font-bold tracking-tight text-on-surface md:text-2xl">
                   User Accounts &amp; Society Roles
                 </h2>
               </div>
               <p className="mb-3">
                 ResidentOne operates on a role-based architectural hierarchy. Your access privileges correspond to your verified affiliation with your residential society:
               </p>
-              <ul className="list-disc pl-5 space-y-2 text-sm text-gray-600">
+              <ul className="list-disc pl-5 space-y-2 text-sm text-on-surface-variant">
                 <li>
                   <strong>Society Administrators &amp; Managers:</strong> Authorized committee representatives responsible for verifying resident flats, approving house invite links, publishing circulars, and managing maintenance collections.
                 </li>
@@ -172,25 +170,25 @@ export default function TermsOfServicePage() {
                   <strong>Security Guards:</strong> Stationed personnel authorized to operate the Gate Terminal interface to register walk-in visitors, take gate photos, and log vehicle check-ins.
                 </li>
               </ul>
-              <p className="text-xs text-gray-500 mt-4">
+              <p className="text-xs text-on-surface-variant/70 mt-4">
                 Users must keep account login credentials strictly confidential and immediately report unauthorized account activity.
               </p>
             </section>
 
             {/* Section 3 */}
-            <section id="visitor" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+            <section id="visitor" className="scroll-mt-28 border border-black/[0.08] bg-white p-6 md:p-8">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-primary/15 bg-surface-container-low font-display text-lg font-bold text-primary">
                   3
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                <h2 className="font-display text-xl font-bold tracking-tight text-on-surface md:text-2xl">
                   Gate Security &amp; Visitors Policy
                 </h2>
               </div>
               <p className="mb-3">
                 The Gate Terminal and Visitor Management features are provided to assist society security. By using these features:
               </p>
-              <ul className="list-disc pl-5 space-y-2 text-sm text-gray-600">
+              <ul className="list-disc pl-5 space-y-2 text-sm text-on-surface-variant">
                 <li>
                   Residents acknowledge that approving a visitor or delivery agent grants authorization to entry into the society premises.
                 </li>
@@ -204,45 +202,45 @@ export default function TermsOfServicePage() {
             </section>
 
             {/* Section 4 */}
-            <section id="billing" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+            <section id="billing" className="scroll-mt-28 border border-black/[0.08] bg-white p-6 md:p-8">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-primary/15 bg-surface-container-low font-display text-lg font-bold text-primary">
                   4
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                <h2 className="font-display text-xl font-bold tracking-tight text-on-surface md:text-2xl">
                   Maintenance Dues &amp; Payment Processing
                 </h2>
               </div>
               <p className="mb-3">
                 ResidentOne facilitates online payments through RBI-authorized payment aggregators (such as Cashfree) and enables administrators to record offline bank or cash payments:
               </p>
-              <div className="space-y-3 text-sm text-gray-600">
-                <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
+              <div className="space-y-3 text-sm text-on-surface-variant">
+                <div className="border border-black/[0.08] bg-[#fbfcfb] p-3">
                   <strong>Settlement Destination:</strong> All maintenance fees, penalty charges, and event collections paid online settle directly into the registered bank account of your Housing Society / RWA.
                 </div>
-                <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
+                <div className="border border-black/[0.08] bg-[#fbfcfb] p-3">
                   <strong>Receipt Issuance:</strong> Digital receipts generated by the system reflect the verified payment status. Offline records marked by admins are subject to the society&rsquo;s internal accounting checks.
                 </div>
-                <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
+                <div className="border border-black/[0.08] bg-[#fbfcfb] p-3">
                   <strong>Refunds &amp; Disputes:</strong> Maintenance refund requests must be directed to your Society Management Committee, as funds reside in the society&rsquo;s official bank account.
                 </div>
               </div>
             </section>
 
             {/* Section 5 */}
-            <section id="conduct" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+            <section id="conduct" className="scroll-mt-28 border border-black/[0.08] bg-white p-6 md:p-8">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-primary/15 bg-surface-container-low font-display text-lg font-bold text-primary">
                   5
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                <h2 className="font-display text-xl font-bold tracking-tight text-on-surface md:text-2xl">
                   Community Code of Conduct
                 </h2>
               </div>
               <p className="mb-3">
                 Residents and staff agree not to use the helpdesk, notices, polls, or chat rooms to:
               </p>
-              <ul className="list-disc pl-5 space-y-1.5 text-sm text-gray-600">
+              <ul className="list-disc pl-5 space-y-1.5 text-sm text-on-surface-variant">
                 <li>Harass, abuse, defame, or threaten any fellow resident, guard, or committee member.</li>
                 <li>Post defamatory, obscene, or racially discriminatory content.</li>
                 <li>Spam or post unauthorized commercial advertisements in community channels.</li>
@@ -251,72 +249,72 @@ export default function TermsOfServicePage() {
             </section>
 
             {/* Section 6 */}
-            <section id="sponsored" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+            <section id="sponsored" className="scroll-mt-28 border border-black/[0.08] bg-white p-6 md:p-8">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-primary/15 bg-surface-container-low font-display text-lg font-bold text-primary">
                   6
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                <h2 className="font-display text-xl font-bold tracking-tight text-on-surface md:text-2xl">
                   Sponsored Content &amp; Third-Party Links
                 </h2>
               </div>
-              <p className="text-sm text-gray-600 mb-3">
+              <p className="text-sm text-on-surface-variant mb-3">
                 ResidentOne may display clearly labeled &ldquo;Featured&rdquo;, &ldquo;Sponsored&rdquo;, or &ldquo;Ad&rdquo; cards in designated Home screen areas on the mobile app and web portal.
               </p>
-              <ul className="list-disc pl-5 space-y-1.5 text-sm text-gray-600">
+              <ul className="list-disc pl-5 space-y-1.5 text-sm text-on-surface-variant">
                 <li>Only platform-curated sponsored placements are permitted in designated ad slots; unauthorized commercial spamming by users in community channels remains strictly prohibited.</li>
                 <li>Sponsored cards may link to external third-party websites or offers. ResidentOne does not endorse, warrant, or assume responsibility for third-party products, services, pricing, or external website practices.</li>
               </ul>
             </section>
 
             {/* Section 7 */}
-            <section id="liability" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+            <section id="liability" className="scroll-mt-28 border border-black/[0.08] bg-white p-6 md:p-8">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-primary/15 bg-surface-container-low font-display text-lg font-bold text-primary">
                   7
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                <h2 className="font-display text-xl font-bold tracking-tight text-on-surface md:text-2xl">
                   Limitation of Liability
                 </h2>
               </div>
-              <p className="text-sm text-gray-600 mb-3">
+              <p className="text-sm text-on-surface-variant mb-3">
                 To the maximum extent permitted by applicable Indian laws:
               </p>
-              <p className="text-sm text-gray-600 leading-relaxed mb-3">
+              <p className="text-sm text-on-surface-variant leading-relaxed mb-3">
                 ResidentOne is a SaaS technology enabler and shall not be liable for any indirect, incidental, or consequential damages resulting from society management disputes, physical gate security breaches, power/internet outages at the guard house, or disputes between unit owners and tenants.
               </p>
             </section>
 
             {/* Section 8 */}
-            <section id="termination" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+            <section id="termination" className="scroll-mt-28 border border-black/[0.08] bg-white p-6 md:p-8">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-primary/15 bg-surface-container-low font-display text-lg font-bold text-primary">
                   8
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                <h2 className="font-display text-xl font-bold tracking-tight text-on-surface md:text-2xl">
                   Account Termination &amp; Move-Out
                 </h2>
               </div>
-              <p className="text-sm text-gray-600 mb-3">
+              <p className="text-sm text-on-surface-variant mb-3">
                 When a resident relocates, sells their flat, or concludes their tenancy, they may request an account de-linking or deletion via the Profile Settings screen or by contacting society administration. Past financial transactions are preserved as part of the society&rsquo;s statutory audit ledger.
               </p>
             </section>
 
             {/* Section 9 */}
-            <section id="governing" className="scroll-mt-28 bg-white border border-gray-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
+            <section id="governing" className="scroll-mt-28 border border-black/[0.08] bg-white p-6 md:p-8">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-primary/15 bg-surface-container-low font-display text-lg font-bold text-primary">
                   9
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                <h2 className="font-display text-xl font-bold tracking-tight text-on-surface md:text-2xl">
                   Governing Law &amp; Jurisdiction
                 </h2>
               </div>
-              <p className="text-sm text-gray-600 mb-4">
+              <p className="text-sm text-on-surface-variant mb-4">
                 These Terms are governed by and construed in accordance with the laws of the Republic of India. Any disputes arising out of these Terms shall be subject to the exclusive jurisdiction of the competent courts in Surat, Gujarat, India.
               </p>
-              <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 text-xs text-gray-600">
-                For questions regarding these Terms, contact our legal team at <a href="mailto:support@residentone.in" className="text-emerald-700 font-bold underline">support@residentone.in</a>.
+              <div className="border border-black/[0.08] bg-[#fbfcfb] p-4 text-xs text-on-surface-variant">
+                For questions regarding these Terms, contact our legal team at <a href="mailto:support@residentone.in" className="font-semibold text-primary underline underline-offset-2">support@residentone.in</a>.
               </div>
             </section>
 

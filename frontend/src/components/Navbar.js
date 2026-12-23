@@ -5,10 +5,8 @@ import useSocietyModalStore from "../stores/societyModal.store";
 import PlayStoreButton from "./PlayStoreButton";
 
 /**
- * Cards displayed inside the desktop "Features" hover mega-menu.
+ * Cards displayed inside the desktop "Features" hover menu.
  * Each entry points to `/features` while summarizing a core ResidentOne module group.
- * Icon tiles use the site-wide emerald tint (`bg-primary/10 text-primary`), matching the
- * floating chips and feature cards on the landing page.
  */
 const FEATURE_DROPDOWN_MODULES = [
   {
@@ -38,7 +36,7 @@ const FEATURE_DROPDOWN_MODULES = [
 ];
 
 /**
- * Top-level marketing links shared by both the desktop nav pill and the mobile sheet.
+ * Top-level marketing links shared by both the desktop nav and the mobile sheet.
  */
 const navItems = [
   { label: "Pricing", to: "/pricing" },
@@ -46,21 +44,22 @@ const navItems = [
   { label: "Contact", to: "/contact" },
 ];
 
+/** Shared desktop link styling: plain text with a 2px emerald underline when active. */
+const navLinkBase =
+  "relative inline-flex items-center gap-1 whitespace-nowrap py-2 text-body-sm no-underline transition-colors duration-150";
+
 /**
- * Fixed top navigation bar for the public marketing site.
+ * Sticky top navigation bar for the public marketing site.
  *
- * Styled in the same design system as the landing page and footer: frosted white glass,
- * hairline borders, fully-rounded pills/buttons, squircle (`rounded-2xl`) cards, and soft
- * emerald-tinted shadows.
- *
- * Layout role:
- * - Mounted above `<main>` inside `PublicLayout` with `fixed top-0 z-50`.
- * - Always a floating glass island (never a full-width bar): on scroll past 20px it shrinks
- *   in height, lifts closer to the top, and deepens its shadow over 500ms. Both states declare
- *   the same properties so every value interpolates instead of snapping.
- * - Links sit as plain text with an emerald dot marking the active page (no pill track);
- *   the Features mega-menu adds a featured emerald panel beside the module list.
- * - Provides auth/onboarding CTAs on desktop (`md+`) plus a floating sheet menu with scroll lock on mobile.
+ * Layout & motion:
+ * - 66px tall white bar with a hairline bottom border at the top of the page.
+ * - Once the page scrolls, it settles into EntryMate's compact floating bar: 12px
+ *   from the top, sides inset by `clamp(80px, 14vw, 240px)` total, 14px corners,
+ *   a soft shadow and translucent white fill — animated with a 0.55s ease-out curve.
+ *   Below 900px the inset tightens to 16px per side, top 8px and 11px corners.
+ * - Desktop (lg+): logo, plain text links, Features mega-menu, Sign In + Create Society.
+ * - Below lg: logo and menu toggle only, matching EntryMate's uncluttered mobile bar;
+ *   the flat sheet menu below the bar carries all account and onboarding actions.
  *
  * Props: None (reads auth state from `useAuthStore` and triggers `CreateSocietyModal` via
  * `useSocietyModalStore`).
@@ -70,35 +69,24 @@ export default function Navbar() {
   const location = useLocation();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const openSocietyModal = useSocietyModalStore((s) => s.open);
-  // Controls mobile sheet visibility, floating pill scroll elevation, and desktop mega-menu hover state.
+  // Controls mobile sheet visibility, desktop Features menu hover and compact-on-scroll state.
   const [open, setOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
-  // Track vertical scroll position (passively, rAF-throttled) so the bar transitions into a floating pill past 20px.
-  // The initial call syncs state when the page (re)loads already scrolled, avoiding a snap on first scroll.
-  useEffect(() => {
-    let frameId = null;
-    const handleScroll = () => {
-      if (frameId !== null) return;
-      frameId = requestAnimationFrame(() => {
-        frameId = null;
-        setIsScrolled(window.scrollY > 20);
-      });
-    };
-    handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      if (frameId !== null) cancelAnimationFrame(frameId);
-    };
-  }, []);
-
-  // Automatically collapse the mobile sheet and desktop mega-menu whenever the route changes.
+  // Always collapse the mobile sheet and desktop menu when the route changes.
   useEffect(() => {
     setOpen(false);
     setFeaturesOpen(false);
   }, [location.pathname]);
+
+  // Switch into the compact floating bar as soon as the page moves past its top edge.
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 24);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   // Prevent background page scrolling while the mobile sheet is open,
   // and always restore default overflow on close or unmount.
@@ -113,39 +101,33 @@ export default function Navbar() {
     };
   }, [open]);
 
-  // The floating mobile sheet hangs 8px below the island's bottom edge, so its offset follows the shrink.
-  const sheetTop = isScrolled ? "top-[72px]" : "top-[84px] sm:top-[88px]";
+  const featuresActive = location.pathname === "/features";
 
   return (
     <>
-      {/* Fixed outer header wrapper uses pointer-events-none so surrounding padding never blocks page clicks */}
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none px-3 sm:px-6 ${
-          isScrolled ? "pt-2" : "pt-3 sm:pt-4"
+        className={`sticky z-50 mx-auto border border-transparent border-b-black/[0.08] bg-white transition-[top,width,border-radius,background-color,box-shadow,border-color] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          scrolled
+            ? "top-2 w-[calc(100%_-_32px)] rounded-[11px] border-black/[0.08] bg-white/95 shadow-[0_8px_24px_rgba(0,35,22,0.11)] min-[900px]:top-3 min-[900px]:w-[calc(100%_-_clamp(80px,14vw,240px))] min-[900px]:rounded-[14px]"
+            : "top-0 w-full rounded-none bg-white"
         }`}
       >
-        {/* Floating glass island: inset highlight ring + soft emerald shadow, in both scroll states */}
-        <nav
-          className={`pointer-events-auto transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] mx-auto w-full max-w-6xl rounded-full border px-4 sm:px-6 ${
-            isScrolled
-              ? "h-14 md:h-16 bg-white/95 backdrop-blur-2xl border-black/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_16px_40px_rgba(0,35,22,0.12)]"
-              : "h-16 md:h-[68px] bg-white/80 backdrop-blur-xl border-black/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_8px_24px_rgba(0,35,22,0.08)]"
-          } flex items-center justify-between`}
-        >
+        <nav className="mx-auto flex h-[66px] max-w-container items-center gap-4 px-4 sm:px-6 md:px-8">
           {/* Logo */}
           <Link
             to="/"
-            className="flex items-center gap-2 tracking-tight no-underline shrink-0 group active:scale-[0.98] transition-transform"
+            className="flex shrink-0 items-center no-underline active:translate-y-px"
+            aria-label="ResidentOne home"
           >
             <img
               src="/logo-transparent.png"
               alt="ResidentOne"
-              className="h-8 md:h-9 w-auto object-contain"
+              className="h-8 w-auto object-contain md:h-9"
             />
           </Link>
 
-          {/* Desktop Navigation Links: plain text row, emerald dot marks the active page */}
-          <div className="hidden md:flex items-center gap-1">
+          {/* Desktop Navigation Links: plain text row with an emerald underline for the active page */}
+          <div className="hidden flex-1 items-center gap-6 lg:flex xl:gap-7 lg:pl-6 xl:pl-8">
             {/* Features with Dropdown */}
             <div
               className="relative"
@@ -154,80 +136,85 @@ export default function Navbar() {
             >
               <Link
                 to="/features"
-                className={`relative text-body-sm font-medium px-3.5 py-2 rounded-full transition-all duration-150 no-underline inline-flex items-center gap-1 ${
-                  location.pathname === "/features" || featuresOpen
-                    ? "bg-primary/10 text-primary font-semibold"
-                    : "text-on-surface-variant hover:text-on-surface hover:bg-black/[0.04]"
+                className={`${navLinkBase} ${
+                  featuresActive || featuresOpen
+                    ? "font-semibold text-primary"
+                    : "font-medium text-on-surface-variant hover:text-on-surface"
                 }`}
               >
                 <span>Features</span>
                 <span
+                  aria-hidden="true"
                   className={`material-symbols-outlined text-[16px] transition-transform duration-200 ${
-                    featuresOpen ? "rotate-180 text-primary" : "text-on-surface-muted"
+                    featuresOpen ? "rotate-180" : ""
                   }`}
                 >
                   expand_more
                 </span>
-                {(location.pathname === "/features" || featuresOpen) && (
-                  <span className="absolute -bottom-[5px] left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" />
+                {(featuresActive || featuresOpen) && (
+                  <span className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-primary" />
                 )}
               </Link>
 
-              {/* Hover mega-menu: module list beside a featured emerald panel (landing-page dark card style).
-                  Centred on the link at `lg` via a negative margin, since the fade-slide-up keyframe owns `transform`. */}
+              {/* Hover menu: module list beside a solid deep-emerald summary column */}
               {featuresOpen && (
-                <div className="absolute left-0 lg:left-1/2 top-full lg:-ml-[330px] pt-3 w-[min(660px,calc(100vw-3rem))] animate-fade-slide-up z-50">
-                  <div className="flex overflow-hidden rounded-2xl border border-black/[0.08] bg-white/95 backdrop-blur-xl shadow-[0_24px_60px_rgba(0,35,22,0.16)]">
-                    <div className="flex-1 p-3">
-                      <div className="text-[11px] font-bold text-on-surface-muted uppercase tracking-wider px-2 pt-1 pb-2 border-b border-black/[0.04] flex items-center justify-between">
-                        <span>Platform Modules</span>
-                        <span className="text-[10px] text-primary font-semibold">Zero Setup Fee</span>
+                <div className="absolute left-0 top-full z-50 w-[min(640px,calc(100vw-3rem))] pt-4">
+                  <div className="flex overflow-hidden rounded-md border border-black/[0.08] bg-white shadow-[0_16px_40px_rgba(0,35,22,0.10)]">
+                    <div className="flex-1 p-2.5">
+                      <div className="px-3 pb-2 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-muted">
+                        Platform modules
                       </div>
 
-                      <div className="grid grid-cols-2 gap-1 pt-2">
+                      <div className="grid grid-cols-2 gap-0.5">
                         {FEATURE_DROPDOWN_MODULES.map((mod) => (
                           <Link
                             key={mod.title}
                             to={mod.to}
                             onClick={() => setFeaturesOpen(false)}
-                            className="p-3 rounded-xl hover:bg-surface-container-low transition-all flex items-start gap-3 no-underline group"
+                            className="group flex items-start gap-3 rounded p-3 no-underline transition-colors hover:bg-surface-container-low"
                           >
-                            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                              <span className="material-symbols-outlined text-[20px]">{mod.icon}</span>
-                            </div>
-                            <div>
-                              <div className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors leading-tight">
+                            <span
+                              aria-hidden="true"
+                              className="material-symbols-outlined mt-0.5 shrink-0 text-[20px] text-primary"
+                            >
+                              {mod.icon}
+                            </span>
+                            <span>
+                              <span className="block text-xs font-semibold leading-tight text-on-surface transition-colors group-hover:text-primary">
                                 {mod.title}
-                              </div>
-                              <div className="text-[11px] text-on-surface-variant mt-0.5 leading-snug line-clamp-2">
+                              </span>
+                              <span className="mt-1 block text-[11px] leading-snug text-on-surface-variant">
                                 {mod.desc}
-                              </div>
-                            </div>
+                              </span>
+                            </span>
                           </Link>
                         ))}
                       </div>
                     </div>
 
-                    {/* Featured panel: every module included in every plan */}
-                    <div className="hidden xl:flex w-[220px] shrink-0 flex-col justify-between gap-6 bg-gradient-to-br from-primary-deep via-primary to-emerald-600 p-5 text-white">
+                    {/* Summary column: every module included in every plan */}
+                    <div className="hidden w-[200px] shrink-0 flex-col justify-between gap-6 border-l border-black/[0.06] bg-primary-deep p-5 text-white xl:flex">
                       <div>
-                        <span className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
                           Every plan
-                        </span>
-                        <p className="mt-4 font-display text-[17px] font-bold leading-snug">
+                        </p>
+                        <p className="mt-3 font-display text-[17px] font-bold leading-snug">
                           All 8+ modules in one subscription.
                         </p>
-                        <p className="mt-2 text-xs leading-relaxed text-white/80">
+                        <p className="mt-2 text-xs leading-relaxed text-white/70">
                           No feature gates and no add-ons to buy later — everything is unlocked from day one.
                         </p>
                       </div>
                       <Link
                         to="/features"
                         onClick={() => setFeaturesOpen(false)}
-                        className="group inline-flex items-center gap-1.5 text-xs font-bold text-white no-underline"
+                        className="group inline-flex items-center gap-1.5 text-xs font-semibold text-white no-underline"
                       >
                         <span>Explore all modules</span>
-                        <span className="material-symbols-outlined text-[15px] transition-transform duration-200 group-hover:translate-x-0.5">
+                        <span
+                          aria-hidden="true"
+                          className="material-symbols-outlined text-[15px] transition-transform duration-150 group-hover:translate-x-0.5"
+                        >
                           arrow_forward
                         </span>
                       </Link>
@@ -244,35 +231,37 @@ export default function Navbar() {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`relative text-body-sm font-medium px-3.5 py-2 rounded-full transition-all duration-150 no-underline ${
+                  className={`${navLinkBase} ${
                     isActive
-                      ? "bg-primary/10 text-primary font-semibold"
-                      : "text-on-surface-variant hover:text-on-surface hover:bg-black/[0.04]"
+                      ? "font-semibold text-primary"
+                      : "font-medium text-on-surface-variant hover:text-on-surface"
                   }`}
                 >
                   {item.label}
                   {isActive && (
-                    <span className="absolute -bottom-[5px] left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" />
+                    <span className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-primary" />
                   )}
                 </Link>
               );
             })}
           </div>
 
-          {/* Desktop CTAs: contextual Dashboard/Sign In link and Create Society modal trigger */}
-          <div className="hidden md:flex items-center gap-3">
+          {/* Desktop actions: Sign In text link + solid Create Society button */}
+          <div className="ml-auto hidden shrink-0 items-center gap-5 lg:flex">
             {isAuthenticated ? (
               <Link
                 to="/dashboard"
-                className="inline-flex items-center gap-1.5 text-body-sm font-semibold text-primary bg-primary-light px-4 py-2 rounded-full hover:bg-primary-fixed/40 transition-all no-underline active:scale-95"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap text-body-sm font-medium text-on-surface no-underline transition-colors hover:text-primary"
               >
-                <span className="material-symbols-outlined text-[18px]">dashboard</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-primary">
+                  dashboard
+                </span>
                 Dashboard
               </Link>
             ) : (
               <Link
                 to="/login"
-                className="text-body-sm font-medium text-on-surface hover:text-primary px-4 py-2 rounded-full hover:bg-black/[0.03] transition-all no-underline"
+                className="whitespace-nowrap text-body-sm font-medium text-on-surface no-underline transition-colors hover:text-primary"
               >
                 Sign In
               </Link>
@@ -283,37 +272,28 @@ export default function Navbar() {
                 e.preventDefault();
                 openSocietyModal();
               }}
-              className="ios-btn-primary group bg-primary text-white text-body-sm font-semibold px-5 py-2.5 rounded-full shadow-[0_4px_16px_rgba(0,105,72,0.25)] hover:bg-primary-hover active:scale-[0.97] transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer"
+              className="group inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded bg-primary px-4 py-2.5 text-body-sm font-semibold text-white transition-colors duration-150 hover:bg-primary-hover"
             >
               <span>Create Society</span>
-              <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-0.5">
+              <span
+                aria-hidden="true"
+                className="material-symbols-outlined text-[17px] transition-transform duration-150 group-hover:translate-x-0.5"
+              >
                 arrow_forward
               </span>
             </button>
           </div>
 
-          {/* Mobile quick actions: compact Create Society trigger and sheet toggle */}
-          <div className="flex md:hidden items-center gap-2">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                openSocietyModal();
-              }}
-              aria-label="Create Society"
-              className="bg-primary text-white text-xs font-semibold px-3.5 py-2 rounded-full shadow-[0_4px_16px_rgba(0,105,72,0.25)] active:scale-95 transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[16px]">add_business</span>
-              <span>Create</span>
-            </button>
+          {/* Mobile actions: menu toggle only, matching EntryMate's clean mobile bar */}
+          <div className="ml-auto flex items-center lg:hidden">
             <button
               type="button"
               onClick={() => setOpen(!open)}
               aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}
-              className="w-10 h-10 flex items-center justify-center rounded-full bg-white border border-black/[0.08] text-on-surface shadow-xs active:scale-95 transition-all shrink-0"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-black/[0.10] bg-white text-on-surface transition-colors hover:bg-surface-container-low"
             >
-              <span className="material-symbols-outlined text-[20px]">
+              <span aria-hidden="true" className="material-symbols-outlined text-[22px]">
                 {open ? "close" : "menu"}
               </span>
             </button>
@@ -326,103 +306,108 @@ export default function Navbar() {
         <button
           aria-label="Close menu"
           onClick={() => setOpen(false)}
-          className="fixed inset-0 bg-inverse-surface/20 backdrop-blur-sm z-40 md:hidden"
+          className="fixed inset-0 z-40 bg-black/25 lg:hidden"
           tabIndex={-1}
         />
       )}
 
-      {/* Mobile floating sheet: squircle glass card matching the landing page cards, below the bar */}
+      {/* Mobile sheet: flat white panel tucked directly below the bar */}
       <div
-        className={`fixed inset-x-3 ${sheetTop} z-40 md:hidden overflow-hidden rounded-2xl border bg-white/95 backdrop-blur-2xl transition-all duration-300 ease-out ${
-          open
-            ? "max-h-[calc(100dvh-96px)] opacity-100 translate-y-0 border-black/[0.08] shadow-[0_20px_50px_rgba(0,35,22,0.14)]"
-            : "pointer-events-none max-h-0 opacity-0 -translate-y-2 border-transparent shadow-none"
-        }`}
+        className={`fixed inset-x-0 z-40 border-b border-black/[0.08] bg-white shadow-[0_16px_40px_rgba(0,35,22,0.10)] transition-all duration-300 ease-out lg:hidden ${
+          scrolled ? "top-[72px]" : "top-[66px]"
+        } ${open ? "visible translate-y-0 opacity-100" : "pointer-events-none invisible -translate-y-1 opacity-0"}`}
         aria-hidden={!open}
       >
-        <div className="max-h-[calc(100dvh-96px)] overflow-y-auto p-3">
-          <div className="flex flex-col gap-1">
-            {/* Features link on mobile */}
+        <div className="max-h-[calc(100dvh-5rem)] overflow-y-auto px-4 pb-5 pt-3">
+          <div className="flex flex-col">
             <Link
               to="/features"
               onClick={() => setOpen(false)}
-              className={`flex items-center justify-between px-4 py-3 rounded-2xl text-body-sm font-semibold transition-all no-underline ${
-                location.pathname === "/features"
-                  ? "bg-primary text-white shadow-[0_4px_14px_rgba(0,105,72,0.28)]"
-                  : "text-on-surface hover:bg-surface-container"
+              className={`flex items-center justify-between border-b border-black/[0.06] py-3 text-body-sm no-underline transition-colors ${
+                featuresActive
+                  ? "font-semibold text-primary"
+                  : "font-medium text-on-surface hover:text-primary"
               }`}
             >
-              <span className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px]">grid_view</span>
+              <span className="flex items-center gap-2.5">
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-primary">
+                  grid_view
+                </span>
                 Features &amp; Modules
               </span>
-              <span className="material-symbols-outlined text-[18px] opacity-60">chevron_right</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-on-surface-muted">
+                chevron_right
+              </span>
             </Link>
 
-            {navItems.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setOpen(false)}
-                className={`flex items-center justify-between px-4 py-3 rounded-2xl text-body-sm font-semibold transition-all no-underline ${
-                  location.pathname === item.to
-                    ? "bg-primary text-white shadow-[0_4px_14px_rgba(0,105,72,0.28)]"
-                    : "text-on-surface hover:bg-surface-container"
-                }`}
-              >
-                {item.label}
-                <span className="material-symbols-outlined text-[18px] opacity-60">chevron_right</span>
-              </Link>
-            ))}
+            {navItems.map((item) => {
+              const isActive = location.pathname === item.to;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setOpen(false)}
+                  className={`flex items-center justify-between border-b border-black/[0.06] py-3 text-body-sm no-underline transition-colors ${
+                    isActive
+                      ? "font-semibold text-primary"
+                      : "font-medium text-on-surface hover:text-primary"
+                  }`}
+                >
+                  {item.label}
+                  <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-on-surface-muted">
+                    chevron_right
+                  </span>
+                </Link>
+              );
+            })}
           </div>
 
-          <div className="mt-3 pt-3 border-t border-black/[0.06]">
-            <div className="grid grid-cols-2 gap-2.5">
-              {isAuthenticated ? (
-                <Link
-                  to="/dashboard"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center justify-center gap-1.5 bg-primary text-white rounded-full py-3 text-body-sm font-semibold no-underline shadow-[0_4px_14px_rgba(0,105,72,0.28)]"
-                >
-                  <span className="material-symbols-outlined text-[18px]">dashboard</span>
-                  Dashboard
-                </Link>
-              ) : (
-                <Link
-                  to="/login"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center justify-center gap-1.5 bg-surface-container text-on-surface rounded-full py-3 text-body-sm font-semibold no-underline hover:bg-surface-container-high transition-colors"
-                >
-                  <span className="material-symbols-outlined text-[18px]">login</span>
-                  Sign In
-                </Link>
-              )}
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            {isAuthenticated ? (
               <Link
-                to="/register"
+                to="/dashboard"
                 onClick={() => setOpen(false)}
-                className="flex items-center justify-center gap-1.5 bg-primary text-white rounded-full py-3 text-body-sm font-semibold no-underline shadow-[0_4px_14px_rgba(0,105,72,0.28)]"
+                className="flex items-center justify-center gap-1.5 rounded border border-black/[0.10] py-2.5 text-body-sm font-semibold text-on-surface no-underline transition-colors hover:bg-surface-container-low"
               >
-                <span className="material-symbols-outlined text-[18px]">person_add</span>
-                Join
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-primary">
+                  dashboard
+                </span>
+                Dashboard
               </Link>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                openSocietyModal();
-              }}
-              className="mt-3 w-full flex items-center justify-center gap-2 bg-primary-light text-primary border border-primary/20 rounded-full py-3 text-body-sm font-bold hover:bg-primary-fixed/50 transition-colors cursor-pointer"
+            ) : (
+              <Link
+                to="/login"
+                onClick={() => setOpen(false)}
+                className="flex items-center justify-center gap-1.5 rounded border border-black/[0.10] py-2.5 text-body-sm font-semibold text-on-surface no-underline transition-colors hover:bg-surface-container-low"
+              >
+                Sign In
+              </Link>
+            )}
+            <Link
+              to="/register"
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-center gap-1.5 rounded bg-primary py-2.5 text-body-sm font-semibold text-white no-underline transition-colors hover:bg-primary-hover"
             >
-              <span className="material-symbols-outlined text-[18px]">add_business</span>
-              Create Society
-            </button>
-            <PlayStoreButton className="mt-3 w-full justify-center" />
-            <p className="text-center text-xs text-on-surface-variant mt-4 flex items-center justify-center gap-1.5">
-              <span className="material-symbols-outlined text-[15px] text-primary">verified_user</span>
-              Zero setup fees · All modules included
-            </p>
+              Create account
+            </Link>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              openSocietyModal();
+            }}
+            className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-2 rounded border border-primary/25 py-2.5 text-body-sm font-semibold text-primary transition-colors hover:bg-primary-light"
+          >
+            Create Society
+          </button>
+
+          <PlayStoreButton className="mt-3 w-full justify-center" />
+
+          <p className="mt-4 text-center text-xs text-on-surface-muted">
+            No setup fee · All modules included
+          </p>
         </div>
       </div>
     </>
