@@ -112,7 +112,7 @@ export default function Navbar() {
             : "top-0 w-full rounded-none bg-white"
         }`}
       >
-        <nav className="mx-auto flex h-[66px] max-w-container items-center gap-4 px-4 sm:px-6 md:px-8">
+        <nav className="mx-auto flex h-[76px] max-w-container items-center gap-4 px-4 sm:px-6 md:px-8">
           {/* Logo */}
           <Link
             to="/"
@@ -122,7 +122,7 @@ export default function Navbar() {
             <img
               src="/residentone-logo.png"
               alt="ResidentOne"
-              className="h-7 w-auto object-contain md:h-8"
+              className="h-[22px] w-[164px] object-contain"
             />
             <span className="block text-[11px] font-normal leading-tight text-on-surface-variant">
               by Inoverse Technologies

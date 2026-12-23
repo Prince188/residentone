@@ -93,7 +93,7 @@ export default function Header({ onMenuClick }) {
         <img
           src="/residentone-logo.png"
           alt="ResidentOne"
-          className="h-7 w-auto object-contain hidden sm:block"
+          className="hidden h-[22px] w-auto object-contain sm:block"
         />
       </Link>
 

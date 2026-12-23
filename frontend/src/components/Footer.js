@@ -93,7 +93,7 @@ export default function Footer() {
               <img
                 src="/residentone-logo.png"
                 alt="ResidentOne"
-                className="h-7 w-auto object-contain md:h-8"
+                className="h-6 w-auto object-contain"
               />
             </Link>
             <p className="mt-3 text-[13px] text-white/55">

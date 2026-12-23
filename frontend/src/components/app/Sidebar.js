@@ -146,7 +146,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
             <img
               src="/residentone-logo.png"
               alt="ResidentOne"
-              className={`h-8 w-auto object-contain ${isCollapsed ? "hidden" : "block"}`}
+              className={`h-5 w-auto object-contain ${isCollapsed ? "hidden" : "block"}`}
             />
           </Link>
           <button
