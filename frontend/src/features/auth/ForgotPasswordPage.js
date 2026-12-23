@@ -225,6 +225,7 @@ export default function ForgotPasswordPage() {
         </div>
         <p className="mt-4 text-center text-[11px] leading-relaxed text-on-surface-variant/70">
           For security, reset links are sent only to the email linked to your registered mobile number.
+          ResidentOne is a product of Inoverse Technologies.
         </p>
       </div>
     </div>

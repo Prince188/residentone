@@ -91,7 +91,7 @@ export default function Header({ onMenuClick }) {
           className="h-7 w-7 object-contain sm:hidden"
         />
         <img
-          src="/logo-transparent.png"
+          src="/residentone-logo.png"
           alt="ResidentOne"
           className="h-7 w-auto object-contain hidden sm:block"
         />

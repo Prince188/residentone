@@ -28,7 +28,6 @@ import { BILLING_DURATIONS } from "../../lib/societies";
 import { BillingIllustration } from "./Illustrations";
 import {
   CrossedWord,
-  HandCircle,
   HandNote,
   HandTick,
   ScribbleUnderline,
@@ -273,7 +272,7 @@ export default function PricingPage() {
                 <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-primary">
                   verified
                 </span>
-                <HandCircle strokeClassName="text-primary">Zero setup fees</HandCircle>
+                Zero setup fees
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-primary">
@@ -426,9 +425,12 @@ export default function PricingPage() {
               <div className="grid gap-10 p-6 sm:p-8 lg:grid-cols-12 lg:p-10">
                 {/* Left: active plan summary */}
                 <div key={selectedPlan.id} className="animate-fade-slide-up lg:col-span-5">
-                  <h3 className="font-display text-xl font-bold leading-snug text-on-surface md:text-2xl">
-                    {selectedPlan.name}
-                  </h3>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <h3 className="font-display text-xl font-bold leading-snug text-on-surface md:text-2xl">
+                      {selectedPlan.name}
+                    </h3>
+                    <Stamp text="₹0 setup" className="mt-1 shrink-0" />
+                  </div>
                   <p className="mt-2 text-body-sm leading-snug text-on-surface-variant">
                     {selectedPlan.desc}
                   </p>
@@ -456,9 +458,7 @@ export default function PricingPage() {
                   <div className="mt-4 space-y-2">
                     {selectedPlan.highlights.map((h) => (
                       <div key={h} className="flex items-start gap-2 text-[12px] leading-snug text-on-surface-variant">
-                        <span aria-hidden="true" className="material-symbols-outlined mt-px shrink-0 text-[16px] text-primary">
-                          check
-                        </span>
+                        <HandTick className="mt-[1px] h-[13px] w-[16px]" />
                         <span>{h}</span>
                       </div>
                     ))}
@@ -488,9 +488,7 @@ export default function PricingPage() {
                   <ul className="mt-5 grid gap-x-6 gap-y-3 sm:grid-cols-2">
                     {INCLUDED_FEATURES.map((f) => (
                       <li key={f} className="flex items-start gap-2.5 text-body-sm text-on-surface">
-                        <span aria-hidden="true" className="material-symbols-outlined mt-px shrink-0 text-[18px] text-primary">
-                          check
-                        </span>
+                        <HandTick className="mt-0.5" />
                         <span>{f}</span>
                       </li>
                     ))}

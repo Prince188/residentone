@@ -23,6 +23,12 @@ import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 import api from "../../lib/api";
 import { SupportIllustration } from "./Illustrations";
+import {
+  HandNote,
+  ScribbleUnderline,
+  Stamp,
+  StickyNote,
+} from "../../components/PencilNotes";
 
 // Support/sales WhatsApp number in E.164 digits without the leading "+".
 const WHATSAPP_NUMBER = "919106269655";
@@ -130,11 +136,14 @@ export default function ContactPage() {
               Direct support &amp; sales
             </p>
             <h1 className="mt-5 font-display text-[40px] font-bold leading-[1.04] tracking-[-0.03em] text-on-surface sm:text-[50px] lg:text-[56px]">
-              We'd love to <span className="text-primary">hear from you.</span>
+              We'd love to{" "}
+              <span className="text-primary">
+                <ScribbleUnderline>hear from you</ScribbleUnderline>.
+              </span>
             </h1>
             <p className="mt-6 max-w-xl text-[17px] leading-[1.65] text-on-surface-variant">
               Have questions about onboarding your society, custom pricing, or platform features?
-              Send us a message and our team will respond promptly.
+              Send us a message and <span className="marker-highlight">our team will respond promptly</span>.
             </p>
 
             {/* Response promise and phone line */}
@@ -155,6 +164,7 @@ export default function ContactPage() {
                 +91 91062 69655
               </a>
             </div>
+            <HandNote text="a human replies — usually the same day" className="mt-4 -rotate-1" />
           </div>
 
           <div className="lg:col-span-6">
@@ -177,6 +187,7 @@ export default function ContactPage() {
                 <h2 className="mt-3 font-display text-[26px] font-bold tracking-[-0.02em] text-on-surface md:text-[30px]">
                   Tell us about your society.
                 </h2>
+                <HandNote text="two minutes, promise" className="mt-2 -rotate-1" />
                 <p className="mt-2 text-body-sm text-on-surface-variant">
                   Fields marked with an asterisk are required. We reply on WhatsApp or email.
                 </p>
@@ -325,6 +336,9 @@ export default function ContactPage() {
                   Thank you for reaching out. Your message has been emailed to our team and a
                   ResidentOne specialist will connect with you shortly.
                 </p>
+                <div className="mt-6">
+                  <Stamp text="Received ✓" />
+                </div>
                 <button
                   type="button"
                   onClick={() => setSubmitted(false)}
@@ -426,6 +440,8 @@ export default function ContactPage() {
               </div>
             </div>
 
+            <StickyNote text="fastest way: WhatsApp — we live there" className="mt-6" />
+
             <p className="mt-6 border-l-2 border-primary/30 pl-4 text-xs leading-relaxed text-on-surface-variant">
               Prefer a quote first?{" "}
               <Link to="/pricing" className="font-semibold text-primary hover:underline">
@@ -456,6 +472,9 @@ export default function ContactPage() {
             </span>
             Surat, Gujarat, India
           </span>
+          <div className="pointer-events-none absolute right-4 top-4 hidden sm:block">
+            <StickyNote text="yes, we're really in Surat" />
+          </div>
         </div>
       </section>
     </div>

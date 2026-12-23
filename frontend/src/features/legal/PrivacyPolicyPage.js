@@ -143,7 +143,7 @@ export default function PrivacyPolicyPage() {
                 </h2>
               </div>
               <p className="mb-4">
-                This Privacy Policy outlines how <strong>ResidentOne</strong> (&ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;) collects, processes, stores, and protects digital personal data in compliance with India&rsquo;s <strong>Digital Personal Data Protection Act, 2023 (DPDP Act 2023)</strong> and Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules.
+                This Privacy Policy outlines how <strong>ResidentOne</strong> (&ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;) collects, processes, stores, and protects digital personal data in compliance with India&rsquo;s <strong>Digital Personal Data Protection Act, 2023 (DPDP Act 2023)</strong> and Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules. ResidentOne is a product of <strong>Inoverse Technologies</strong>.
               </p>
               <div className="mb-4 border border-black/[0.08] bg-surface-container-low p-4">
                 <h4 className="font-semibold text-on-surface text-sm mb-2">Dual Relationship Under Law:</h4>

@@ -116,14 +116,17 @@ export default function Navbar() {
           {/* Logo */}
           <Link
             to="/"
-            className="flex shrink-0 items-center no-underline active:translate-y-px"
-            aria-label="ResidentOne home"
+            className="flex shrink-0 flex-col items-start justify-center gap-0.5 no-underline active:translate-y-px"
+            aria-label="ResidentOne home — a product of Inoverse Technologies"
           >
             <img
-              src="/logo-transparent.png"
+              src="/residentone-logo.png"
               alt="ResidentOne"
-              className="h-8 w-auto object-contain md:h-9"
+              className="h-7 w-auto object-contain md:h-8"
             />
+            <span className="block text-[11px] font-normal leading-tight text-on-surface-variant">
+              by Inoverse Technologies
+            </span>
           </Link>
 
           {/* Desktop Navigation Links: plain text row with an emerald underline for the active page */}

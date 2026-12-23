@@ -20,10 +20,10 @@ import {
 } from "./Illustrations";
 import {
   HandCircle,
-  HandNote,
   HandTick,
   ScribbleUnderline,
   Stamp,
+  StickyNote,
 } from "../../components/PencilNotes";
 
 // Four feature pillars rendered in the deep-dive grid.

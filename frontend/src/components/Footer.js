@@ -91,12 +91,15 @@ export default function Footer() {
               className="inline-flex rounded bg-white px-3 py-2 no-underline"
             >
               <img
-                src="/logo-transparent.png"
+                src="/residentone-logo.png"
                 alt="ResidentOne"
                 className="h-7 w-auto object-contain md:h-8"
               />
             </Link>
-            <p className="mt-5 max-w-md text-body-sm leading-relaxed text-white/60">
+            <p className="mt-3 text-[13px] text-white/55">
+              A product by <strong className="font-semibold text-white/85">Inoverse Technologies</strong>
+            </p>
+            <p className="mt-4 max-w-md text-body-sm leading-relaxed text-white/60">
               Maintenance billing, visitor gate passes and society accounts for Indian housing
               societies.
             </p>
@@ -152,7 +155,8 @@ export default function Footer() {
         {/* Bottom bar: copyright and encryption note */}
         <div className="flex flex-col gap-3 border-t border-white/10 py-6 text-xs text-white/45 sm:flex-row sm:items-center sm:justify-between">
           <p>
-            &copy; {new Date().getFullYear()} ResidentOne Society Management Platform. All rights reserved.
+            &copy; {new Date().getFullYear()} ResidentOne Society Management Platform. A product of
+            Inoverse Technologies. All rights reserved.
           </p>
           <span className="flex items-center gap-1.5">
             <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-emerald-300">

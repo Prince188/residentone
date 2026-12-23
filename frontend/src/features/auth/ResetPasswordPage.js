@@ -300,6 +300,7 @@ export default function ResetPasswordPage() {
         </div>
         <p className="mt-4 text-center text-[11px] leading-relaxed text-on-surface-variant/70">
           Password reset links expire after a short time and can only be used once.
+          ResidentOne is a product of Inoverse Technologies.
         </p>
       </div>
     </div>
