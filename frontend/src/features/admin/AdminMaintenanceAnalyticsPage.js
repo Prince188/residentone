@@ -88,13 +88,17 @@ export default function AdminMaintenanceAnalyticsPage() {
   });
 
   // Safe empty defaults keep charts, summary cards, and tables stable while loading.
-  const data = analyticsQuery.data || {
-    summary: {},
-    bySociety: [],
-    monthlyTrend: [],
-    transactions: [],
-    pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
-  };
+  const data = useMemo(
+    () =>
+      analyticsQuery.data || {
+        summary: {},
+        bySociety: [],
+        monthlyTrend: [],
+        transactions: [],
+        pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+      },
+    [analyticsQuery.data]
+  );
 
   const summary = data.summary || {
     totalAmount: 0,
@@ -109,7 +113,7 @@ export default function AdminMaintenanceAnalyticsPage() {
 
   const bySociety = data.bySociety || [];
   const monthlyTrend = data.monthlyTrend || [];
-  const transactions = data.transactions || [];
+  const transactions = useMemo(() => data.transactions || [], [data]);
   const pagination = data.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 };
 
   // Client-side search across the currently loaded page of receipts (receipt number,

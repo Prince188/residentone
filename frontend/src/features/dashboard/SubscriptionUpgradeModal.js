@@ -59,9 +59,11 @@ export default function SubscriptionUpgradeModal() {
   const registeredPlanMeta =
     AVAILABLE_PLANS.find((p) => p.id === registeredPlanId) || AVAILABLE_PLANS[0];
 
+  const hasActiveSociety = Boolean(activeSociety);
+
   // Set default selection to the next higher tier when modal opens or plan changes
   useEffect(() => {
-    if (isUpgradeModalOpen && activeSociety) {
+    if (isUpgradeModalOpen && hasActiveSociety) {
       setError("");
       setShowCheckoutConfirm(false);
       const nextTier = AVAILABLE_PLANS.find((p) => p.tier > registeredPlanMeta.tier);
@@ -71,7 +73,7 @@ export default function SubscriptionUpgradeModal() {
         setSelectedPlan(registeredPlanMeta.id);
       }
     }
-  }, [isUpgradeModalOpen, activeSociety?.id, registeredPlanMeta.tier]);
+  }, [isUpgradeModalOpen, hasActiveSociety, registeredPlanMeta.tier, registeredPlanMeta.id]);
 
   // Guard: render only for admins of a paid active society when the upgrade modal is open.
   if (!isAdmin || !isUpgradeModalOpen || !activeSociety || !activeSociety.isSubscriptionPaid) {

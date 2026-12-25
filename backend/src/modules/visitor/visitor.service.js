@@ -112,6 +112,46 @@ class VisitorService {
     return [...unitSet];
   }
 
+  async generateUniquePasscode(societyId) {
+    let passcode = generatePasscode();
+    let attempts = 0;
+    while (attempts < 5) {
+      const existing = await Visitor.findOne({
+        societyId,
+        passcode,
+        status: { $in: ["approved", "pending_approval", "inside"] },
+      })
+        .select("_id")
+        .lean();
+      if (!existing) break;
+      passcode = generatePasscode();
+      attempts++;
+    }
+    return passcode;
+  }
+
+  async generateUniqueParcelCode(societyId) {
+    let parcelCode = generateParcelCode();
+    let attempts = 0;
+    while (attempts < 10) {
+      const existing = await Visitor.findOne({
+        societyId,
+        status: "left_at_gate",
+        "parcelDetails.collectedAt": null,
+        $or: [
+          { "parcelDetails.parcelCode": parcelCode },
+          { passcode: parcelCode },
+        ],
+      })
+        .select("_id")
+        .lean();
+      if (!existing) break;
+      parcelCode = generateParcelCode();
+      attempts++;
+    }
+    return parcelCode;
+  }
+
   async createPreApproval(societyId, userId, membership, data) {
     const targetUnitId = String(data.unitId).trim();
     const myUnitIds = await this.getMyUnitIds(membership);
@@ -127,19 +167,7 @@ class VisitorService {
 
     if (!unit) throw new AppError("House not found in this society", 404);
 
-    let passcode = generatePasscode();
-    // Ensure passcode is unique among active visitors for this society
-    let attempts = 0;
-    while (attempts < 5) {
-      const existing = await Visitor.findOne({
-        societyId,
-        passcode,
-        status: { $in: ["approved", "pending_approval", "inside"] },
-      });
-      if (!existing) break;
-      passcode = generatePasscode();
-      attempts++;
-    }
+    const passcode = await this.generateUniquePasscode(societyId);
 
     const validFrom = data.validFrom ? new Date(data.validFrom) : new Date();
     let validUntil;
@@ -202,6 +230,23 @@ class VisitorService {
     return populated;
   }
 
+  async getUnitTargetUserIds(societyId, unitId, hostUserId = null) {
+    const unitMemberships = await Membership.find({
+      societyId,
+      units: unitId,
+      status: "active",
+    })
+      .select("userId")
+      .lean();
+
+    const targetUserIds = new Set();
+    if (hostUserId) targetUserIds.add(String(hostUserId));
+    unitMemberships.forEach((m) => {
+      if (m.userId) targetUserIds.add(String(m.userId));
+    });
+    return [...targetUserIds];
+  }
+
   async createWalkIn(societyId, guardUserId, membership, data) {
     const canManage = await this.canManageVisitors(societyId, membership, guardUserId);
     if (!canManage) {
@@ -221,7 +266,7 @@ class VisitorService {
       throw new AppError("This house is currently vacant. Cannot assign a visitor without a resident.", 400);
     }
 
-    const passcode = generatePasscode();
+    const passcode = await this.generateUniquePasscode(societyId);
     const validFrom = new Date();
     const validUntil = new Date(validFrom.getTime() + 4 * 60 * 60 * 1000); // 4 hours validity
 
@@ -262,17 +307,7 @@ class VisitorService {
       .lean();
 
     // Find all residents/family members attached to this specific house
-    const unitMemberships = await Membership.find({
-      societyId,
-      units: targetUnitId,
-      status: "active",
-    }).select("userId").lean();
-
-    const targetUserIds = new Set();
-    if (hostUserId) targetUserIds.add(String(hostUserId));
-    unitMemberships.forEach((m) => {
-      if (m.userId) targetUserIds.add(String(m.userId));
-    });
+    const targetUserIds = await this.getUnitTargetUserIds(societyId, targetUnitId, hostUserId);
 
     // Targeted socket emission ONLY to residents of this specific house
     try {
@@ -309,42 +344,62 @@ class VisitorService {
   }
 
   async respondApproval(societyId, visitorId, residentUserId, membership, action) {
-    const visitor = await Visitor.findOne({ _id: visitorId, societyId });
-    if (!visitor) throw new AppError("Visitor request not found", 404);
+    const existing = await Visitor.findOne({ _id: visitorId, societyId });
+    if (!existing) throw new AppError("Visitor request not found", 404);
 
     const myUnitIds = await this.getMyUnitIds(membership, residentUserId, societyId);
-    const isHost = String(visitor.hostUserId) === String(residentUserId);
-    const isUnitResident = myUnitIds.includes(String(visitor.unitId));
+    const isHost = String(existing.hostUserId) === String(residentUserId);
+    const isUnitResident = myUnitIds.includes(String(existing.unitId));
 
     if (!isHost && !isUnitResident) {
       throw new AppError("Only a resident of this house can approve/deny visitors", 403);
     }
 
+    if (existing.status !== "pending_approval") {
+      throw new AppError(
+        `This visitor request has already been ${existing.status.replace(/_/g, " ")}`,
+        409
+      );
+    }
+
     const normAction = String(action || "").toLowerCase().trim();
+    const updateFields = { approvedBy: residentUserId };
+
     if (normAction === "approve" || normAction === "approved") {
-      if (visitor.passType === "walk_in") {
-        visitor.status = "inside";
-        visitor.checkInTime = new Date();
-      } else {
-        visitor.status = "approved";
-      }
-      visitor.approvedBy = residentUserId;
-    } else if (normAction === "reject" || normAction === "rejected" || normAction === "deny" || normAction === "denied") {
-      visitor.status = "rejected";
+      // Keep walk-in in 'approved' until the guard confirms physical entry at the gate
+      updateFields.status = "approved";
+    } else if (
+      normAction === "reject" ||
+      normAction === "rejected" ||
+      normAction === "deny" ||
+      normAction === "denied"
+    ) {
+      updateFields.status = "rejected";
     } else if (normAction === "leave_at_gate" || normAction === "gate") {
-      visitor.status = "left_at_gate";
-      if (!visitor.parcelDetails?.parcelCode) {
-        visitor.parcelDetails = {
+      updateFields.status = "left_at_gate";
+      if (!existing.parcelDetails?.parcelCode) {
+        const parcelCode = await this.generateUniqueParcelCode(societyId);
+        updateFields.parcelDetails = {
           isParcel: true,
-          parcelCode: generateParcelCode(),
+          parcelCode,
           collectedAt: null,
+          collectedBy: null,
         };
       }
     } else {
       throw new AppError("Invalid approval action", 400);
     }
 
-    await visitor.save();
+    // Atomic status transition prevents concurrent residents from overwriting each other
+    const visitor = await Visitor.findOneAndUpdate(
+      { _id: visitorId, societyId, status: "pending_approval" },
+      { $set: updateFields },
+      { new: true }
+    );
+
+    if (!visitor) {
+      throw new AppError("This visitor request was already handled by another resident or guard", 409);
+    }
 
     const populated = await Visitor.findById(visitor._id)
       .populate("unitId", "label doorNo block floor")
@@ -352,6 +407,12 @@ class VisitorService {
       .populate("approvedBy", "name")
       .populate("checkedInBy", "name")
       .lean();
+
+    const targetUserIds = await this.getUnitTargetUserIds(
+      societyId,
+      String(visitor.unitId),
+      visitor.hostUserId
+    );
 
     // Broadcast real-time response to Gate Guards & Residents
     try {
@@ -363,17 +424,43 @@ class VisitorService {
           ? String(visitor.checkedInBy._id || visitor.checkedInBy)
           : null;
         if (guardId) {
-          // Direct modal popup alert ONLY to the specific guard who logged the walk-in
           emitToUser(guardId, "visitor:walkin_approved", societyPayload);
         } else {
-          // Fallback if no specific guard ID was recorded
           emitToSociety(societyId, "visitor:walkin_approved", societyPayload);
         }
       }
-      if (visitor.hostUserId) {
-        emitToUser(String(visitor.hostUserId), "visitor:approval_response", populated);
-      }
+      targetUserIds.forEach((uid) => {
+        emitToUser(uid, "visitor:approval_response", populated);
+        if (visitor.status === "left_at_gate") {
+          emitToUser(uid, "parcel:new", populated);
+        }
+      });
     } catch (_) {}
+
+    // Notify all house residents with the 4-digit Pickup PIN when left at gate
+    if (visitor.status === "left_at_gate") {
+      try {
+        const parcelCode = populated.parcelDetails?.parcelCode || populated.passcode;
+        const label = populated.company || populated.name || "Delivery";
+        for (const uid of targetUserIds) {
+          await notificationService.createNotification({
+            societyId,
+            userId: uid,
+            type: "visitor",
+            title: `📦 ${label} Left at Gate`,
+            message: `Package left at the security desk for House ${populated.unitId?.label || ""}. Show Pickup PIN [ ${parcelCode} ] to collect.`,
+            link: "/visitors",
+            metadata: {
+              visitorId: String(populated._id),
+              parcelId: String(populated._id),
+              parcelCode,
+              status: "left_at_gate",
+              company: populated.company,
+            },
+          });
+        }
+      } catch (_) {}
+    }
 
     return populated;
   }
@@ -531,11 +618,53 @@ class VisitorService {
     return guardSafePopulated;
   }
 
+  async resendWalkInRing(societyId, guardUserId, membership, visitorId) {
+    const canManage = await this.canManageVisitors(societyId, membership, guardUserId);
+    if (!canManage) {
+      throw new AppError("Only security guards or society admins can re-ring residents", 403);
+    }
+
+    const visitor = await Visitor.findOne({ _id: visitorId, societyId });
+    if (!visitor) throw new AppError("Visitor request not found", 404);
+
+    if (visitor.status !== "pending_approval") {
+      throw new AppError(
+        `Cannot re-ring because this request is already '${visitor.status}'`,
+        400
+      );
+    }
+
+    const populated = await Visitor.findById(visitor._id)
+      .populate("unitId", "label doorNo block floor")
+      .populate("hostUserId", "name phone")
+      .populate("societyId", "name address city")
+      .populate("checkedInBy", "name")
+      .lean();
+
+    const targetUnitId = String(visitor.unitId);
+    const targetUserIds = await this.getUnitTargetUserIds(
+      societyId,
+      targetUnitId,
+      visitor.hostUserId
+    );
+
+    try {
+      targetUserIds.forEach((uid) => {
+        emitToUser(uid, "visitor:approval_request", populated);
+      });
+    } catch (_) {}
+
+    return {
+      visitor: redactVisitorPasscode(populated),
+      targetUserIds,
+    };
+  }
+
   async cancelPass(societyId, userId, membership, visitorId) {
     const visitor = await Visitor.findOne({ _id: visitorId, societyId });
     if (!visitor) throw new AppError("Visitor pass not found", 404);
 
-    const canManage = await this.canManageVisitors(societyId, membership);
+    const canManage = await this.canManageVisitors(societyId, membership, userId);
     const isHost = String(visitor.hostUserId) === String(userId);
 
     if (!canManage && !isHost) {
@@ -546,8 +675,30 @@ class VisitorService {
       throw new AppError("Cannot cancel pass for a visitor currently inside the society", 400);
     }
 
+    const wasPending = visitor.status === "pending_approval";
     visitor.status = "expired";
     await visitor.save();
+
+    try {
+      const populated = await Visitor.findById(visitor._id)
+        .populate("unitId", "label doorNo block floor")
+        .populate("hostUserId", "name phone")
+        .populate("checkedInBy", "name")
+        .lean();
+      const societyPayload = redactVisitorPasscode(populated);
+      emitToSociety(societyId, "visitor:change", societyPayload);
+      if (wasPending) {
+        emitToSociety(societyId, "visitor:approval_response", societyPayload);
+        const targetUserIds = await this.getUnitTargetUserIds(
+          societyId,
+          String(visitor.unitId),
+          visitor.hostUserId
+        );
+        targetUserIds.forEach((uid) => {
+          emitToUser(uid, "visitor:approval_response", societyPayload);
+        });
+      }
+    } catch (_) {}
 
     return { message: "Pass cancelled successfully" };
   }
@@ -650,8 +801,8 @@ class VisitorService {
   }
 
   async getStats(societyId, userId, membership) {
-    const canManage = await this.canManageVisitors(societyId, membership);
-    const myUnitIds = await this.getMyUnitIds(membership);
+    const canManage = await this.canManageVisitors(societyId, membership, userId);
+    const myUnitIds = await this.getMyUnitIds(membership, userId, societyId);
 
     const baseFilter = { societyId };
     if (!canManage) {
@@ -763,7 +914,7 @@ class VisitorService {
       throw new AppError("No resident registered to this house. Please assign an owner/tenant first.", 400);
     }
 
-    const parcelCode = generateParcelCode();
+    const parcelCode = await this.generateUniqueParcelCode(societyId);
     const validUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days storage
 
     const parcel = await Visitor.create({
@@ -811,17 +962,7 @@ class VisitorService {
       .lean();
 
     // Find all residents of this house
-    const unitMemberships = await Membership.find({
-      societyId,
-      units: targetUnitId,
-      status: "active",
-    }).select("userId").lean();
-
-    const targetUserIds = new Set();
-    if (hostUserId) targetUserIds.add(String(hostUserId));
-    unitMemberships.forEach((m) => {
-      if (m.userId) targetUserIds.add(String(m.userId));
-    });
+    const targetUserIds = await this.getUnitTargetUserIds(societyId, targetUnitId, hostUserId);
 
     // Broadcast real-time socket events (residents get PIN; society room gets redacted payload)
     try {
@@ -863,7 +1004,7 @@ class VisitorService {
    * Get parcels at gate (guards see all active in society; residents/admins on personal dashboard see only their own flat's packages)
    */
   async getParcels(societyId, userId, membership, params = {}) {
-    const canManage = await this.canManageVisitors(societyId, membership);
+    const canManage = await this.canManageVisitors(societyId, membership, userId);
     const myUnitIds = await this.getMyUnitIds(membership, userId, societyId);
 
     const conditions = [{ societyId }];

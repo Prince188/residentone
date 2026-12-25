@@ -16,7 +16,7 @@
  *   3. Open the dispatch modal for paid referrals to record gift & courier info.
  *   4. Open Program Settings modal to change discount type, value, or active flag.
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   getAdminReferrals,
   dispatchReferralGift,
@@ -46,7 +46,7 @@ export default function AdminReferralsPage() {
   // Fetch paginated referral records and summary counts whenever filters,
   // search text, or page index change. Falls back to null on error so empty
   // state cards render cleanly without crashing the table.
-  const fetchReferrals = async () => {
+  const fetchReferrals = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getAdminReferrals({
@@ -62,11 +62,11 @@ export default function AdminReferralsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, search, giftStatusFilter, statusFilter]);
 
   // Load global referral program configuration (discount type, value, and
   // whether the program is currently enabled) once on mount.
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     try {
       const res = await getReferralSettings();
       if (res.data?.data) {
@@ -75,15 +75,15 @@ export default function AdminReferralsPage() {
     } catch (err) {
       console.error("Failed to load settings:", err);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchReferrals();
-  }, [page, search, giftStatusFilter, statusFilter]);
+  }, [fetchReferrals]);
 
   useEffect(() => {
     fetchSettings();
-  }, []);
+  }, [fetchSettings]);
 
   // Persist gift fulfillment details and courier tracking notes for a paid
   // referral, then reset modal state and reload the table so KPI counts and

@@ -14,7 +14,6 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveMembership } from "../../stores/society.store";
 import {
-  STATUS_UI,
   extractApiError,
   formatAmount,
   formatDate,

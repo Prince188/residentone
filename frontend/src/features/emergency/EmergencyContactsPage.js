@@ -116,24 +116,42 @@ export default function EmergencyContactsPage() {
   // Local state for the guard/admin incident resolution modal and its optional note.
   const [resolvingIncident, setResolvingIncident] = useState(null);
   const [resolutionNote, setResolutionNote] = useState("");
-  const [isFalseAlarm, setIsFalseAlarm] = useState(false);
 
   // Tracks remaining seconds before a user's active SOS auto-cancels (120s window).
   const [sosCountdown, setSosCountdown] = useState(120);
+
+  // Marks an active SOS incident as resolved (safe, false alarm, or auto-cancelled)
+  // and invalidates active SOS queries to dismiss the banner/incident row.
+  const resolveSosMutation = useMutation({
+    mutationFn: ({ id, note, falseAlarm }) =>
+      resolveSOS(id, { resolutionNote: note, isFalseAlarm: falseAlarm }),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["my-active-sos"]);
+      queryClient.invalidateQueries(["active-sos-list"]);
+      setResolvingIncident(null);
+      setResolutionNote("");
+      setStatusMsg("Emergency incident marked as resolved.");
+      setTimeout(() => setStatusMsg(""), 3500);
+    },
+    onError: (err) => {
+      setErrorMsg(err?.response?.data?.message || "Failed to resolve incident.");
+      setTimeout(() => setErrorMsg(""), 4000);
+    },
+  });
+
+  const activeSosId = myActiveSos?._id || myActiveSos?.id;
+  const activeSosTriggeredAt = myActiveSos?.triggeredAt || myActiveSos?.createdAt || null;
 
   // Drives the 1-second countdown derived from the server's `triggeredAt` timestamp.
   // Resets to 120s when no personal SOS is active, and triggers an automatic
   // cancellation mutation once the remaining time hits zero.
   useEffect(() => {
-    const activeId = myActiveSos?._id || myActiveSos?.id;
-    if (!activeId) {
+    if (!activeSosId) {
       setSosCountdown(120);
       return;
     }
 
-    const triggeredTime = new Date(
-      myActiveSos.triggeredAt || myActiveSos.createdAt || Date.now()
-    ).getTime();
+    const triggeredTime = new Date(activeSosTriggeredAt || Date.now()).getTime();
 
     const updateTimer = () => {
       const elapsed = Math.floor((Date.now() - triggeredTime) / 1000);
@@ -143,7 +161,7 @@ export default function EmergencyContactsPage() {
       if (remaining <= 0) {
         // Auto-cancel after 2 minutes of inactivity
         resolveSosMutation.mutate({
-          id: activeId,
+          id: activeSosId,
           note: "Alarm cancelled automatically after 2 minutes",
           falseAlarm: false,
         });
@@ -153,7 +171,7 @@ export default function EmergencyContactsPage() {
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [myActiveSos?._id || myActiveSos?.id, resolveSosMutation]);
+  }, [activeSosId, activeSosTriggeredAt, resolveSosMutation]);
 
   // Persists custom overrides for the three dedicated society helpline numbers.
   // Updates both the React Query cache and the Zustand society store so other
@@ -201,25 +219,6 @@ export default function EmergencyContactsPage() {
     },
     onError: (err) => {
       setErrorMsg(err?.response?.data?.message || "Failed to trigger SOS alert.");
-      setTimeout(() => setErrorMsg(""), 4000);
-    },
-  });
-
-  // Marks an active SOS incident as resolved (safe, false alarm, or auto-cancelled)
-  // and invalidates active SOS queries to dismiss the banner/incident row.
-  const resolveSosMutation = useMutation({
-    mutationFn: ({ id, note, falseAlarm }) =>
-      resolveSOS(id, { resolutionNote: note, isFalseAlarm: falseAlarm }),
-    onSuccess: () => {
-      queryClient.invalidateQueries(["my-active-sos"]);
-      queryClient.invalidateQueries(["active-sos-list"]);
-      setResolvingIncident(null);
-      setResolutionNote("");
-      setStatusMsg("Emergency incident marked as resolved.");
-      setTimeout(() => setStatusMsg(""), 3500);
-    },
-    onError: (err) => {
-      setErrorMsg(err?.response?.data?.message || "Failed to resolve incident.");
       setTimeout(() => setErrorMsg(""), 4000);
     },
   });

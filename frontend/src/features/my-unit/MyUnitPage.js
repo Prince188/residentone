@@ -36,7 +36,7 @@ export default function MyUnitPage() {
   // Tracks which unit is currently opened in the house management modal (null when closed).
   const [selectedHouseId, setSelectedHouseId] = useState(null);
 
-  const units = activeMembership?.units || [];
+  const units = useMemo(() => activeMembership?.units || [], [activeMembership]);
 
   // Fetch all house cards for the active society so the user's linked units can be
   // enriched with wing, floor, assignment, and vehicle metadata.

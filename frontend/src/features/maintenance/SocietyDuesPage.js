@@ -31,7 +31,7 @@ import {
   periodLabel,
 } from "../../lib/maintenance";
 import api from "../../lib/api";
-import { hasPermission, isPureWingAdmin, getMembershipRoles } from "../../lib/permissions";
+import { hasPermission, isPureWingAdmin } from "../../lib/permissions";
 import HouseCard from "../../components/cards/HouseCard";
 
 /**
@@ -557,15 +557,13 @@ export default function SocietyDuesPage() {
   const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
   const [toast, setToast] = useState("");
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [selectedCycleId, setSelectedCycleId] = useState(
     searchParams.get("period")
   );
 
-  const roles = getMembershipRoles(activeMembership);
-  const isSocietyAdmin = roles.includes("society_admin") || roles.includes("super_admin");
   const isPureWing = isPureWingAdmin(activeMembership);
-  const assignedWings = activeMembership?.assignedWings || [];
+  const assignedWings = useMemo(() => activeMembership?.assignedWings || [], [activeMembership]);
 
   // Query param wing or default
   const paramWing = searchParams.get("wing") || (isPureWing && assignedWings.length ? assignedWings[0] : "");

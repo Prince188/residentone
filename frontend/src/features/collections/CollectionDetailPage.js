@@ -288,8 +288,8 @@ export default function CollectionDetailPage() {
 
   const collection = collectionQuery.data;
   const units = useMemo(() => (isAdmin ? (unitsQuery.data?.items || []) : (myQuery.data || [])), [isAdmin, unitsQuery.data, myQuery.data]);
-  const counts = unitsQuery.data?.counts || { all: 0, paid: 0, pending: 0 };
-  const latestStats = unitsQuery.data?.stats || {};
+  const counts = useMemo(() => unitsQuery.data?.counts || { all: 0, paid: 0, pending: 0 }, [unitsQuery.data]);
+  const latestStats = useMemo(() => unitsQuery.data?.stats || {}, [unitsQuery.data]);
   const pagination = unitsQuery.data?.pagination || { page: 1, totalPages: 1, totalCount: 0 };
 
   // Reconcile progress metrics across `collection` and `latestStats` because field

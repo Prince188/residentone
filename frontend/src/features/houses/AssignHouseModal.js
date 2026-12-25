@@ -299,7 +299,6 @@ export default function AssignHouseModal({ house, onClose, onEditHouse, onDelete
     !pickedUser && isSearching && matches.length > 0 && !searchQuery.isFetching;
   const digitsTyped = phone.replace(/\D/g, "");
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const canSubmitStep1 = name.trim().length > 0 && digitsTyped.length >= 10 && emailValid;
 
   // Invalidate directory cards and society summaries after any assignment/removal change.
   const invalidate = () => {

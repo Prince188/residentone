@@ -27,7 +27,7 @@ import {
   formatDate,
   periodLabel,
 } from "../../lib/maintenance";
-import useSocietyStore, { selectActiveMembership, selectActiveSociety } from "../../stores/society.store";
+import useSocietyStore, { selectActiveMembership } from "../../stores/society.store";
 import { hasPermission } from "../../lib/permissions";
 import { openCashfreeCheckout } from "../../lib/cashfree";
 

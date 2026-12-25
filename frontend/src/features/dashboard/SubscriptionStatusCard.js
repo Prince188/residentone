@@ -17,7 +17,7 @@
  * - `BILLING_DURATIONS`, `calculateSubscriptionAmount`, `INCLUDED_FEATURES`, `AVAILABLE_PLANS`
  * - `getSubscriptionRenewalMeta(society)` helper reused by DashboardPage and SubscriptionUpgradeModal.
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveSociety } from "../../stores/society.store";
 import api from "../../lib/api";
@@ -116,10 +116,6 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
   const [successMsg, setSuccessMsg] = useState("");
   const [selectedCycle, setSelectedCycle] = useState("yearly");
   const [showPayModal, setShowPayModal] = useState(false);
-  const [editingUnits, setEditingUnits] = useState(false);
-  const [tempUnits, setTempUnits] = useState(1);
-  const [unitSaveLoading, setUnitSaveLoading] = useState(false);
-  const [unitSaveError, setUnitSaveError] = useState("");
 
   // Coupon state
   const [couponInput, setCouponInput] = useState("");
@@ -127,19 +123,19 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState("");
 
-  // Sync selected billing cycle and unit count whenever the active society changes.
+  // Sync selected billing cycle whenever the active society changes.
   useEffect(() => {
     if (activeSociety?.subscriptionBilling) {
       setSelectedCycle(normalizeBillingCycle(activeSociety.subscriptionBilling));
     }
-    if (activeSociety?.totalUnits) {
-      setTempUnits(activeSociety.totalUnits);
-    }
-  }, [activeSociety?.id, activeSociety?.subscriptionBilling, activeSociety?.totalUnits]);
+  }, [activeSociety?.id, activeSociety?.subscriptionBilling]);
 
-  // Clear any applied coupon when switching billing cycles so discounts stay consistent.
+  // Clear any applied coupon when the billing cycle actually changes (not when a
+  // coupon is applied), tracked via a ref so the effect doesn't re-clear on apply.
+  const prevSelectedCycleRef = useRef(selectedCycle);
   useEffect(() => {
-    if (appliedCoupon) {
+    if (prevSelectedCycleRef.current !== selectedCycle) {
+      prevSelectedCycleRef.current = selectedCycle;
       setAppliedCoupon(null);
       setCouponError("");
     }
@@ -192,27 +188,6 @@ export default function SubscriptionStatusCard({ isAdmin = false }) {
     setAppliedCoupon(null);
     setCouponInput("");
     setCouponError("");
-  };
-
-  // Persists an updated unit count for the society (currently unused in the modal JSX).
-  const handleSaveUnits = async () => {
-    const val = parseInt(tempUnits, 10);
-    if (!val || val < 1) {
-      setUnitSaveError("Please enter a valid unit count (min 1).");
-      return;
-    }
-    setUnitSaveLoading(true);
-    setUnitSaveError("");
-    try {
-      await api.patch("/societies/me", { totalUnits: val });
-      await loadMySocieties();
-      queryClient.invalidateQueries();
-      setEditingUnits(false);
-    } catch (err) {
-      setUnitSaveError(extractApiError(err, "Failed to update total units"));
-    } finally {
-      setUnitSaveLoading(false);
-    }
   };
 
   // Handles both instant demo activation and live Cashfree checkout.

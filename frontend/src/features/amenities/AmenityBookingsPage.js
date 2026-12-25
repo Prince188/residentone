@@ -119,7 +119,7 @@ export default function AmenityBookingsPage() {
   });
 
   const amenities = amenitiesQuery.data || [];
-  const bookings = bookingsQuery.data || [];
+  const bookings = useMemo(() => bookingsQuery.data || [], [bookingsQuery.data]);
 
   // Client-side substring filter over amenity name, resident, phone, unit,
   // receipt number, and slot string on top of the server-filtered dataset.

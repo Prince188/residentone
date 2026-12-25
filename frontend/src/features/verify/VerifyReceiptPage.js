@@ -15,7 +15,7 @@
  * - Displays distinct states for authentic, voided/reversed, wrong-society,
  *   and not-found receipts.
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import useSocietyStore, { selectActiveSociety } from "../../stores/society.store";
 import {
@@ -36,6 +36,47 @@ export default function VerifyReceiptPage() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
+  // Extract any QR token/receipt code from the input URL or text and validate it
+  // against the backend, mapping HTTP/error codes into specific alert banners.
+  const performVerification = useCallback(
+    async (rawInput) => {
+      if (!rawInput.trim()) return;
+      setLoading(true);
+      setError(null);
+      setResult(null);
+
+      const parsed = parseQrPayload(rawInput);
+      const tokenToVerify = parsed.token || rawInput.trim();
+
+      try {
+        const data = await verifyReceiptToken(tokenToVerify, societyId);
+        setResult(data);
+      } catch (err) {
+        const status = err?.response?.status;
+        const data = err?.response?.data;
+        if (status === 403 || data?.error?.code === "WRONG_SOCIETY" || data?.code === "WRONG_SOCIETY") {
+          setError({
+            code: "WRONG_SOCIETY",
+            message: data?.error?.message || data?.message || "Wrong Receipt: This receipt was issued by a different society.",
+          });
+        } else if (status === 404 || data?.error?.code === "NOT_FOUND") {
+          setError({
+            code: "NOT_FOUND",
+            message: "Receipt not found in database. Please check the receipt number or QR code.",
+          });
+        } else {
+          setError({
+            code: "ERROR",
+            message: extractApiError(err, "Failed to verify receipt authenticity. Invalid token."),
+          });
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [societyId]
+  );
+
   // Auto verify if query param ?t= or ?token= is in URL
   useEffect(() => {
     const queryToken = searchParams.get("t") || searchParams.get("token");
@@ -43,45 +84,7 @@ export default function VerifyReceiptPage() {
       setInputVal(queryToken);
       performVerification(queryToken);
     }
-  }, [searchParams]);
-
-  // Extract any QR token/receipt code from the input URL or text and validate it
-  // against the backend, mapping HTTP/error codes into specific alert banners.
-  const performVerification = async (rawInput) => {
-    if (!rawInput.trim()) return;
-    setLoading(true);
-    setError(null);
-    setResult(null);
-
-    const parsed = parseQrPayload(rawInput);
-    const tokenToVerify = parsed.token || rawInput.trim();
-
-    try {
-      const data = await verifyReceiptToken(tokenToVerify, societyId);
-      setResult(data);
-    } catch (err) {
-      const status = err?.response?.status;
-      const data = err?.response?.data;
-      if (status === 403 || data?.error?.code === "WRONG_SOCIETY" || data?.code === "WRONG_SOCIETY") {
-        setError({
-          code: "WRONG_SOCIETY",
-          message: data?.error?.message || data?.message || "Wrong Receipt: This receipt was issued by a different society.",
-        });
-      } else if (status === 404 || data?.error?.code === "NOT_FOUND") {
-        setError({
-          code: "NOT_FOUND",
-          message: "Receipt not found in database. Please check the receipt number or QR code.",
-        });
-      } else {
-        setError({
-          code: "ERROR",
-          message: extractApiError(err, "Failed to verify receipt authenticity. Invalid token."),
-        });
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [searchParams, performVerification]);
 
   // Submit handler for manual receipt number or pasted QR token lookups.
   const handleFormSubmit = (e) => {

@@ -41,7 +41,13 @@ export default function SocietyWalletPage() {
 
   // Normalize numeric summary fields and default arrays so UI math stays safe on empty responses.
   const wallet = walletSummary?.wallet || {};
-  const transactions = Array.isArray(walletSummary?.recentTransactions) ? walletSummary.recentTransactions : [];
+  const transactions = useMemo(
+    () =>
+      Array.isArray(walletSummary?.recentTransactions)
+        ? walletSummary.recentTransactions
+        : [],
+    [walletSummary]
+  );
   const eventSummaries = Array.isArray(walletSummary?.eventSummaries) ? walletSummary.eventSummaries : [];
 
   const netBalance = Number(wallet.netBalance || 0);

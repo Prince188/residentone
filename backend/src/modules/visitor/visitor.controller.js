@@ -29,17 +29,23 @@ class VisitorController {
       );
       try {
         const { pushNotificationService } = require("../../shared/services/pushNotification.service");
-        const { Unit } = require("../unit/unit.model");
-        const targetUnitId = result?.unitId || req.body?.unitId;
+        const targetUnitId = String(result?.unitId?._id || result?.unitId || req.body?.unitId || "");
         if (targetUnitId) {
-          const unitDoc = await Unit.findById(targetUnitId).select("ownerId tenantId label").lean();
-          const recipientUserIds = [unitDoc?.ownerId, unitDoc?.tenantId].filter(Boolean).map(String);
-          pushNotificationService.sendPushToUsers({
-            userIds: recipientUserIds,
-            title: "🚪 Visitor Arrival at Gate",
-            body: `${req.body.name || 'Visitor'} (${req.body.category || 'Guest'}) at gate for House ${unitDoc?.label || 'your unit'}.`,
-            data: { screen: "Visitors" },
-          });
+          const recipientUserIds = await visitorService.getUnitTargetUserIds(
+            req.societyId,
+            targetUnitId,
+            result?.hostUserId?._id || result?.hostUserId
+          );
+          const categoryLabel = req.body.visitorType || result?.visitorType || "guest";
+          const unitLabel = result?.unitId?.label || "your unit";
+          if (recipientUserIds.length > 0) {
+            pushNotificationService.sendPushToUsers({
+              userIds: recipientUserIds,
+              title: "🚪 Visitor Arrival at Gate",
+              body: `${req.body.name || "Visitor"} (${categoryLabel}) at gate for House ${unitLabel}.`,
+              data: { screen: "Visitors", tab: "pending" },
+            });
+          }
         }
       } catch (_) {}
       res.status(201).json({
@@ -61,10 +67,61 @@ class VisitorController {
         req.membership,
         req.body.action
       );
+      if (result?.status === "left_at_gate") {
+        try {
+          const { pushNotificationService } = require("../../shared/services/pushNotification.service");
+          const targetUnitId = String(result?.unitId?._id || result?.unitId || "");
+          const parcelCode = result?.parcelDetails?.parcelCode || result?.passcode;
+          if (targetUnitId && parcelCode) {
+            const recipientUserIds = await visitorService.getUnitTargetUserIds(
+              req.societyId,
+              targetUnitId,
+              result?.hostUserId?._id || result?.hostUserId
+            );
+            if (recipientUserIds.length > 0) {
+              pushNotificationService.sendPushToUsers({
+                userIds: recipientUserIds,
+                title: "📦 Package Left at Gate",
+                body: `${result.company || result.name || "Delivery"} left at gate for House ${result.unitId?.label || "your unit"}. Pickup PIN: ${parcelCode}`,
+                data: { screen: "Visitors", tab: "parcels" },
+              });
+            }
+          }
+        } catch (_) {}
+      }
       res.status(200).json({
         success: true,
         message: `Visitor status updated to ${req.body.action}`,
         data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async resendWalkInRing(req, res, next) {
+    try {
+      const { visitor, targetUserIds } = await visitorService.resendWalkInRing(
+        req.societyId,
+        req.userId,
+        req.membership,
+        req.params.id
+      );
+      try {
+        const { pushNotificationService } = require("../../shared/services/pushNotification.service");
+        if (targetUserIds.length > 0) {
+          pushNotificationService.sendPushToUsers({
+            userIds: targetUserIds,
+            title: "🚪 Reminder: Visitor Waiting at Gate",
+            body: `${visitor.name || "Visitor"} is still waiting at the gate for House ${visitor.unitId?.label || "your unit"}.`,
+            data: { screen: "Visitors", tab: "pending" },
+          });
+        }
+      } catch (_) {}
+      res.status(200).json({
+        success: true,
+        message: "Intercom reminder sent to resident",
+        data: visitor,
       });
     } catch (err) {
       next(err);
@@ -216,17 +273,22 @@ class VisitorController {
       const parcelCode = result?.parcelDetails?.parcelCode || result?.passcode;
       try {
         const { pushNotificationService } = require("../../shared/services/pushNotification.service");
-        const { Unit } = require("../unit/unit.model");
-        const targetUnitId = result?.unitId?._id || result?.unitId || req.body?.unitId;
+        const targetUnitId = String(result?.unitId?._id || result?.unitId || req.body?.unitId || "");
         if (targetUnitId) {
-          const unitDoc = await Unit.findById(targetUnitId).select("ownerId tenantId label").lean();
-          const recipientUserIds = [unitDoc?.ownerId, unitDoc?.tenantId].filter(Boolean).map(String);
-          pushNotificationService.sendPushToUsers({
-            userIds: recipientUserIds,
-            title: "📦 Parcel Received at Gate",
-            body: `Courier parcel (${req.body.courierName || req.body.company || 'Delivery'}) received at Security Desk for House ${unitDoc?.label || 'your unit'}. Code: ${parcelCode || result.pickupCode || 'Available'}`,
-            data: { screen: "GateParcel" },
-          });
+          const recipientUserIds = await visitorService.getUnitTargetUserIds(
+            req.societyId,
+            targetUnitId,
+            result?.hostUserId?._id || result?.hostUserId
+          );
+          const unitLabel = result?.unitId?.label || "your unit";
+          if (recipientUserIds.length > 0) {
+            pushNotificationService.sendPushToUsers({
+              userIds: recipientUserIds,
+              title: "📦 Parcel Received at Gate",
+              body: `Courier parcel (${req.body.courierName || req.body.company || "Delivery"}) received at Security Desk for House ${unitLabel}. Code: ${parcelCode || result.pickupCode || "Available"}`,
+              data: { screen: "Visitors", tab: "parcels" },
+            });
+          }
         }
       } catch (_) {}
       res.status(201).json({

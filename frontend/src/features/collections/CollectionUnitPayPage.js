@@ -28,7 +28,6 @@ import {
   extractApiError,
   formatAmount,
   formatDate,
-  STATUS_UI,
 } from "../../lib/collections";
 import useSocietyStore, { selectActiveSociety, selectActiveMembership } from "../../stores/society.store";
 import api from "../../lib/api";

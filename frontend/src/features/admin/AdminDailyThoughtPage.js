@@ -15,7 +15,7 @@
  *   custom quotes with live mobile card preview, and browse/search/CRUD/reset the full
  *   paginated rotation library.
  */
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   getAdminAppConfig,
   updateDailyThought,
@@ -97,7 +97,7 @@ export default function AdminDailyThoughtPage() {
 
   // Synchronizes local form/mode state from the server's `dailyThought` object.
   // Falls back to auto-rotation defaults if the config object is empty or missing.
-  const applyThoughtConfig = (thoughtData) => {
+  const applyThoughtConfig = useCallback((thoughtData) => {
     const resolved = thoughtData || {
       enabled: true,
       mode: "auto",
@@ -113,10 +113,10 @@ export default function AdminDailyThoughtPage() {
     setText(resolved.text || "");
     setAuthor(resolved.author || "");
     setOverrideScope(resolved.overrideUntilDate ? "today" : "indefinite");
-  };
+  }, []);
 
   // Loads the current daily thought settings and full rotation library from `/app-config`.
-  const fetchConfig = async () => {
+  const fetchConfig = useCallback(async () => {
     setLoading(true);
     setErrorMessage("");
     try {
@@ -128,11 +128,11 @@ export default function AdminDailyThoughtPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [applyThoughtConfig]);
 
   useEffect(() => {
     fetchConfig();
-  }, []);
+  }, [fetchConfig]);
 
   // Persists the visibility toggle, rotation mode, and optional custom override.
   // In `"today"` scope, `overrideUntilDate` is set to the server-provided `dateKey` so the
@@ -368,7 +368,10 @@ export default function AdminDailyThoughtPage() {
   };
 
   // Derive 1-based day indicators for highlighting today's and tomorrow's rotation slots.
-  const library = Array.isArray(config?.library) ? config.library : [];
+  const library = useMemo(
+    () => (Array.isArray(config?.library) ? config.library : []),
+    [config]
+  );
   const todayDayNumber =
     typeof config?.todayIndex === "number" ? config.todayIndex + 1 : null;
   const tomorrowDayNumber =

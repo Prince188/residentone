@@ -109,15 +109,19 @@ export default function AdminCollectionsAnalyticsPage() {
   });
 
   // Safe empty defaults keep charts, summary cards, and tables stable while loading.
-  const data = analyticsQuery.data || {
-    summary: {},
-    byCollection: [],
-    bySociety: [],
-    monthlyTrend: [],
-    transactions: [],
-    allCollections: [],
-    pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
-  };
+  const data = useMemo(
+    () =>
+      analyticsQuery.data || {
+        summary: {},
+        byCollection: [],
+        bySociety: [],
+        monthlyTrend: [],
+        transactions: [],
+        allCollections: [],
+        pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+      },
+    [analyticsQuery.data]
+  );
 
   const summary = data.summary || {
     totalAmount: 0,
@@ -135,7 +139,7 @@ export default function AdminCollectionsAnalyticsPage() {
   const byCollection = data.byCollection || [];
   const bySociety = data.bySociety || [];
   const monthlyTrend = data.monthlyTrend || [];
-  const transactions = data.transactions || [];
+  const transactions = useMemo(() => data.transactions || [], [data]);
   const allCollections = data.allCollections || [];
   const pagination = data.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 };
 

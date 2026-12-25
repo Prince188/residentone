@@ -78,7 +78,15 @@ export default function DonationsPage() {
     enabled: Boolean(societyId),
   });
 
-  const donations = Array.isArray(donationsRes?.data) ? donationsRes.data : Array.isArray(donationsRes?.data?.data) ? donationsRes.data.data : [];
+  const donations = useMemo(
+    () =>
+      Array.isArray(donationsRes?.data)
+        ? donationsRes.data
+        : Array.isArray(donationsRes?.data?.data)
+        ? donationsRes.data.data
+        : [],
+    [donationsRes]
+  );
 
   // Load society units/flats so collectors can optionally link a donation to a flat and autofill donor info.
   const { data: unitsRes } = useQuery({

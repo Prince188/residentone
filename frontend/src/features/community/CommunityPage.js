@@ -34,7 +34,7 @@ export default function CommunityPage() {
   const [activeTab, setActiveTab] = useState("notices"); // 'notices' | 'polls' | 'directory'
   const [search, setSearch] = useState("");
   const [selectedNotice, setSelectedNotice] = useState(null);
-  const [votingId, setVotingId] = useState(null);
+  const [, setVotingId] = useState(null);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -49,7 +49,7 @@ export default function CommunityPage() {
     },
     enabled: Boolean(societyId),
   });
-  const notices = Array.isArray(noticesData) ? noticesData : [];
+  const notices = useMemo(() => (Array.isArray(noticesData) ? noticesData : []), [noticesData]);
 
   // Fetch community polls (active and closed) for the active society.
   const { data: pollsRes, isLoading: loadingPolls } = useQuery({
@@ -58,13 +58,17 @@ export default function CommunityPage() {
     enabled: Boolean(societyId),
   });
 
-  const polls = Array.isArray(pollsRes?.data?.data)
-    ? pollsRes.data.data
-    : Array.isArray(pollsRes?.data)
-    ? pollsRes.data
-    : Array.isArray(pollsRes)
-    ? pollsRes
-    : [];
+  const polls = useMemo(
+    () =>
+      Array.isArray(pollsRes?.data?.data)
+        ? pollsRes.data.data
+        : Array.isArray(pollsRes?.data)
+        ? pollsRes.data
+        : Array.isArray(pollsRes)
+        ? pollsRes
+        : [],
+    [pollsRes]
+  );
 
   // Fetch the society directory for the third tab; cached under the shared `["directory", societyId]` key.
   const { data: dirRes, isLoading: loadingDir } = useQuery({
@@ -73,13 +77,17 @@ export default function CommunityPage() {
     enabled: Boolean(societyId),
   });
 
-  const directory = Array.isArray(dirRes?.data?.data)
-    ? dirRes.data.data
-    : Array.isArray(dirRes?.data)
-    ? dirRes.data
-    : Array.isArray(dirRes)
-    ? dirRes
-    : [];
+  const directory = useMemo(
+    () =>
+      Array.isArray(dirRes?.data?.data)
+        ? dirRes.data.data
+        : Array.isArray(dirRes?.data)
+        ? dirRes.data
+        : Array.isArray(dirRes)
+        ? dirRes
+        : [],
+    [dirRes]
+  );
 
   // Cast a vote for a poll option and invalidate the polls cache to refresh totals and `userVoted` state.
   // Displays transient toast banners for both success and error states (3.5s auto-dismiss).

@@ -410,7 +410,6 @@ export default function HouseDetailPage() {
   // Derived occupancy flags used for status badge styling and conditional sections.
   const isRented = Boolean(house.isRented);
   const isAssigned = Boolean(house.isAssigned && !isRented);
-  const isVacant = !house.isAssigned && !house.isRented;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">

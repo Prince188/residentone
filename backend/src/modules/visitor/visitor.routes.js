@@ -76,6 +76,10 @@ router.post("/:id/respond", validate(respondApprovalSchema), (req, res, next) =>
   visitorController.respondApproval(req, res, next)
 );
 
+router.post("/:id/resend-ring", (req, res, next) =>
+  visitorController.resendWalkInRing(req, res, next)
+);
+
 router.delete("/:id", (req, res, next) =>
   visitorController.cancelPass(req, res, next)
 );

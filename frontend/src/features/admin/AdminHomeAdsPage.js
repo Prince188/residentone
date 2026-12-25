@@ -14,7 +14,7 @@
  *   CTA, and target link (max 20 items), reorder/pause/edit/delete entries, and inspect both
  *   the single-card draft preview and the full live strip preview.
  */
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
   getAdminAppConfig,
   updateHomeAds,
@@ -45,7 +45,7 @@ export default function AdminHomeAdsPage() {
   const fileInputRef = useRef(null);
 
   // Normalizes the server's `homeAds` payload into local visibility, items, and audit metadata.
-  const applyServerState = (homeAdsData) => {
+  const applyServerState = useCallback((homeAdsData) => {
     const safe = homeAdsData || { enabled: true, items: [] };
     setEnabled(safe.enabled ?? true);
     setItems(Array.isArray(safe.items) ? safe.items : []);
@@ -53,10 +53,10 @@ export default function AdminHomeAdsPage() {
       updatedAt: safe.updatedAt || null,
       updatedBy: safe.updatedBy || null,
     });
-  };
+  }, []);
 
   // Fetches remote home-ads configuration from `/app-config` on mount or manual refresh.
-  const fetchConfig = async () => {
+  const fetchConfig = useCallback(async () => {
     setLoading(true);
     setErrorMessage("");
     try {
@@ -68,11 +68,11 @@ export default function AdminHomeAdsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [applyServerState]);
 
   useEffect(() => {
     fetchConfig();
-  }, []);
+  }, [fetchConfig]);
 
   // Sends the full normalized ad list (re-indexed via `order: idx`) and global `enabled`
   // flag to the backend. Returns a boolean so callers know whether to clear the form.

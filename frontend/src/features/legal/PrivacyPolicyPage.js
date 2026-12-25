@@ -15,7 +15,6 @@
  *   smoothly scrolling to that section with a fixed-header vertical offset.
  */
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 
 // Ordered table-of-contents metadata shared by the sticky sidebar navigation.

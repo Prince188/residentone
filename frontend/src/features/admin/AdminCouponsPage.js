@@ -14,7 +14,7 @@
  * - Filter by status tab or search by code, toggle active state inline on any card,
  *   delete obsolete codes, or open the modal form to create/edit flat or percentage coupons.
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   getAdminCoupons,
   createAdminCoupon,
@@ -49,7 +49,7 @@ export default function AdminCouponsPage() {
   const [saving, setSaving] = useState(false);
 
   // Fetches coupons matching the active search string and status tab from the backend.
-  const fetchCoupons = async () => {
+  const fetchCoupons = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getAdminCoupons({ search, status: statusFilter });
@@ -59,12 +59,12 @@ export default function AdminCouponsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, statusFilter]);
 
   // Re-run server-side filtering whenever the search query or status pill changes.
   useEffect(() => {
     fetchCoupons();
-  }, [search, statusFilter]);
+  }, [fetchCoupons]);
 
   // Resets modal state for creating a fresh coupon code.
   const handleOpenCreate = () => {

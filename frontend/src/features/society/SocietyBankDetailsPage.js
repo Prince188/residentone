@@ -17,7 +17,7 @@
  * - Supports both official society accounts and a designated office-bearer's personal
  *   bank account + PAN.
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveSociety, selectActiveMembership } from "../../stores/society.store";
@@ -68,6 +68,40 @@ export default function SocietyBankDetailsPage() {
   const [err, setErr] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
+  // Queries Razorpay's public IFSC directory to verify an 11-character code and
+  // populate the branch badge + `bankName`. Clears info if length is incomplete
+  // or returns a user-facing error if the API rejects the code.
+  const lookupIfsc = useCallback(
+    async (code) => {
+      const clean = code.trim().toUpperCase();
+      if (clean.length !== 11) {
+        setIfscInfo(null);
+        setIfscError("");
+        return;
+      }
+      setIfscLoading(true);
+      setIfscError("");
+      try {
+        const res = await fetch(`https://ifsc.razorpay.com/${clean}`);
+        if (res.ok) {
+          const data = await res.json();
+          setIfscInfo(data);
+          if (!form.bankName || form.bankName !== data.BANK) {
+            setForm((p) => ({ ...p, bankName: data.BANK || "" }));
+          }
+        } else {
+          setIfscInfo(null);
+          setIfscError("Invalid IFSC code. Please verify with your bank cheque/passbook.");
+        }
+      } catch {
+        setIfscInfo(null);
+      } finally {
+        setIfscLoading(false);
+      }
+    },
+    [form.bankName]
+  );
+
   // Populate existing bank details from the loaded society record and trigger an
   // IFSC lookup so the branch verification badge appears immediately on revisit.
   useEffect(() => {
@@ -85,38 +119,7 @@ export default function SocietyBankDetailsPage() {
         lookupIfsc(bank.ifsc);
       }
     }
-  }, [society]);
-
-  // Queries Razorpay's public IFSC directory to verify an 11-character code and
-  // populate the branch badge + `bankName`. Clears info if length is incomplete
-  // or returns a user-facing error if the API rejects the code.
-  const lookupIfsc = async (code) => {
-    const clean = code.trim().toUpperCase();
-    if (clean.length !== 11) {
-      setIfscInfo(null);
-      setIfscError("");
-      return;
-    }
-    setIfscLoading(true);
-    setIfscError("");
-    try {
-      const res = await fetch(`https://ifsc.razorpay.com/${clean}`);
-      if (res.ok) {
-        const data = await res.json();
-        setIfscInfo(data);
-        if (!form.bankName || form.bankName !== data.BANK) {
-          setForm((p) => ({ ...p, bankName: data.BANK || "" }));
-        }
-      } else {
-        setIfscInfo(null);
-        setIfscError("Invalid IFSC code. Please verify with your bank cheque/passbook.");
-      }
-    } catch {
-      setIfscInfo(null);
-    } finally {
-      setIfscLoading(false);
-    }
-  };
+  }, [society, lookupIfsc]);
 
   // Sanitizes IFSC input to uppercase alphanumeric (max 11 chars) and triggers
   // live lookup once the full code is entered.

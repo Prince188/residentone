@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file LandingPage.js
  * @description Primary public marketing homepage for ResidentOne.
  *

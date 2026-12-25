@@ -26,7 +26,6 @@ import {
   listSocieties,
   getSocietyStats,
   approveSociety,
-  extendSocietySubscription,
   SOCIETY_TYPE_LABELS,
   SUBSCRIPTION_PLAN_LABELS,
 } from "../../lib/societies";

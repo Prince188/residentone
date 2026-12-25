@@ -29,7 +29,7 @@ class NoticeController {
           societyId: req.societyId,
           title: `📢 New Notice: ${req.body.title || 'Society Notice'}`,
           body: String(req.body.content || req.body.body || 'A new society notice has been published.').slice(0, 120),
-          data: { screen: "NoticeDetail", noticeId: String(mapped.id || notice._id) },
+          data: { screen: "Notices", noticeId: String(mapped.id || notice._id) },
         });
       } catch (_) {}
 

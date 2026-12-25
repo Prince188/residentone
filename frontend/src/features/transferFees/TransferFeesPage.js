@@ -74,7 +74,15 @@ export default function TransferFeesPage() {
   });
 
   // Unwrap API response defensively across nested and flat data envelopes.
-  const transferFees = Array.isArray(feesRes?.data) ? feesRes.data : Array.isArray(feesRes?.data?.data) ? feesRes.data.data : [];
+  const transferFees = useMemo(
+    () =>
+      Array.isArray(feesRes?.data)
+        ? feesRes.data
+        : Array.isArray(feesRes?.data?.data)
+        ? feesRes.data.data
+        : [],
+    [feesRes]
+  );
 
   const { data: unitsRes } = useQuery({
     queryKey: ["units", societyId],
