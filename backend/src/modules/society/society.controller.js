@@ -274,7 +274,57 @@ class SocietyController {
       if (!req.societyId) return res.status(400).json({ success: false, error: { code: "NO_SOCIETY", message: "Society context required" } });
       const society = await societyService.findById(req.societyId);
       if (!society) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Society not found" } });
-      res.json({ success: true, data: society });
+      const { getBankApprovalMeta } = require("../../shared/utils/bank-status");
+      const obj = society.toObject ? society.toObject() : society;
+      res.json({ success: true, data: { ...obj, ...getBankApprovalMeta(obj) } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getMyBankStatus(req, res, next) {
+    try {
+      if (!req.societyId) {
+        return res.status(400).json({ success: false, error: { code: "NO_SOCIETY", message: "Society context required" } });
+      }
+      const wantsRefresh = String(req.query?.refresh || "").toLowerCase() === "true";
+      let canRefresh = false;
+      if (wantsRefresh) {
+        const isSocietyAdmin = ["society_admin", "super_admin"].includes(req.membership?.role) || req.accountRole === "super_admin";
+        if (isSocietyAdmin) {
+          canRefresh = true;
+        } else {
+          const { hasPermissionForMembership } = require("../../shared/permissions");
+          const { Society } = require("./society.model");
+          const soc = await Society.findById(req.societyId).select("rolePermissions").lean();
+          canRefresh = hasPermissionForMembership(req.membership, "manage_bank_details", soc?.rolePermissions);
+        }
+      }
+      const status = await societyService.getBankStatus(req.societyId, { refresh: wantsRefresh && canRefresh });
+      res.json({ success: true, data: status });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async refreshMyBankStatus(req, res, next) {
+    try {
+      if (!req.societyId) {
+        return res.status(400).json({ success: false, error: { code: "NO_SOCIETY", message: "Society context required" } });
+      }
+      const isSocietyAdmin = ["society_admin", "super_admin"].includes(req.membership?.role) || req.accountRole === "super_admin";
+      let hasBankPerm = false;
+      if (!isSocietyAdmin) {
+        const { hasPermissionForMembership } = require("../../shared/permissions");
+        const { Society } = require("./society.model");
+        const soc = await Society.findById(req.societyId).select("rolePermissions").lean();
+        hasBankPerm = hasPermissionForMembership(req.membership, "manage_bank_details", soc?.rolePermissions);
+      }
+      if (!isSocietyAdmin && !hasBankPerm) {
+        return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Insufficient permissions to refresh bank verification status" } });
+      }
+      const status = await societyService.getBankStatus(req.societyId, { refresh: true });
+      res.json({ success: true, data: status });
     } catch (error) {
       next(error);
     }

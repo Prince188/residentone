@@ -322,8 +322,9 @@ class MembershipService {
   }
 
   async findUserSocieties(userId) {
+    const SOCIETY_SELECT = "name city state pincode address isActive status societyType subscriptionPlan subscriptionBilling isSubscriptionPaid totalUnits subscriptionStartedAt subscriptionExpiresAt appliedReferralCode appliedCouponCode discountAppliedAmount contactPhone emergencyContacts securityPhone liftHelpline bankDetails cashfreeVendorId cashfreeVendorStatus cashfreeVendorRemarks cashfreeLastSyncedAt";
     let memberships = await Membership.find({ userId, isActive: true })
-      .populate("societyId", "name city state pincode address isActive status societyType subscriptionPlan subscriptionBilling isSubscriptionPaid totalUnits subscriptionStartedAt subscriptionExpiresAt appliedReferralCode appliedCouponCode discountAppliedAmount contactPhone emergencyContacts securityPhone liftHelpline")
+      .populate("societyId", SOCIETY_SELECT)
       .populate("units")
       .sort({ createdAt: 1 })
       .lean();
@@ -363,7 +364,7 @@ class MembershipService {
               await FamilyMember.findByIdAndUpdate(fl._id, { userId });
             }
             const populated = await Membership.findById(newMem._id)
-              .populate("societyId", "name city state pincode address isActive status societyType subscriptionPlan subscriptionBilling isSubscriptionPaid totalUnits subscriptionStartedAt subscriptionExpiresAt appliedReferralCode appliedCouponCode discountAppliedAmount contactPhone emergencyContacts securityPhone liftHelpline")
+              .populate("societyId", SOCIETY_SELECT)
               .populate("units")
               .lean();
             if (populated) memberships.push(populated);
@@ -379,39 +380,49 @@ class MembershipService {
       }
     } catch (_) {}
 
+    const { getBankApprovalMeta } = require("../../shared/utils/bank-status");
+
     return memberships
       .filter((membership) => membership.societyId && membership.societyId.status !== "archived" && membership.societyId.status !== "rejected")
-      .map((membership) => ({
-        membershipId: membership._id,
-        role: membership.role,
-        additionalRoles: membership.additionalRoles || [],
-        roles: [membership.role, ...(membership.additionalRoles || [])].filter(Boolean),
-        assignedWings: membership.assignedWings || [],
-        joinedAt: membership.joinedAt,
-        society: {
-          id: membership.societyId._id,
-          name: membership.societyId.name,
-          city: membership.societyId.city,
-          address: membership.societyId.address,
-          status: membership.societyId.status,
-          isActive: membership.societyId.isActive,
-          societyType: membership.societyId.societyType || "apartment",
-          subscriptionPlan: membership.societyId.subscriptionPlan || "starter",
-          subscriptionBilling: membership.societyId.subscriptionBilling || "monthly",
-          isSubscriptionPaid: Boolean(membership.societyId.isSubscriptionPaid),
-          subscriptionStartedAt: membership.societyId.subscriptionStartedAt,
-          subscriptionExpiresAt: membership.societyId.subscriptionExpiresAt,
-          totalUnits: membership.societyId.totalUnits || 0,
-          appliedReferralCode: membership.societyId.appliedReferralCode || null,
-          appliedCouponCode: membership.societyId.appliedCouponCode || null,
-          discountAppliedAmount: membership.societyId.discountAppliedAmount || 0,
-          contactPhone: membership.societyId.contactPhone || null,
-          securityPhone: membership.societyId.securityPhone || membership.societyId.emergencyContacts?.securityPhone || null,
-          liftHelpline: membership.societyId.liftHelpline || membership.societyId.emergencyContacts?.liftHelpline || null,
-          phone: membership.societyId.emergencyContacts?.managerPhone || membership.societyId.contactPhone || null,
-          emergencyContacts: membership.societyId.emergencyContacts || null,
-        },
-        units: (membership.units || [])
+      .map((membership) => {
+        const bankMeta = getBankApprovalMeta(membership.societyId);
+        return {
+          membershipId: membership._id,
+          role: membership.role,
+          additionalRoles: membership.additionalRoles || [],
+          roles: [membership.role, ...(membership.additionalRoles || [])].filter(Boolean),
+          assignedWings: membership.assignedWings || [],
+          joinedAt: membership.joinedAt,
+          society: {
+            id: membership.societyId._id,
+            name: membership.societyId.name,
+            city: membership.societyId.city,
+            address: membership.societyId.address,
+            status: membership.societyId.status,
+            isActive: membership.societyId.isActive,
+            societyType: membership.societyId.societyType || "apartment",
+            subscriptionPlan: membership.societyId.subscriptionPlan || "starter",
+            subscriptionBilling: membership.societyId.subscriptionBilling || "monthly",
+            isSubscriptionPaid: Boolean(membership.societyId.isSubscriptionPaid),
+            subscriptionStartedAt: membership.societyId.subscriptionStartedAt,
+            subscriptionExpiresAt: membership.societyId.subscriptionExpiresAt,
+            totalUnits: membership.societyId.totalUnits || 0,
+            appliedReferralCode: membership.societyId.appliedReferralCode || null,
+            appliedCouponCode: membership.societyId.appliedCouponCode || null,
+            discountAppliedAmount: membership.societyId.discountAppliedAmount || 0,
+            contactPhone: membership.societyId.contactPhone || null,
+            securityPhone: membership.societyId.securityPhone || membership.societyId.emergencyContacts?.securityPhone || null,
+            liftHelpline: membership.societyId.liftHelpline || membership.societyId.emergencyContacts?.liftHelpline || null,
+            phone: membership.societyId.emergencyContacts?.managerPhone || membership.societyId.contactPhone || null,
+            emergencyContacts: membership.societyId.emergencyContacts || null,
+            bankConfigured: bankMeta.bankConfigured,
+            cashfreeVendorId: bankMeta.cashfreeVendorId,
+            cashfreeVendorStatus: bankMeta.cashfreeVendorStatus,
+            cashfreeVendorRemarks: bankMeta.cashfreeVendorRemarks,
+            cashfreeLastSyncedAt: bankMeta.cashfreeLastSyncedAt,
+            isOnlinePaymentEnabled: bankMeta.isOnlinePaymentEnabled,
+          },
+          units: (membership.units || [])
           .filter((unit) => unit && unit.isActive !== false)
           .map((unit) => ({
             id: unit._id,
@@ -423,8 +434,9 @@ class MembershipService {
             isOwner: Boolean(
               unit.ownerId && String(unit.ownerId) === String(membership.userId)
             ),
-          })),
-      }));
+          }))
+      };
+      });
   }
 
   async create(data) {

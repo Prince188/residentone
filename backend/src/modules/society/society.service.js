@@ -1362,21 +1362,103 @@ class SocietyService {
       { ...data, updatedBy: data.updatedBy },
       { new: true, runValidators: true }
     );
-    if (society && society.bankDetails?.accountNumber && society.bankDetails?.ifsc) {
+    const { hasCompleteBankDetails, getBankApprovalMeta } = require("../../shared/utils/bank-status");
+    if (society && hasCompleteBankDetails(society)) {
       try {
         const cashfreeService = require("../../shared/services/cashfree.service");
-        const vendorId = await cashfreeService.createOrUpdateVendor(society);
-        if (vendorId && vendorId !== society.cashfreeVendorId) {
-          society = await Society.findByIdAndUpdate(id, { cashfreeVendorId: vendorId }, { new: true });
+        const syncRes = await cashfreeService.syncVendor(society);
+        if (syncRes) {
+          const updatePatch = {
+            cashfreeVendorStatus: syncRes.status || (syncRes.vendorId ? "PENDING" : "SYNC_FAILED"),
+            cashfreeVendorRemarks: syncRes.remarks || "",
+            cashfreeVendorDocs: Array.isArray(syncRes.docs) ? syncRes.docs : [],
+            cashfreeLastSyncedAt: new Date(),
+          };
+          if (syncRes.vendorId && syncRes.vendorId !== society.cashfreeVendorId) {
+            updatePatch.cashfreeVendorId = syncRes.vendorId;
+          }
+          society = await Society.findByIdAndUpdate(id, updatePatch, { new: true });
         }
       } catch (err) {}
+    } else if (society && data.bankDetails !== undefined && !hasCompleteBankDetails(society)) {
+      society = await Society.findByIdAndUpdate(
+        id,
+        {
+          cashfreeVendorStatus: "NOT_CONFIGURED",
+          cashfreeVendorRemarks: "",
+          cashfreeVendorDocs: [],
+          cashfreeLastSyncedAt: null,
+        },
+        { new: true }
+      );
     }
     try {
       const s = require("../../socket");
       if (society && s.emitSocietyChange) s.emitSocietyChange("update", society);
       else if (society && s.emitToSuperAdmins) s.emitToSuperAdmins("society:change", { action: "update", society, id: society._id });
     } catch (_) {}
+    if (society) {
+      const obj = society.toObject ? society.toObject() : society;
+      return { ...obj, ...getBankApprovalMeta(obj) };
+    }
     return society;
+  }
+
+  async getBankStatus(societyId, { refresh = false } = {}) {
+    if (!mongoose.Types.ObjectId.isValid(societyId)) {
+      throw new AppError("Invalid society ID", 400);
+    }
+    let society = await Society.findById(societyId);
+    if (!society) {
+      throw new AppError("Society not found", 404);
+    }
+
+    const { hasCompleteBankDetails, getBankApprovalMeta } = require("../../shared/utils/bank-status");
+    const cashfreeService = require("../../shared/services/cashfree.service");
+
+    if (refresh && hasCompleteBankDetails(society) && cashfreeService.isCashfreeConfigured()) {
+      const prevStatus = society.cashfreeVendorStatus;
+      const prevRemarks = society.cashfreeVendorRemarks;
+      const prevVendorId = society.cashfreeVendorId;
+
+      let live = null;
+      if (society.cashfreeVendorId) {
+        live = await cashfreeService.getVendor(society.cashfreeVendorId);
+      }
+      if (!live || live.notFound) {
+        live = await cashfreeService.syncVendor(society);
+      }
+
+      if (live) {
+        const updatePatch = {
+          cashfreeVendorStatus: live.status || (live.vendorId ? "PENDING" : "SYNC_FAILED"),
+          cashfreeVendorRemarks: live.remarks || "",
+          cashfreeVendorDocs: Array.isArray(live.docs) ? live.docs : [],
+          cashfreeLastSyncedAt: new Date(),
+        };
+        if (live.vendorId) {
+          updatePatch.cashfreeVendorId = live.vendorId;
+        }
+        society = await Society.findByIdAndUpdate(societyId, updatePatch, { new: true });
+
+        if (
+          society &&
+          (society.cashfreeVendorStatus !== prevStatus ||
+            society.cashfreeVendorRemarks !== prevRemarks ||
+            society.cashfreeVendorId !== prevVendorId)
+        ) {
+          try {
+            const s = require("../../socket");
+            if (s.emitSocietyChange) s.emitSocietyChange("update", society);
+          } catch (_) {}
+        }
+      }
+    }
+
+    return {
+      societyId: String(society._id),
+      ...getBankApprovalMeta(society),
+    };
   }
 
   async createSubscriptionOrder(societyId, data = {}, userId = null) {

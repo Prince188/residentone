@@ -28,7 +28,8 @@ import useSocietyStore, {
 } from "../../stores/society.store";
 import { getNotices, timeAgo } from "../../lib/notices";
 import { formatAmount, formatDate, getLatestCycle } from "../../lib/maintenance";
-import { getSocietyStats } from "../../lib/societies";
+import { getSocietyStats, getSocietyBankStatus } from "../../lib/societies";
+import BankSetupBanner from "../society/BankSetupBanner";
 import { getVisitorStats, getVisitors, getGateParcels } from "../../lib/visitors";
 import api from "../../lib/api";
 import { hasPermissionForMembership, getMembershipRoles } from "../../lib/permissions";
@@ -2208,6 +2209,14 @@ export default function DashboardPage() {
     enabled: Boolean(activeSociety) && (!isSuperAdmin || isSuperAdminManaging),
   });
   const customPermissions = permissionsQuery.data || {};
+  const canManageBank = isAdmin || hasPermissionForMembership(activeMembership, "manage_bank_details", customPermissions);
+
+  const bankStatusQuery = useQuery({
+    queryKey: ["society-bank-status", activeSociety?.id],
+    queryFn: async () => (await getSocietyBankStatus(false)).data.data,
+    enabled: Boolean(activeSociety) && canManageBank && (!isSuperAdmin || isSuperAdminManaging),
+    staleTime: 60000,
+  });
 
   // Maps management tile labels to backend permission keys for role-based filtering.
   const cardPermissionMap = {
@@ -2593,6 +2602,11 @@ export default function DashboardPage() {
 
       {/* 💳 Subscription Activation & Status Card */}
       <SubscriptionStatusCard isAdmin={isAdmin} />
+
+      {/* Society Bank Setup & Cashfree Approval Warning (Admin / Bank Managers) */}
+      {!isLocked && canManageBank && activeSociety && (
+        <BankSetupBanner society={activeSociety} bankStatus={bankStatusQuery.data} />
+      )}
 
       {/* 📦 Resident Parcel Waiting at Gate Banner */}
       {!isLocked && waitingParcels.length > 0 && (

@@ -219,6 +219,8 @@ export default function AppLayout() {
     socket.on("society:change", (data) => {
       queryClient.invalidateQueries({ queryKey: ["societies"] });
       queryClient.invalidateQueries({ queryKey: ["society"] });
+      queryClient.invalidateQueries({ queryKey: ["society-me"] });
+      queryClient.invalidateQueries({ queryKey: ["society-bank-status"] });
       queryClient.invalidateQueries({ queryKey: ["society-stats"] });
       if (data?.id) {
         queryClient.invalidateQueries({ queryKey: ["society", String(data.id)] });

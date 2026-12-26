@@ -34,6 +34,7 @@ import api from "../../lib/api";
 import { hasPermission } from "../../lib/permissions";
 import { printReceiptHtml } from "../../lib/pdfHelper";
 import { openCashfreeCheckout } from "../../lib/cashfree";
+import { deriveBankApprovalState, getSocietyBankStatus } from "../../lib/societies";
 
 /**
  * Dynamically injects the Razorpay Checkout SDK script once if not already present.
@@ -70,6 +71,18 @@ export default function CollectionUnitPayPage() {
   });
   const isAdmin =
     hasPermission(membership?.role, "manage_collections", permQuery.data);
+  const canManageBank =
+    ["society_admin", "super_admin"].includes(membership?.role) ||
+    hasPermission(membership?.role, "manage_bank_details", permQuery.data);
+
+  const bankStatusQuery = useQuery({
+    queryKey: ["society-bank-status", activeSociety?.id],
+    queryFn: async () => (await getSocietyBankStatus(false)).data.data,
+    enabled: Boolean(activeSociety),
+    staleTime: 30000,
+  });
+  const bankApproval = deriveBankApprovalState(bankStatusQuery.data || activeSociety);
+  const isOnlineEnabled = bankStatusQuery.isSuccess || activeSociety ? bankApproval.isOnlinePaymentEnabled : true;
 
   // Fetch this house's billing status, amount, resident info, and payment metadata.
   const detailQuery = useQuery({
@@ -556,13 +569,31 @@ export default function CollectionUnitPayPage() {
               <button
                 type="button"
                 onClick={() => createOrderMutation.mutate()}
-                disabled={createOrderMutation.isPending}
-                className="mt-4 w-full rounded-full bg-primary px-4 py-3 text-label-md font-bold text-on-primary hover:opacity-90 disabled:opacity-50 transition-opacity shadow-sm cursor-pointer"
+                disabled={!isOnlineEnabled || createOrderMutation.isPending}
+                className="mt-4 w-full rounded-full bg-primary px-4 py-3 text-label-md font-bold text-on-primary hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity shadow-sm cursor-pointer"
               >
-                {createOrderMutation.isPending
+                {!isOnlineEnabled
+                  ? "Online Payment Unavailable"
+                  : createOrderMutation.isPending
                   ? "Creating order..."
-                  : `Pay ${formatAmount(feeInfo ? feeInfo.total : total)} Online (Cashfree) (Cashfree)`}
+                  : `Pay ${formatAmount(feeInfo ? feeInfo.total : total)} Online (Cashfree)`}
               </button>
+              {!isOnlineEnabled && (
+                <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-label-sm text-amber-900">
+                  {bankApproval.state === "NOT_CONFIGURED"
+                    ? "Online payments are paused because your society has not added its bank details yet."
+                    : bankApproval.state === "REJECTED"
+                    ? "Online payments are paused because your society's Cashfree bank verification needs attention."
+                    : "Online payments are paused while Cashfree verifies your society's bank details."}{" "}
+                  {canManageBank ? (
+                    <Link to="/society/bank-details" className="font-bold text-primary underline">
+                      Update / Check Bank Details
+                    </Link>
+                  ) : (
+                    "Please pay cash at the society office or contact your Society Admin."
+                  )}
+                </div>
+              )}
 
               {feeInfo?.isMock && (
                 <p className="mt-2 text-center text-label-sm text-amber-700">

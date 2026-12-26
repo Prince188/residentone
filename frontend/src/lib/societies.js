@@ -224,6 +224,71 @@ export const SOCIETY_TYPE_LABELS = {
   mixed: "Mixed",
 };
 
+/** Fetches the current society's Cashfree bank approval & online payment status. */
+export const getSocietyBankStatus = (refresh = false) =>
+  api.get("/societies/me/bank-status", { params: refresh ? { refresh: true } : undefined });
+
+/** Triggers a live Cashfree vendor status sync for the current society. */
+export const refreshSocietyBankStatus = () => api.post("/societies/me/bank-status/refresh");
+
+const REJECTED_CASHFREE_STATUSES = new Set([
+  "ACTION_REQUIRED",
+  "BANK_VALIDATION_FAILED",
+  "BENE_CREATION_FAILED",
+  "KYC_VERIFICATION_FAILED",
+  "ON_HOLD",
+  "BLOCKED",
+  "SYNC_FAILED",
+  "INACTIVE",
+]);
+
+/**
+ * Normalizes society bank & Cashfree approval metadata for consistent UI banners
+ * and online-payment gating across dashboard, bank settings, and checkout pages.
+ */
+export function deriveBankApprovalState(source) {
+  const bankConfigured = Boolean(
+    source?.bankConfigured ??
+      (source?.bankDetails?.accountNumber && source?.bankDetails?.ifsc)
+  );
+  const vendorId = source?.cashfreeVendorId || null;
+  let vendorStatus = String(source?.cashfreeVendorStatus || "").trim().toUpperCase();
+  if (!bankConfigured) {
+    vendorStatus = "NOT_CONFIGURED";
+  } else if (!vendorStatus || vendorStatus === "NOT_CONFIGURED") {
+    vendorStatus = "PENDING";
+  }
+
+  const remarks = String(source?.cashfreeVendorRemarks || "").trim();
+  const docs = Array.isArray(source?.cashfreeVendorDocs) ? source.cashfreeVendorDocs : [];
+  const isApproved =
+    typeof source?.isOnlinePaymentEnabled === "boolean" && source?.cashfreeVendorStatus !== undefined
+      ? Boolean(source.isOnlinePaymentEnabled)
+      : bankConfigured && Boolean(vendorId) && vendorStatus === "ACTIVE";
+  const isRejected = bankConfigured && REJECTED_CASHFREE_STATUSES.has(vendorStatus);
+
+  const state = !bankConfigured
+    ? "NOT_CONFIGURED"
+    : isApproved
+    ? "APPROVED"
+    : isRejected
+    ? "REJECTED"
+    : "PENDING";
+
+  return {
+    bankConfigured,
+    cashfreeVendorId: vendorId,
+    cashfreeVendorStatus: vendorStatus,
+    cashfreeVendorRemarks: remarks,
+    cashfreeVendorDocs: docs,
+    cashfreeLastSyncedAt: source?.cashfreeLastSyncedAt || null,
+    isApproved,
+    isOnlinePaymentEnabled: isApproved,
+    isRejected,
+    state,
+  };
+}
+
 /**
  * Extracts `response.data.error.message` from a society API error, falling back
  * to `fallback` when unavailable.

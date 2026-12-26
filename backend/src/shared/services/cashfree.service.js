@@ -41,17 +41,86 @@ function isCashfreeConfigured() {
   return Boolean(config.cashfree.appId && config.cashfree.secretKey);
 }
 
+function normalizeVendorData(data, fallbackVendorId = null) {
+  if (!data || typeof data !== "object") return null;
+  const vendorId = data.vendor_id || fallbackVendorId || null;
+  const status = String(data.status || "PENDING").trim().toUpperCase();
+  const rawDocs = Array.isArray(data.related_docs) ? data.related_docs : [];
+  const docs = rawDocs.map((d) => ({
+    docName: d.doc_name || d.docName || "",
+    status: String(d.status || "").trim().toUpperCase(),
+    remarks: String(d.remarks || "").trim(),
+  }));
+
+  const remarkParts = [];
+  if (data.remarks && String(data.remarks).trim()) {
+    remarkParts.push(String(data.remarks).trim());
+  }
+  for (const d of docs) {
+    if (d.status && d.status !== "VERIFIED" && d.remarks) {
+      const label = d.docName ? `${d.docName}: ${d.remarks}` : d.remarks;
+      if (!remarkParts.includes(label)) remarkParts.push(label);
+    }
+  }
+
+  return {
+    vendorId,
+    status,
+    remarks: remarkParts.join(" · "),
+    docs,
+    raw: data,
+  };
+}
+
 /**
- * Register or update a Society as an Easy Split Vendor on Cashfree
+ * Fetch an Easy Split Vendor's live verification & KYC status from Cashfree
  */
-async function createOrUpdateVendor(society) {
+async function getVendor(vendorId) {
+  if (!isCashfreeConfigured() || !vendorId) return null;
+
+  try {
+    const res = await cashfreeBreaker.execute(() =>
+      fetchWithTimeout(`${config.cashfree.baseUrl}/easy-split/vendors/${encodeURIComponent(vendorId)}`, {
+        method: "GET",
+        headers: getHeaders(),
+      })
+    );
+
+    if (res.status === 404) {
+      return {
+        notFound: true,
+        vendorId,
+        status: "NOT_CONFIGURED",
+        remarks: "Vendor not registered on Cashfree yet",
+        docs: [],
+      };
+    }
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      logger.warn(`Cashfree getVendor(${vendorId}) HTTP ${res.status}: ${JSON.stringify(data)}`);
+      return null;
+    }
+
+    return normalizeVendorData(data, vendorId);
+  } catch (err) {
+    logger.warn(`Error fetching Cashfree vendor ${vendorId}:`, err);
+    return null;
+  }
+}
+
+/**
+ * Register or update a Society as an Easy Split Vendor on Cashfree and return
+ * both the vendor ID and live Cashfree approval/KYC status.
+ */
+async function syncVendor(society) {
   if (!isCashfreeConfigured()) {
     logger.warn("Cashfree not configured, skipping vendor sync");
     return null;
   }
 
   const vendorId = society.cashfreeVendorId || `soc_${society._id.toString()}`;
-  const bank = society.bankDetails || {};
+  const bank = { ...(society.bankDetails || {}) };
 
   if (!bank.accountNumber || !bank.ifsc) {
     if (config.cashfree.env === "sandbox") {
@@ -61,7 +130,12 @@ async function createOrUpdateVendor(society) {
       bank.accountHolderName = society.name || "Society Admin";
     } else {
       logger.warn(`Society ${society.name} does not have complete bank details, skipping vendor creation`);
-      return null;
+      return {
+        vendorId: null,
+        status: "NOT_CONFIGURED",
+        remarks: "Bank account number and IFSC are required",
+        docs: [],
+      };
     }
   }
 
@@ -87,7 +161,7 @@ async function createOrUpdateVendor(society) {
     name: vendorName,
     email: society.contactEmail || "admin@residentone.com",
     phone: phone,
-    verify_account: false, // Set to true in production if penny drop verification is required
+    verify_account: false, // Keep instant penny-drop off (free vendor/KYC status mode)
     bank: {
       account_number: String(bank.accountNumber).trim(),
       account_holder: bank.accountHolderName || vendorName,
@@ -105,52 +179,85 @@ async function createOrUpdateVendor(society) {
       })
     );
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
       // If vendor already exists, sync updated bank details & KYC via PATCH
       if (data.code === "vendor_already_exists" || (data.message && data.message.includes("already exists"))) {
         logger.info(`Cashfree vendor ${vendorId} already exists, updating vendor details via PATCH...`);
-        try {
-          const patchPayload = {
-            name: vendorName,
-            email: society.contactEmail || "admin@residentone.com",
-            phone: phone,
-            bank: {
-              account_number: String(bank.accountNumber).trim(),
-              account_holder: bank.accountHolderName || vendorName,
-              ifsc: String(bank.ifsc).trim().toUpperCase(),
-            },
-            kyc_details: kycDetails,
-          };
-          const patchRes = await cashfreeBreaker.execute(() =>
-            fetchWithTimeout(`${config.cashfree.baseUrl}/easy-split/vendors/${vendorId}`, {
-              method: "PATCH",
-              headers: getHeaders(),
-              body: JSON.stringify(patchPayload),
-            })
-          );
-          const patchData = await patchRes.json();
-          if (patchRes.ok) {
-            logger.info(`Cashfree vendor ${vendorId} updated successfully`);
-          } else {
-            logger.warn(`Cashfree vendor ${vendorId} update returned: ${JSON.stringify(patchData)}`);
+        const patchPayload = {
+          name: vendorName,
+          email: society.contactEmail || "admin@residentone.com",
+          phone: phone,
+          bank: {
+            account_number: String(bank.accountNumber).trim(),
+            account_holder: bank.accountHolderName || vendorName,
+            ifsc: String(bank.ifsc).trim().toUpperCase(),
+          },
+          kyc_details: kycDetails,
+        };
+        const patchRes = await cashfreeBreaker.execute(() =>
+          fetchWithTimeout(`${config.cashfree.baseUrl}/easy-split/vendors/${encodeURIComponent(vendorId)}`, {
+            method: "PATCH",
+            headers: getHeaders(),
+            body: JSON.stringify(patchPayload),
+          })
+        );
+        const patchData = await patchRes.json().catch(() => ({}));
+        if (!patchRes.ok) {
+          logger.warn(`Cashfree vendor ${vendorId} update returned: ${JSON.stringify(patchData)}`);
+          const live = await getVendor(vendorId);
+          if (live && !live.notFound) {
+            return {
+              ...live,
+              remarks: patchData?.message || live.remarks,
+            };
           }
-        } catch (patchErr) {
-          logger.warn(`Error updating Cashfree vendor ${vendorId}:`, patchErr);
+          return {
+            vendorId: society.cashfreeVendorId || vendorId,
+            status: "SYNC_FAILED",
+            remarks: patchData?.message || "Failed to update vendor on Cashfree",
+            docs: [],
+            error: patchData?.message || "Failed to update vendor on Cashfree",
+          };
         }
-        return vendorId;
+        logger.info(`Cashfree vendor ${vendorId} updated successfully`);
+        const live = await getVendor(vendorId);
+        return (live && !live.notFound) ? live : normalizeVendorData(patchData, vendorId);
       }
+
       logger.error(`Cashfree vendor creation failed: ${JSON.stringify(data)}`);
-      return null;
+      return {
+        vendorId: null,
+        status: "SYNC_FAILED",
+        remarks: data?.message || "Cashfree vendor creation failed",
+        docs: [],
+        error: data?.message || "Cashfree vendor creation failed",
+      };
     }
 
-    logger.info(`Cashfree vendor created successfully: ${data.vendor_id}`);
-    return data.vendor_id;
+    const createdId = data.vendor_id || vendorId;
+    logger.info(`Cashfree vendor created successfully: ${createdId}`);
+    const live = await getVendor(createdId);
+    return (live && !live.notFound) ? live : normalizeVendorData(data, createdId);
   } catch (err) {
     logger.error("Error creating Cashfree vendor:", err);
-    return null;
+    return {
+      vendorId: null,
+      status: "SYNC_FAILED",
+      remarks: err?.message || "Network error contacting Cashfree",
+      docs: [],
+      error: err?.message || "Network error contacting Cashfree",
+    };
   }
+}
+
+/**
+ * Register or update a Society as an Easy Split Vendor on Cashfree
+ */
+async function createOrUpdateVendor(society) {
+  const result = await syncVendor(society);
+  return result?.vendorId || null;
 }
 
 /**
@@ -421,6 +528,8 @@ function verifyWebhookSignature(req) {
 
 module.exports = {
   calculateFee,
+  getVendor,
+  syncVendor,
   createOrUpdateVendor,
   createOrder,
   getOrder,

@@ -95,6 +95,18 @@ router.get(
   resolveSocietyContext,
   (req, res, next) => societyController.getMySociety(req, res, next)
 );
+router.get(
+  "/me/bank-status",
+  authenticate,
+  resolveSocietyContext,
+  (req, res, next) => societyController.getMyBankStatus(req, res, next)
+);
+router.post(
+  "/me/bank-status/refresh",
+  authenticate,
+  resolveSocietyContext,
+  (req, res, next) => societyController.refreshMyBankStatus(req, res, next)
+);
 router.patch(
   "/me",
   authenticate,

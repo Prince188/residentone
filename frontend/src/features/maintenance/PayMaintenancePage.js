@@ -27,9 +27,10 @@ import {
   formatDate,
   periodLabel,
 } from "../../lib/maintenance";
-import useSocietyStore, { selectActiveMembership } from "../../stores/society.store";
+import useSocietyStore, { selectActiveSociety, selectActiveMembership } from "../../stores/society.store";
 import { hasPermission } from "../../lib/permissions";
 import { openCashfreeCheckout } from "../../lib/cashfree";
+import { deriveBankApprovalState, getSocietyBankStatus } from "../../lib/societies";
 
 /**
  * loadRazorpayScript
@@ -55,12 +56,23 @@ export default function PayMaintenancePage() {
   const cycleId = searchParams.get("cycle");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const activeSociety = useSocietyStore(selectActiveSociety);
   const activeMembership = useSocietyStore(selectActiveMembership);
   const canManage = hasPermission(activeMembership?.role, "manage_maintenance");
+  const canManageBank = ["society_admin", "super_admin"].includes(activeMembership?.role) || hasPermission(activeMembership?.role, "manage_bank_details");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [feeInfo, setFeeInfo] = useState(null);
+
+  const bankStatusQuery = useQuery({
+    queryKey: ["society-bank-status", activeSociety?.id],
+    queryFn: async () => (await getSocietyBankStatus(false)).data.data,
+    enabled: Boolean(activeSociety),
+    staleTime: 30000,
+  });
+  const bankApproval = deriveBankApprovalState(bankStatusQuery.data || activeSociety);
+  const isOnlineEnabled = bankStatusQuery.isSuccess || activeSociety ? bankApproval.isOnlinePaymentEnabled : true;
 
   // Record an offline cash payment (with optional `waivePenalty` flag when
   // overdue), invalidate maintenance queries, and return to the unit detail view.
@@ -298,13 +310,31 @@ export default function PayMaintenancePage() {
               <button
                 type="button"
                 onClick={() => createOrderMutation.mutate()}
-                disabled={createOrderMutation.isPending}
-                className="mt-3 w-full rounded-full bg-primary px-4 py-2.5 text-label-md font-semibold text-on-primary hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                disabled={!isOnlineEnabled || createOrderMutation.isPending}
+                className="mt-3 w-full rounded-full bg-primary px-4 py-2.5 text-label-md font-semibold text-on-primary hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                {createOrderMutation.isPending
+                {!isOnlineEnabled
+                  ? "Online Payment Unavailable"
+                  : createOrderMutation.isPending
                   ? "Creating order..."
                   : `Pay ${formatAmount(feeInfo ? feeInfo.total : total)} Online (Cashfree)`}
               </button>
+              {!isOnlineEnabled && (
+                <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-label-sm text-amber-900">
+                  {bankApproval.state === "NOT_CONFIGURED"
+                    ? "Online payments are paused because your society has not added its bank details yet."
+                    : bankApproval.state === "REJECTED"
+                    ? "Online payments are paused because your society's Cashfree bank verification needs attention."
+                    : "Online payments are paused while Cashfree verifies your society's bank details."}{" "}
+                  {canManageBank ? (
+                    <Link to="/society/bank-details" className="font-bold text-primary underline">
+                      Update / Check Bank Details
+                    </Link>
+                  ) : (
+                    "Please pay cash at the society office or contact your Society Admin."
+                  )}
+                </div>
+              )}
               {feeInfo?.isMock && (
                 <p className="mt-2 text-center text-label-sm text-amber-700">
                   Mock mode — no real Cashfree keys. Will simulate success for testing cash flow.

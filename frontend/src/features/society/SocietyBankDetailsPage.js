@@ -22,6 +22,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import useSocietyStore, { selectActiveSociety, selectActiveMembership } from "../../stores/society.store";
 import { hasPermissionForMembership } from "../../lib/permissions";
+import { deriveBankApprovalState, refreshSocietyBankStatus } from "../../lib/societies";
 import api from "../../lib/api";
 
 export default function SocietyBankDetailsPage() {
@@ -44,13 +45,57 @@ export default function SocietyBankDetailsPage() {
     hasPermissionForMembership(activeMembership, "manage_bank_details", permissionsQuery.data);
 
   // Fetch society record including saved `bankDetails` and `cashfreeVendorId` sync status.
+  // Automatically asks Cashfree for the latest live status when bank details exist and
+  // approval is not yet ACTIVE so admins immediately see current verification progress.
   const societyQuery = useQuery({
     queryKey: ["society-me", activeSociety?.id],
-    queryFn: async () => (await api.get("/societies/me")).data.data,
+    queryFn: async () => {
+      const res = (await api.get("/societies/me")).data.data;
+      if (res?.bankDetails?.accountNumber && res?.bankDetails?.ifsc && res?.cashfreeVendorStatus !== "ACTIVE") {
+        try {
+          const fresh = (await refreshSocietyBankStatus()).data.data;
+          if (fresh) {
+            return { ...res, ...fresh };
+          }
+        } catch (_) {}
+      }
+      return res;
+    },
     enabled: Boolean(activeSociety),
   });
 
   const society = societyQuery.data;
+  const loadMySocieties = useSocietyStore((s) => s.loadMySocieties);
+
+  // Live Cashfree verification sync mutation
+  const refreshStatusMutation = useMutation({
+    mutationFn: async () => (await refreshSocietyBankStatus()).data.data,
+    onSuccess: (statusData) => {
+      queryClient.invalidateQueries({ queryKey: ["society-me"] });
+      queryClient.invalidateQueries({ queryKey: ["society-bank-status"] });
+      loadMySocieties().catch(() => {});
+      if (statusData?.isOnlinePaymentEnabled) {
+        setSuccessMsg("Confirmed with Cashfree: Your bank account is Active and approved for online payments!");
+        setErr("");
+      } else if (statusData?.state === "REJECTED") {
+        setErr(
+          statusData.cashfreeVendorRemarks
+            ? `Cashfree status: ${statusData.cashfreeVendorStatus.replace(/_/g, " ")} — ${statusData.cashfreeVendorRemarks}`
+            : `Cashfree status: ${statusData.cashfreeVendorStatus.replace(/_/g, " ")}. Please review and update your details.`
+        );
+        setSuccessMsg("");
+      } else {
+        setSuccessMsg(
+          `Latest Cashfree status: ${String(statusData?.cashfreeVendorStatus || "PENDING").replace(/_/g, " ")}. Online payments unlock once Cashfree marks your account Active.`
+        );
+        setErr("");
+      }
+    },
+    onError: (e) => {
+      setErr(e?.response?.data?.error?.message || e.message || "Could not fetch live status from Cashfree");
+      setSuccessMsg("");
+    },
+  });
 
   // Form State
   const [form, setForm] = useState({
@@ -146,12 +191,30 @@ export default function SocietyBankDetailsPage() {
     mutationFn: async (payload) => {
       return (await api.patch("/societies/me", { bankDetails: payload })).data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries(["society-me"]);
-      queryClient.invalidateQueries(["society-permissions"]);
-      setSuccessMsg("Bank details saved successfully! Direct settlement via Cashfree Easy Split is active.");
-      setErr("");
-      setTimeout(() => setSuccessMsg(""), 6000);
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["society-me"] });
+      queryClient.invalidateQueries({ queryKey: ["society-permissions"] });
+      queryClient.invalidateQueries({ queryKey: ["society-bank-status"] });
+      loadMySocieties().catch(() => {});
+      const updated = res?.data || {};
+      const approval = deriveBankApprovalState(updated);
+      if (approval.isOnlinePaymentEnabled) {
+        setSuccessMsg("Bank details saved & approved by Cashfree! Online payments and direct settlement are now active.");
+        setErr("");
+      } else if (approval.state === "REJECTED") {
+        setSuccessMsg("");
+        setErr(
+          approval.cashfreeVendorRemarks
+            ? `Bank details saved, but Cashfree returned ${approval.cashfreeVendorStatus.replace(/_/g, " ")}: ${approval.cashfreeVendorRemarks}`
+            : `Bank details saved, but Cashfree returned ${approval.cashfreeVendorStatus.replace(/_/g, " ")}. Please review your details.`
+        );
+      } else {
+        setSuccessMsg(
+          "Bank details saved and submitted to Cashfree for verification. Online payments will unlock automatically once Cashfree approves your account."
+        );
+        setErr("");
+      }
+      setTimeout(() => setSuccessMsg(""), 7000);
     },
     onError: (e) => {
       setErr(e?.response?.data?.error?.message || e.message || "Failed to update bank details");
@@ -217,8 +280,10 @@ export default function SocietyBankDetailsPage() {
     );
   }
 
-  const isConfigured = Boolean(society?.bankDetails?.accountNumber && society?.bankDetails?.ifsc);
-  const isVendorActive = Boolean(society?.cashfreeVendorId);
+  const bankApproval = deriveBankApprovalState(society);
+  const isConfigured = bankApproval.bankConfigured;
+  const isVendorApproved = bankApproval.isOnlinePaymentEnabled;
+  const isVendorRejected = bankApproval.isRejected;
 
   return (
     <div className="max-w-3xl mx-auto py-8 px-4 sm:px-6">
@@ -253,8 +318,10 @@ export default function SocietyBankDetailsPage() {
       {/* Easy Split Status Banner */}
       <div
         className={`mb-6 p-5 rounded-3xl border transition-all ${
-          isVendorActive
+          isVendorApproved
             ? "bg-emerald-50/70 border-emerald-200 text-emerald-950"
+            : isVendorRejected
+            ? "bg-rose-50/80 border-rose-200 text-rose-950"
             : isConfigured
             ? "bg-amber-50/70 border-amber-200 text-amber-950"
             : "bg-blue-50/70 border-blue-200 text-blue-950"
@@ -263,33 +330,96 @@ export default function SocietyBankDetailsPage() {
         <div className="flex items-start gap-3.5">
           <div
             className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 text-white ${
-              isVendorActive ? "bg-emerald-600 shadow-xs" : isConfigured ? "bg-amber-600" : "bg-blue-600"
+              isVendorApproved
+                ? "bg-emerald-600 shadow-xs"
+                : isVendorRejected
+                ? "bg-rose-600"
+                : isConfigured
+                ? "bg-amber-600"
+                : "bg-blue-600"
             }`}
           >
             <span className="material-symbols-outlined text-[20px]">
-              {isVendorActive ? "verified" : isConfigured ? "pending" : "info"}
+              {isVendorApproved ? "verified" : isVendorRejected ? "error" : isConfigured ? "pending" : "info"}
             </span>
           </div>
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-bold">
-                {isVendorActive
-                  ? "Direct Bank Settlement Active (Cashfree Easy Split)"
+                {isVendorApproved
+                  ? "Approved by Cashfree (Direct Settlement Active)"
+                  : isVendorRejected
+                  ? `Cashfree Verification Failed (${bankApproval.cashfreeVendorStatus.replace(/_/g, " ")})`
                   : isConfigured
-                  ? "Bank Saved • Syncing Easy Split Vendor"
+                  ? `Pending Cashfree Approval (${bankApproval.cashfreeVendorStatus.replace(/_/g, " ")})`
                   : "Direct Settlement Not Connected"}
               </h3>
-              {isVendorActive && (
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-200/70 text-emerald-900 font-semibold">
-                  Vendor ID: {society.cashfreeVendorId}
+              {bankApproval.cashfreeVendorId && (
+                <span
+                  className={`text-[11px] font-mono px-2 py-0.5 rounded-full font-semibold ${
+                    isVendorApproved
+                      ? "bg-emerald-200/70 text-emerald-900"
+                      : isVendorRejected
+                      ? "bg-rose-200/70 text-rose-900"
+                      : "bg-amber-200/70 text-amber-900"
+                  }`}
+                >
+                  Vendor ID: {bankApproval.cashfreeVendorId}
                 </span>
               )}
             </div>
             <p className="text-xs mt-1 leading-relaxed opacity-90">
-              {isVendorActive
-                ? "All resident maintenance dues, UPI collections, and festival drives are settled directly into this bank account on standard T+1 banking cycles."
-                : "Enter your official society bank account and IFSC below. When residents pay, funds will route directly into your bank without passing through platform wallets."}
+              {isVendorApproved
+                ? "Cashfree has verified your vendor account. Resident maintenance dues, collections, and paid amenity bookings are enabled and settle directly into this bank account."
+                : isVendorRejected
+                ? bankApproval.cashfreeVendorRemarks
+                  ? `Reason from Cashfree: ${bankApproval.cashfreeVendorRemarks}. Online payments are paused until updated and approved.`
+                  : "Cashfree flagged your bank or PAN/KYC details. Please verify your entries below and save again, or check Cashfree status."
+                : isConfigured
+                ? "Your bank details are saved and waiting for Cashfree approval. Online payments for residents stay paused until Cashfree marks your vendor Active."
+                : "Enter your official society bank account and IFSC below. Online payments will unlock once Cashfree approves your settlement account."}
             </p>
+
+            {bankApproval.cashfreeVendorDocs.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {bankApproval.cashfreeVendorDocs.map((doc, idx) => (
+                  <span
+                    key={`${doc.docName}-${idx}`}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+                      doc.status === "VERIFIED"
+                        ? "bg-emerald-100/80 border-emerald-300 text-emerald-900"
+                        : "bg-white/80 border-black/10 text-slate-800"
+                    }`}
+                  >
+                    <span>{doc.docName || "Doc"}:</span>
+                    <span>{doc.status || "PENDING"}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {isConfigured && (
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => refreshStatusMutation.mutate()}
+                  disabled={refreshStatusMutation.isPending}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-800 border border-black/10 shadow-2xs hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  <span className={`material-symbols-outlined text-[16px] ${refreshStatusMutation.isPending ? "animate-spin" : ""}`}>
+                    refresh
+                  </span>
+                  <span>
+                    {refreshStatusMutation.isPending ? "Checking Cashfree..." : "Check Status with Cashfree"}
+                  </span>
+                </button>
+                {bankApproval.cashfreeLastSyncedAt && (
+                  <span className="text-[11px] opacity-75">
+                    Last checked: {new Date(bankApproval.cashfreeLastSyncedAt).toLocaleString()}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

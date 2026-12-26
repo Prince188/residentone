@@ -163,6 +163,25 @@ const societySchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
+    cashfreeVendorStatus: {
+      type: String,
+      default: "NOT_CONFIGURED",
+      trim: true,
+      uppercase: true,
+    },
+    cashfreeVendorRemarks: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    cashfreeVendorDocs: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
+    },
+    cashfreeLastSyncedAt: {
+      type: Date,
+      default: null,
+    },
     bankDetails: {
       accountNumber: { type: String, trim: true, default: "" },
       ifsc: { type: String, trim: true, uppercase: true, default: "" },

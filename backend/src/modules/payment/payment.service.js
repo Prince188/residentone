@@ -16,6 +16,15 @@ class PaymentService {
     const { type, data } = eventData || {};
     logger.info(`Received Cashfree webhook: type=${type}`);
 
+    // Handle Easy Split Vendor Status Change webhooks
+    const vendorPayload = data?.vendor || (data?.vendor_id ? data : null);
+    if (
+      vendorPayload?.vendor_id &&
+      (String(type || "").includes("VENDOR") || (!data?.order && vendorPayload?.status))
+    ) {
+      return this.processVendorStatusWebhook(vendorPayload);
+    }
+
     if (type !== "PAYMENT_SUCCESS_WEBHOOK" && type !== "ORDER_PAID") {
       logger.info(`Ignoring non-success Cashfree event: ${type}`);
       return { handled: false, reason: "event_ignored" };
@@ -246,6 +255,109 @@ class PaymentService {
 
     logger.warn(`No pending payment found matching Cashfree orderId ${orderId}`);
     return { handled: false, reason: "order_not_found" };
+  }
+
+  /**
+   * Process Cashfree Easy Split Vendor Status Change webhook events
+   */
+  async processVendorStatusWebhook(vendorPayload) {
+    const vendorId = String(vendorPayload?.vendor_id || "").trim();
+    if (!vendorId) {
+      return { handled: false, reason: "missing_vendor_id" };
+    }
+
+    const rawStatus = String(vendorPayload?.status || "PENDING").trim().toUpperCase();
+    const rawDocs = Array.isArray(vendorPayload?.related_docs) ? vendorPayload.related_docs : [];
+    const docs = rawDocs.map((d) => ({
+      docName: d.doc_name || d.docName || "",
+      status: String(d.status || "").trim().toUpperCase(),
+      remarks: String(d.remarks || "").trim(),
+    }));
+    const remarkParts = [];
+    if (vendorPayload?.remarks && String(vendorPayload.remarks).trim()) {
+      remarkParts.push(String(vendorPayload.remarks).trim());
+    }
+    for (const d of docs) {
+      if (d.status && d.status !== "VERIFIED" && d.remarks) {
+        const label = d.docName ? `${d.docName}: ${d.remarks}` : d.remarks;
+        if (!remarkParts.includes(label)) remarkParts.push(label);
+      }
+    }
+    const remarks = remarkParts.join(" · ");
+
+    let society = await Society.findOne({ cashfreeVendorId: vendorId });
+    if (!society && vendorId.startsWith("soc_")) {
+      const candidateId = vendorId.slice(4);
+      if (candidateId.length === 24) {
+        society = await Society.findById(candidateId);
+      }
+    }
+
+    if (!society) {
+      logger.warn(`No society found matching Cashfree vendorId ${vendorId}`);
+      return { handled: false, reason: "vendor_society_not_found" };
+    }
+
+    const prevStatus = society.cashfreeVendorStatus;
+    society.cashfreeVendorId = vendorId;
+    society.cashfreeVendorStatus = rawStatus;
+    society.cashfreeVendorRemarks = remarks;
+    if (docs.length > 0) {
+      society.cashfreeVendorDocs = docs;
+    }
+    society.cashfreeLastSyncedAt = new Date();
+    await society.save();
+
+    try {
+      if (socketHelper.emitSocietyChange) {
+        socketHelper.emitSocietyChange("update", society);
+      } else {
+        socketHelper.emitToSociety(String(society._id), "society:change", {
+          action: "update",
+          id: society._id,
+          society,
+        });
+      }
+    } catch (_) {}
+
+    if (prevStatus !== rawStatus && (rawStatus === "ACTIVE" || rawStatus !== "PENDING")) {
+      try {
+        const { Membership } = require("../membership/membership.model");
+        const { notificationService } = require("../notification/notification.service");
+        const adminMembers = await Membership.find({
+          societyId: society._id,
+          role: "society_admin",
+          isActive: true,
+        })
+          .select("userId")
+          .lean();
+
+        const isApproved = rawStatus === "ACTIVE";
+        const title = isApproved
+          ? "Bank Details Approved by Cashfree"
+          : "Cashfree Bank Verification Update";
+        const body = isApproved
+          ? `Your society bank account for ${society.name} is now verified and active on Cashfree. Online payments are enabled.`
+          : `Cashfree updated your bank verification status to ${rawStatus.replace(/_/g, " ")}${remarks ? `: ${remarks}` : "."}`;
+
+        for (const admin of adminMembers) {
+          if (!admin.userId) continue;
+          notificationService
+            .createNotification({
+              societyId: society._id,
+              userId: admin.userId,
+              title,
+              body,
+              type: isApproved ? "system" : "urgent",
+              link: "/society/bank-details",
+            })
+            .catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    logger.info(`Updated society ${society._id} Cashfree vendor ${vendorId} status -> ${rawStatus}`);
+    return { handled: true, type: "vendor_status", societyId: society._id, status: rawStatus };
   }
 }
 

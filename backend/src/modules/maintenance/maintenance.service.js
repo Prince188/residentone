@@ -1075,20 +1075,15 @@ class MaintenanceService {
       }
       finalAmount = total;
     }
+    const { ensureApprovedSocietyForOnlinePayment } = require("../../shared/utils/bank-status");
+    const approvedSociety = await ensureApprovedSocietyForOnlinePayment(societyId);
+
     let order = null;
     let paymentGateway = "cashfree";
 
     if (cashfreeService.isCashfreeConfigured()) {
-      const { Society } = require("../society/society.model");
       const { User } = require("../user/user.model");
-      const society = await Society.findById(societyId).select("name contactEmail contactPhone bankDetails cashfreeVendorId").lean();
-      let vendorId = society?.cashfreeVendorId;
-      if (!vendorId && society?.bankDetails?.accountNumber && society?.bankDetails?.ifsc) {
-        vendorId = await cashfreeService.createOrUpdateVendor(society);
-        if (vendorId) {
-          await Society.findByIdAndUpdate(societyId, { cashfreeVendorId: vendorId });
-        }
-      }
+      const vendorId = approvedSociety.cashfreeVendorId;
 
       const user = await User.findById(userId).select("name email phone").lean();
 

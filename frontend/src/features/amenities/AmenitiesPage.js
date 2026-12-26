@@ -33,6 +33,7 @@ import {
   getAmenityMeta,
 } from "../../lib/amenities";
 import { openCashfreeCheckout } from "../../lib/cashfree";
+import { deriveBankApprovalState, getSocietyBankStatus } from "../../lib/societies";
 import api from "../../lib/api";
 import { hasPermissionForMembership } from "../../lib/permissions";
 
@@ -165,6 +166,18 @@ export default function AmenitiesPage() {
     enabled: Boolean(activeSociety),
   });
   const canManage = hasPermissionForMembership(membership, "manage_amenities", permissionsQuery.data);
+  const canManageBank =
+    ["society_admin", "super_admin"].includes(membership?.role) ||
+    hasPermissionForMembership(membership, "manage_bank_details", permissionsQuery.data);
+
+  const bankStatusQuery = useQuery({
+    queryKey: ["society-bank-status", activeSociety?.id],
+    queryFn: async () => (await getSocietyBankStatus(false)).data.data,
+    enabled: Boolean(activeSociety),
+    staleTime: 30000,
+  });
+  const bankApproval = deriveBankApprovalState(bankStatusQuery.data || activeSociety);
+  const isOnlineEnabled = bankStatusQuery.isSuccess || activeSociety ? bankApproval.isOnlinePaymentEnabled : true;
 
   const [selected, setSelected] = useState(null);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -652,21 +665,39 @@ export default function AmenitiesPage() {
                       </div>
                       <button
                         type="button"
-                        disabled={isBusy}
+                        disabled={!isOnlineEnabled || isBusy}
                         onClick={() =>
                           payOnlineMut.mutate({
                             amenityId: selected.id,
                             payload: { date, slot: targetSlot },
                           })
                         }
-                        className="mt-3 w-full rounded-full bg-primary px-4 py-2.5 text-label-md font-semibold text-on-primary hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                        className="mt-3 w-full rounded-full bg-primary px-4 py-2.5 text-label-md font-semibold text-on-primary hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
-                        {payOnlineMut.isPending
+                        {!isOnlineEnabled
+                          ? "Online Payment Unavailable"
+                          : payOnlineMut.isPending
                           ? "Creating order..."
                           : verifyingOnline
                           ? "Verifying payment..."
                           : `Pay ₹${totalPayable.toLocaleString("en-IN")} Online (Cashfree)`}
                       </button>
+                      {!isOnlineEnabled && (
+                        <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-label-sm text-amber-900">
+                          {bankApproval.state === "NOT_CONFIGURED"
+                            ? "Online payments are paused until society bank details are added."
+                            : bankApproval.state === "REJECTED"
+                            ? "Online payments are paused until Cashfree bank verification is fixed."
+                            : "Online payments are paused while Cashfree verifies society bank details."}{" "}
+                          {canManageBank ? (
+                            <Link to="/society/bank-details" className="font-bold text-primary underline">
+                              Check Bank Details
+                            </Link>
+                          ) : (
+                            "Please pay cash at the society office."
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Pay Cash at Office */}
