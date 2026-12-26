@@ -449,7 +449,7 @@ export default function PrivacyPolicyPage() {
                   <div>
                     <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8fd6b4]">Officer Name</span>
                     <p className="font-bold text-base">Grievance Redressal Officer</p>
-                    <p className="text-emerald-100/70">ResidentOne Technologies Pvt. Ltd.</p>
+                    <p className="text-emerald-100/70">Inoverse Technologies</p>
                   </div>
                   <div>
                     <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8fd6b4]">Direct Privacy Helpline</span>
@@ -460,7 +460,7 @@ export default function PrivacyPolicyPage() {
                   </div>
                 </div>
                 <div className="mt-4 border-t border-white/10 pt-4 text-[11px] text-emerald-200/60">
-                  Corporate Office: ResidentOne Technologies, Surat, Gujarat, India.
+                  Corporate Office: Inoverse Technologies, Surat, Gujarat, India.
                 </div>
               </div>
             </section>

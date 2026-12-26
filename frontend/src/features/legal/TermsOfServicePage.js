@@ -139,7 +139,7 @@ export default function TermsOfServicePage() {
                 </h2>
               </div>
               <p className="mb-4">
-                These Terms of Service (&ldquo;Terms&rdquo;) constitute a legally binding agreement between you (&ldquo;User&rdquo;, &ldquo;Resident&rdquo;, or &ldquo;Society Administrator&rdquo;) and <strong>ResidentOne Technologies Pvt. Ltd.</strong> (&ldquo;ResidentOne&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;). ResidentOne is a product of <strong>Inoverse Technologies</strong>.
+                These Terms of Service (&ldquo;Terms&rdquo;) constitute a legally binding agreement between you (&ldquo;User&rdquo;, &ldquo;Resident&rdquo;, or &ldquo;Society Administrator&rdquo;) and <strong>Inoverse Technologies</strong> (&ldquo;Inoverse Technologies&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;), the owner and operator of the <strong>ResidentOne</strong> platform.
               </p>
               <p className="text-on-surface-variant mb-2">
                 By registering an account, linking your flat unit, downloading the mobile app, or using any feature on ResidentOne, you agree to comply with and be bound by these Terms and our <strong>Privacy Policy</strong>.
