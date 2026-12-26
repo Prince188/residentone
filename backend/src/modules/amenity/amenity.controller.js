@@ -3,8 +3,15 @@ const amenityService = require("./amenity.service");
 class AmenityController {
   async list(req, res, next) {
     try {
-      const amenities = await amenityService.list(req.societyId);
-      res.json({ success: true, data: amenities.map((a) => amenityService.mapAmenity(a)) });
+      const result = await amenityService.list(req.societyId, req.query);
+      if (result && !Array.isArray(result) && Array.isArray(result.items)) {
+        return res.json({
+          success: true,
+          data: result.items.map((a) => amenityService.mapAmenity(a)),
+          pagination: result.pagination,
+        });
+      }
+      res.json({ success: true, data: result.map((a) => amenityService.mapAmenity(a)) });
     } catch (e) { next(e); }
   }
 

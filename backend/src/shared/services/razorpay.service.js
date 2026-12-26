@@ -1,6 +1,13 @@
 const crypto = require("crypto");
 const { config } = require("../../config");
 const logger = require("../../config/logger");
+const { CircuitBreaker } = require("../utils/circuit-breaker");
+
+const razorpayBreaker = new CircuitBreaker("razorpay", {
+  failureThreshold: 5,
+  resetTimeoutMs: 30000,
+  timeoutMs: 12000,
+});
 
 let razorpayInstance = null;
 
@@ -60,7 +67,7 @@ async function createOrder({ amount, receipt, currency = "INR", includeFee = tru
     receipt,
   };
   try {
-    const order = await instance.orders.create(options);
+    const order = await razorpayBreaker.execute(() => instance.orders.create(options));
     return {
       id: order.id,
       amount: order.amount,

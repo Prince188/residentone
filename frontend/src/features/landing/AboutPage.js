@@ -220,6 +220,9 @@ export default function AboutPage() {
             <img
               src="/inoverse-logo.png"
               alt="Inoverse Technologies"
+              width={220}
+              height={64}
+              loading="lazy"
               className="h-14 w-auto max-w-full object-contain md:h-16"
             />
           </div>

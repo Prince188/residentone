@@ -1,51 +1,39 @@
 const jwt = require("jsonwebtoken");
 const { config } = require("../config");
 const { AppError } = require("../shared/utils/errors");
-const { createContext } = require("../shared/async-context");
+const { createContext, getContext } = require("../shared/async-context");
 const logger = require("../config/logger");
 const { User } = require("../modules/user/user.model");
+const { cacheGet, cacheSet, cacheDel } = require("../config/redis");
 
-// In-memory cache for user security validation (10 seconds TTL per user)
-// Avoids database round-trips on rapid consecutive API calls while ensuring fast revocation
-const userSecurityCache = new Map();
-const CACHE_TTL_MS = 10 * 1000;
+const CACHE_TTL_SEC = 10;
 
 function invalidateUserSecurityCache(userId) {
   if (userId) {
-    userSecurityCache.delete(String(userId));
+    cacheDel(`auth:sec:${String(userId)}`).catch(() => {});
   }
 }
 
-// Background cleanup every 5 minutes
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, val] of userSecurityCache.entries()) {
-    if (now - val.timestamp > CACHE_TTL_MS * 2) {
-      userSecurityCache.delete(key);
-    }
-  }
-}, 5 * 60 * 1000).unref();
-
 async function getUserSecurityData(userId) {
-  const key = String(userId);
-  const cached = userSecurityCache.get(key);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-    return cached.data;
+  const cacheKey = `auth:sec:${String(userId)}`;
+  const cached = await cacheGet(cacheKey);
+  if (cached) {
+    return cached;
   }
   const user = await User.findById(userId).select("isActive tokenVersion").lean();
   if (user) {
-    userSecurityCache.set(key, { data: user, timestamp: Date.now() });
+    await cacheSet(cacheKey, user, CACHE_TTL_SEC);
   }
   return user;
 }
 
 async function authenticate(req, _res, next) {
   const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
+  const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
+  const token = bearerToken || req.cookies?.accessToken || null;
+  if (!token) {
     return next(new AppError("No token provided", 401));
   }
-
-  const token = authHeader.split(" ")[1];
 
   try {
     const decoded = jwt.verify(token, config.jwt.accessSecret);
@@ -77,12 +65,19 @@ async function authenticate(req, _res, next) {
     req.role = req.roles;
     req.accountRole = req.roles.includes("super_admin") ? "super_admin" : null;
 
-    const store = createContext({
-      userId: decoded.userId,
-      societyId: decoded.societyId,
-      role: decoded.role,
-    });
-    req.asyncContext = store;
+    const existingCtx = getContext();
+    if (existingCtx) {
+      existingCtx.userId = decoded.userId;
+      existingCtx.societyId = decoded.societyId;
+      existingCtx.role = decoded.role;
+      req.asyncContext = existingCtx;
+    } else {
+      req.asyncContext = createContext({
+        userId: decoded.userId,
+        societyId: decoded.societyId,
+        role: decoded.role,
+      });
+    }
 
     next();
   } catch (error) {

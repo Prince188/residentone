@@ -582,10 +582,23 @@ class RecurringExpenseService {
 
 const recurringExpenseService = new RecurringExpenseService();
 
+const { registerJobProcessor, enqueueJob } = require("../../shared/queues/job-queue");
+const { getRedisClient } = require("../../config/redis");
+
+registerJobProcessor("recurring-expense-sweep", async () => {
+  return recurringExpenseService.processDueRecurringExpenses();
+});
+
 async function runScheduledRecurringExpenseCheck() {
   if (globalSweepInFlight) return globalSweepInFlight;
-  globalSweepInFlight = recurringExpenseService
-    .processDueRecurringExpenses()
+  const redis = getRedisClient();
+  if (redis) {
+    try {
+      const acquired = await redis.set("lock:recurring-expense-sweep", process.pid, "NX", "EX", 1200);
+      if (!acquired) return { checked: 0, posted: 0, skippedByLock: true };
+    } catch (_) {}
+  }
+  globalSweepInFlight = enqueueJob("recurring-expense-sweep", "sweep", {})
     .catch((err) => {
       logger.error("[RecurringExpense] Scheduler sweep error:", err);
       return { checked: 0, posted: 0 };

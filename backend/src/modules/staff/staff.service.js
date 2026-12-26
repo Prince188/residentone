@@ -30,8 +30,38 @@ class StaffService {
     };
   }
 
-  async listStaff(societyId) {
-    const list = await Staff.find({ societyId, isActive: true })
+  async listStaff(societyId, query = {}) {
+    const baseFilter = { societyId, isActive: true };
+
+    if (query.page || query.limit) {
+      const { parsePagination, buildPaginationMeta } = require("../../shared/utils/pagination");
+      const { page, limit, skip, isAll } = parsePagination(query, 20);
+      const q = Staff.find(baseFilter)
+        .populate("userId", "name phone email avatar")
+        .sort({ createdAt: -1 });
+      if (!isAll && limit) q.skip(skip).limit(limit);
+
+      const [list, allTypes] = await Promise.all([
+        q.lean(),
+        Staff.find(baseFilter).select("staffType").lean(),
+      ]);
+
+      const counts = {
+        guards: allTypes.filter((s) => s.staffType === "security_guard").length,
+        technicians: allTypes.filter((s) => s.staffType === "technician").length,
+        housekeeping: allTypes.filter((s) => s.staffType === "housekeeping").length,
+        gardeners: allTypes.filter((s) => s.staffType === "gardener").length,
+        total: allTypes.length,
+      };
+
+      return {
+        staff: list,
+        counts,
+        pagination: buildPaginationMeta(allTypes.length, page, isAll ? allTypes.length : limit),
+      };
+    }
+
+    const list = await Staff.find(baseFilter)
       .populate("userId", "name phone email avatar")
       .sort({ createdAt: -1 })
       .lean();

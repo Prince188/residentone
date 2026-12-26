@@ -1,30 +1,43 @@
 const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
 const { config } = require("../config");
+const { isAllowedOrigin } = require("../config/cors");
 const logger = require("../config/logger");
+const { getRedisClient, createRedisConnection } = require("../config/redis");
 
 let io;
 
 function initSocket(server) {
-  const allowedOrigins = [
-    config.cors.origin,
-    "http://localhost:3000",
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "https://residentone.vercel.app",
-  ].filter(Boolean);
-
   io = new Server(server, {
     cors: {
       origin: (origin, callback) => {
-        if (!origin) return callback(null, true);
-        if (allowedOrigins.includes(origin) || origin.endsWith(".vercel.app")) return callback(null, true);
-        return callback(null, true);
+        if (isAllowedOrigin(origin)) return callback(null, true);
+        logger.warn({ origin }, "Rejected Socket.IO connection from unauthorized origin");
+        return callback(new Error("Origin not allowed by CORS"), false);
       },
       credentials: true,
       methods: ["GET", "POST"],
     },
   });
+
+  // Enable Redis adapter when Redis is connected so Socket.IO scales horizontally across instances
+  const pubClient = getRedisClient();
+  if (pubClient) {
+    try {
+      const { createAdapter } = require("@socket.io/redis-adapter");
+      const subClient = createRedisConnection("socket-sub");
+      if (subClient) {
+        subClient.connect().then(() => {
+          io.adapter(createAdapter(pubClient, subClient));
+          logger.info("Socket.IO Redis adapter attached for multi-node scaling");
+        }).catch((err) => {
+          logger.warn({ err: err?.message }, "Socket.IO Redis adapter connection failed; running single-node");
+        });
+      }
+    } catch (err) {
+      logger.warn({ err: err?.message }, "Socket.IO Redis adapter unavailable; running single-node");
+    }
+  }
 
   io.use(async (socket, next) => {
     const token = socket.handshake.auth.token;

@@ -21,6 +21,7 @@
  * - View pickup PINs for parcels waiting at the security desk and browse past collections.
  */
 import { useState, useEffect, useMemo } from "react";
+import useDebounce from "../../hooks/useDebounce";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import useAuthStore from "../../stores/auth.store";
@@ -53,6 +54,7 @@ export default function VisitorsPage() {
   const [activeTab, setActiveTab] = useState(initialTab); // 'inside' | 'expected' | 'pending' | 'parcels' | 'history'
   const [isPreApproveOpen, setIsPreApproveOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebounce(searchQuery, 300);
   const [selectedType, setSelectedType] = useState("all");
   const [page, setPage] = useState(1);
 
@@ -144,7 +146,7 @@ export default function VisitorsPage() {
       activeSociety?.id,
       activeTab,
       selectedType,
-      searchQuery,
+      debouncedSearch,
       page,
     ],
     queryFn: async () =>
@@ -152,7 +154,7 @@ export default function VisitorsPage() {
         await getVisitors({
           status: activeTab,
           visitorType: selectedType !== "all" ? selectedType : undefined,
-          search: searchQuery.trim() || undefined,
+          search: debouncedSearch.trim() || undefined,
           page,
           limit: 15,
         })

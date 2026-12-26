@@ -704,13 +704,15 @@ class UnitService {
             { societyId, userId: { $in: famUserIds } },
             { $pull: { units: unit._id } }
           );
-          const famMems = await Membership.find({ societyId, userId: { $in: famUserIds } });
-          for (const fm of famMems) {
-            if (fm.role === "resident" && (!fm.units || fm.units.length === 0)) {
-              fm.isActive = false;
-              await fm.save();
-            }
-          }
+          await Membership.updateMany(
+            {
+              societyId,
+              userId: { $in: famUserIds },
+              role: "resident",
+              $or: [{ units: { $exists: false } }, { units: { $size: 0 } }],
+            },
+            { $set: { isActive: false } }
+          );
         }
       }
     } catch (_) {}
@@ -736,13 +738,20 @@ class UnitService {
           unitId: unit._id,
           userId: { $in: departedUserIds },
         }).lean();
-        for (const v of votesToRemove) {
-          const updatePath = `options.${v.selectedOptionIndex}.votes`;
-          await Poll.updateOne(
-            { _id: v.pollId, [updatePath]: { $gt: 0 } },
-            { $inc: { [updatePath]: -1 } }
-          );
-          await PollVote.deleteOne({ _id: v._id });
+        if (votesToRemove.length > 0) {
+          const pollOps = votesToRemove.map((v) => {
+            const updatePath = `options.${v.selectedOptionIndex}.votes`;
+            return {
+              updateOne: {
+                filter: { _id: v.pollId, [updatePath]: { $gt: 0 } },
+                update: { $inc: { [updatePath]: -1 } },
+              },
+            };
+          });
+          await Promise.all([
+            Poll.bulkWrite(pollOps),
+            PollVote.deleteMany({ _id: { $in: votesToRemove.map((v) => v._id) } }),
+          ]);
         }
       }
     } catch (_) {}

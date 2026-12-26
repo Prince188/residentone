@@ -1,6 +1,7 @@
 const { Society } = require("../modules/society/society.model");
 const { hasPermission, hasPermissionForMembership } = require("../shared/permissions");
 const { AppError } = require("../shared/utils/errors");
+const { cacheGet, cacheSet } = require("../config/redis");
 
 function requirePermission(permission) {
   return async (req, _res, next) => {
@@ -26,8 +27,13 @@ function requirePermission(permission) {
 
       let customPermissions = null;
       if (req.societyId) {
-        const society = await Society.findById(req.societyId).select("rolePermissions").lean();
-        customPermissions = society?.rolePermissions || null;
+        const cacheKey = `society:perms:${req.societyId}`;
+        customPermissions = await cacheGet(cacheKey);
+        if (customPermissions === null) {
+          const society = await Society.findById(req.societyId).select("rolePermissions").lean();
+          customPermissions = society?.rolePermissions || {};
+          await cacheSet(cacheKey, customPermissions, 60);
+        }
       }
 
       if (membership && hasPermissionForMembership(membership, permission, customPermissions)) {

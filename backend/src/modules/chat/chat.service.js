@@ -149,28 +149,34 @@ class ChatService {
       : [];
     const readMap = new Map(readDocs.map((r) => [String(r.groupId), r.lastReadAt]));
 
-    // Calculate unread count per group
-    const unreadCounts = await Promise.all(
-      groups.map(async (g) => {
-        const gid = String(g._id);
-        const lastRead = readMap.get(gid);
-        const gObjectId = mongoose.Types.ObjectId.isValid(g._id) ? new mongoose.Types.ObjectId(g._id) : g._id;
-        const query = {
-          societyId: sObjectId,
-          groupId: gObjectId,
-          isActive: true,
-        };
-        if (uObjectId) {
-          query.senderId = { $ne: uObjectId };
-        }
+    // Calculate unread count per group in a single aggregation query (avoids N+1 countDocuments)
+    let unreadMap = new Map();
+    if (groupIds.length) {
+      const orConditions = groups.map((g) => {
+        const gObjectId = mongoose.Types.ObjectId.isValid(g._id)
+          ? new mongoose.Types.ObjectId(g._id)
+          : g._id;
+        const lastRead = readMap.get(String(g._id));
+        const cond = { groupId: gObjectId };
         if (lastRead) {
-          query.createdAt = { $gt: lastRead };
+          cond.createdAt = { $gt: lastRead };
         }
-        const count = await ChatMessage.countDocuments(query);
-        return [gid, count];
-      })
-    );
-    const unreadMap = new Map(unreadCounts);
+        return cond;
+      });
+      const matchStage = {
+        societyId: sObjectId,
+        isActive: true,
+        $or: orConditions,
+      };
+      if (uObjectId) {
+        matchStage.senderId = { $ne: uObjectId };
+      }
+      const unreadAgg = await ChatMessage.aggregate([
+        { $match: matchStage },
+        { $group: { _id: "$groupId", count: { $sum: 1 } } },
+      ]);
+      unreadMap = new Map(unreadAgg.map((row) => [String(row._id), row.count]));
+    }
 
     return groups.map((g) => ({
       id: g._id,

@@ -2,6 +2,14 @@ const { Resend } = require("resend");
 const { config } = require("../../config");
 const logger = require("../../config/logger");
 const { AppError } = require("../utils/errors");
+const { CircuitBreaker } = require("../utils/circuit-breaker");
+const { registerJobProcessor, enqueueJob } = require("../queues/job-queue");
+
+const resendBreaker = new CircuitBreaker("resend-email", {
+  failureThreshold: 5,
+  resetTimeoutMs: 60000,
+  timeoutMs: 12000,
+});
 
 function escapeHtml(str) {
   return String(str || "")
@@ -229,7 +237,7 @@ class EmailService {
     const resend = this.getClient();
     const fromEmail = payload.from;
 
-    let response = await resend.emails.send(payload);
+    let response = await resendBreaker.execute(() => resend.emails.send(payload));
     if (
       response?.error &&
       !String(fromEmail).toLowerCase().includes("@resend.dev") &&
@@ -239,10 +247,12 @@ class EmailService {
         { fromEmail, reason: response.error.message, context },
         "Primary sender domain unverified in Resend; retrying with onboarding@resend.dev"
       );
-      response = await resend.emails.send({
-        ...payload,
-        from: "ResidentOne <onboarding@resend.dev>",
-      });
+      response = await resendBreaker.execute(() =>
+        resend.emails.send({
+          ...payload,
+          from: "ResidentOne <onboarding@resend.dev>",
+        })
+      );
     }
 
     if (response?.error) {
@@ -261,4 +271,15 @@ class EmailService {
   }
 }
 
-module.exports = new EmailService();
+const emailService = new EmailService();
+
+registerJobProcessor("email-send", async ({ method, args }) => {
+  if (typeof emailService[method] === "function") {
+    return emailService[method](args);
+  }
+});
+
+emailService.enqueueEmail = async (method, args) =>
+  enqueueJob("email-send", method, { method, args });
+
+module.exports = emailService;

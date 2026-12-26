@@ -197,13 +197,25 @@ class BirthdayNotificationService {
 
 const birthdayNotificationService = new BirthdayNotificationService();
 
+const { registerJobProcessor, enqueueJob } = require("../../shared/queues/job-queue");
+const { getRedisClient } = require("../../config/redis");
+
+registerJobProcessor("birthday-sweep", async () => {
+  return birthdayNotificationService.sendTodaysBirthdays({ forceHourCheck: true });
+});
+
 function initBirthdayScheduler() {
   if (schedulerStarted) return;
   schedulerStarted = true;
 
   const runCheck = async () => {
     try {
-      await birthdayNotificationService.sendTodaysBirthdays({ forceHourCheck: true });
+      const redis = getRedisClient();
+      if (redis) {
+        const acquired = await redis.set("lock:birthday-sweep", process.pid, "NX", "EX", 1200);
+        if (!acquired) return;
+      }
+      await enqueueJob("birthday-sweep", "daily-check", {});
     } catch (err) {
       logger.warn("[Birthday] Scheduled birthday check failed:", err?.message);
     }

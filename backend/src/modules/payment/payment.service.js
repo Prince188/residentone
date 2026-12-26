@@ -6,6 +6,7 @@ const { Society } = require("../society/society.model");
 const logger = require("../../config/logger");
 const socketHelper = require("../../socket");
 const { resolveUnitResidentSnapshot } = require("../../shared/utils/resident-snapshot");
+const { runInTransaction } = require("../../shared/utils/db-transaction");
 
 class PaymentService {
   /**
@@ -123,17 +124,24 @@ class PaymentService {
         return { handled: true, type: "subscription", alreadyPaid: true };
       }
 
-      subPayment.status = "paid";
-      subPayment.gateway = "Cashfree";
-      subPayment.cashfreePaymentId = cfPaymentId;
-      subPayment.paidAt = payment?.payment_time ? new Date(payment.payment_time) : new Date();
-      await subPayment.save();
+      await runInTransaction(async (session) => {
+        const opts = session ? { session } : {};
+        subPayment.status = "paid";
+        subPayment.gateway = "Cashfree";
+        subPayment.cashfreePaymentId = cfPaymentId;
+        subPayment.paidAt = payment?.payment_time ? new Date(payment.payment_time) : new Date();
+        await subPayment.save(opts);
 
-      await Society.findByIdAndUpdate(subPayment.societyId, {
-        isSubscriptionPaid: true,
-        subscriptionPlan: subPayment.plan,
-        subscriptionBilling: subPayment.billingCycle,
-        subscriptionExpiresAt: subPayment.periodEnd,
+        await Society.findByIdAndUpdate(
+          subPayment.societyId,
+          {
+            isSubscriptionPaid: true,
+            subscriptionPlan: subPayment.plan,
+            subscriptionBilling: subPayment.billingCycle,
+            subscriptionExpiresAt: subPayment.periodEnd,
+          },
+          opts
+        );
       });
 
       logger.info(`Society subscription marked paid via Cashfree webhook for society ${subPayment.societyId}`);

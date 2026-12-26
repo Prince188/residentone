@@ -1,6 +1,14 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
+const argon2 = require("argon2");
 const { ACCOUNT_ROLES, DEFAULT_ACCOUNT_ROLE } = require("../../shared/types");
+
+const ARGON2_OPTIONS = {
+  type: argon2.argon2id,
+  memoryCost: 19456, // 19 MiB (OWASP recommended minimum for interactive logins)
+  timeCost: 2,
+  parallelism: 1,
+};
 
 const userSchema = new mongoose.Schema(
   {
@@ -145,11 +153,26 @@ userSchema.pre("save", async function () {
     this.referralCode = "REF-" + crypto.randomBytes(3).toString("hex").toUpperCase();
   }
   if (!this.isModified("passwordHash")) return;
-  this.passwordHash = await bcrypt.hash(this.passwordHash, 12);
+  if (typeof this.passwordHash === "string" && this.passwordHash.startsWith("$argon2")) {
+    return;
+  }
+  this.passwordHash = await argon2.hash(this.passwordHash, ARGON2_OPTIONS);
 });
 
 userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!this.passwordHash || !candidatePassword) return false;
+  if (this.passwordHash.startsWith("$argon2")) {
+    try {
+      return await argon2.verify(this.passwordHash, candidatePassword);
+    } catch (_) {
+      return false;
+    }
+  }
   return bcrypt.compare(candidatePassword, this.passwordHash);
+};
+
+userSchema.methods.needsPasswordRehash = function () {
+  return typeof this.passwordHash === "string" && !this.passwordHash.startsWith("$argon2id$");
 };
 
 userSchema.methods.isLocked = function () {

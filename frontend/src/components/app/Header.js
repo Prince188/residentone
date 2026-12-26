@@ -88,11 +88,15 @@ export default function Header({ onMenuClick }) {
         <img
           src="/logo-mark.png"
           alt="ResidentOne"
+          width={28}
+          height={28}
           className="h-7 w-7 object-contain sm:hidden"
         />
         <img
           src="/residentone-logo.png"
           alt="ResidentOne"
+          width={164}
+          height={22}
           className="hidden h-[22px] w-auto object-contain sm:block"
         />
       </Link>

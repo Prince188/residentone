@@ -1,8 +1,15 @@
 const { Expo } = require('expo-server-sdk');
 const { User } = require('../../modules/user/user.model');
 const logger = require('../../config/logger');
+const { CircuitBreaker } = require('../utils/circuit-breaker');
+const { registerJobProcessor, enqueueJob } = require('../queues/job-queue');
 
 const expo = new Expo();
+const expoBreaker = new CircuitBreaker('expo-push', {
+  failureThreshold: 5,
+  resetTimeoutMs: 60000,
+  timeoutMs: 12000,
+});
 
 /**
  * Service for dispatching Expo Push Notifications to mobile devices.
@@ -64,9 +71,9 @@ class PushNotificationService {
       const chunks = expo.chunkPushNotifications(messages);
       for (const chunk of chunks) {
         try {
-          await expo.sendPushNotificationsAsync(chunk);
+          await expoBreaker.execute(() => expo.sendPushNotificationsAsync(chunk));
         } catch (error) {
-          logger.warn('Expo push notification chunk send error:', error);
+          logger.warn({ err: error?.message }, 'Expo push notification chunk send error');
         }
       }
     } catch (err) {
@@ -109,5 +116,18 @@ class PushNotificationService {
 }
 
 const pushNotificationService = new PushNotificationService();
+
+registerJobProcessor('push-notifications', async (payload) => {
+  if (payload?.scope === 'society') {
+    return pushNotificationService.sendPushToSociety(payload);
+  }
+  return pushNotificationService.sendPushToUsers(payload);
+});
+
+pushNotificationService.enqueuePushToUsers = (payload) =>
+  enqueueJob('push-notifications', 'users', { scope: 'users', ...payload });
+
+pushNotificationService.enqueuePushToSociety = (payload) =>
+  enqueueJob('push-notifications', 'society', { scope: 'society', ...payload });
 
 module.exports = { pushNotificationService, PushNotificationService };

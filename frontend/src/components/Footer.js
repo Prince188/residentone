@@ -93,6 +93,9 @@ export default function Footer() {
               <img
                 src="/residentone-logo.png"
                 alt="ResidentOne"
+                width={179}
+                height={24}
+                loading="lazy"
                 className="h-6 w-auto object-contain"
               />
             </Link>

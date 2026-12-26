@@ -244,7 +244,7 @@ class SocietyService {
             },
           },
         },
-      ]).catch(() => []),
+      ]).read(require("../../config/database").getAnalyticsReadPreference()).catch(() => []),
       Society.find({}).sort({ createdAt: -1 }).limit(5).lean().catch(() => []),
       Complaint.find({ status: { $in: ["open", "in_progress"] } })
         .populate("societyId", "name")
@@ -1324,6 +1324,10 @@ class SocietyService {
       { rolePermissions: sanitized, updatedBy: userId },
       { new: true, runValidators: true }
     ).select("rolePermissions");
+    try {
+      const { cacheDel } = require("../../config/redis");
+      await cacheDel(`society:perms:${String(societyId)}`);
+    } catch (_) {}
     try {
       const s = require("../../socket");
       if (s.emitToSociety) s.emitToSociety(String(societyId), "permissions:change", { societyId, rolePermissions: society.rolePermissions });

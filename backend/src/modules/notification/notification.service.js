@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const { Notification } = require("./notification.model");
 const { Membership } = require("../membership/membership.model");
 const { AppError } = require("../../shared/utils/errors");
-const { buildPaginationMeta } = require("../../shared/utils/pagination");
+const { buildPaginationMeta, parseCursorPagination, buildCursorMeta } = require("../../shared/utils/pagination");
 const socketHelper = require("../../socket");
 const logger = require("../../config/logger");
 
@@ -143,6 +143,7 @@ class NotificationService {
     userId,
     page = 1,
     limit = 20,
+    cursor = undefined,
     unreadOnly = false,
     type = null,
     search = "",
@@ -183,6 +184,21 @@ class NotificationService {
         { title: { $regex: s, $options: "i" } },
         { body: { $regex: s, $options: "i" } },
       ];
+    }
+
+    if (cursor !== undefined) {
+      const { cursor: cursorObjId, limit: cLimit } = parseCursorPagination({ cursor, limit }, 20);
+      const cursorQuery = cursorObjId ? { ...query, _id: { $lt: cursorObjId } } : query;
+      const [docs, unreadCount] = await Promise.all([
+        Notification.find(cursorQuery).sort({ _id: -1 }).limit(cLimit + 1).lean(),
+        Notification.countDocuments({ societyId, userId, isRead: false }),
+      ]);
+      const result = buildCursorMeta(docs, cLimit);
+      return {
+        notifications: result.items.map((d) => this.mapNotification(d)),
+        unreadCount,
+        pagination: result.pagination,
+      };
     }
 
     const [docs, total, unreadCount] = await Promise.all([

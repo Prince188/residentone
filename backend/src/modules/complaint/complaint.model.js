@@ -95,6 +95,10 @@ complaintSchema.index({ societyId: 1, category: 1 });
 complaintSchema.index({ societyId: 1, createdAt: -1 });
 complaintSchema.index({ societyId: 1, raisedBy: 1 });
 complaintSchema.index({ societyId: 1, isPublic: 1 });
+complaintSchema.index(
+  { title: "text", description: "text" },
+  { name: "complaint_text_idx", weights: { title: 5, description: 2 } }
+);
 
 tenantPlugin(complaintSchema);
 

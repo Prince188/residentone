@@ -72,10 +72,21 @@ const config = {
   },
 
   cloudinary: {
-    cloudName: process.env.CLOUDINARY_CLOUD_NAME || "klwbffur",
-    apiKey: process.env.CLOUDINARY_API_KEY || "998551396528618",
-    apiSecret: process.env.CLOUDINARY_API_SECRET || "Bq7fzgw05HTWT6IfHsjUiMMQiCI",
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || null,
+    apiKey: process.env.CLOUDINARY_API_KEY || null,
+    apiSecret: process.env.CLOUDINARY_API_SECRET || null,
   },
+
+  redis: {
+    url: process.env.REDIS_URL || null,
+  },
+
+  cookies: {
+    sameSite: process.env.COOKIE_SAME_SITE || (process.env.NODE_ENV === "production" ? "none" : "lax"),
+    secure: process.env.NODE_ENV === "production",
+  },
+
+  requestTimeoutMs: parseInt(process.env.REQUEST_TIMEOUT_MS || "25000", 10),
 };
 
 module.exports = { config };

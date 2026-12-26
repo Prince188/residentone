@@ -8,7 +8,22 @@ import axios from "axios";
 
 const api = axios.create({
   baseURL: process.env.REACT_APP_API_URL || "/api/v1",
+  timeout: 15000,
+  withCredentials: true,
 });
+
+/** Generates a per-action idempotency key for safe payment/mutation retries. */
+export function createIdempotencyKey() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `idem_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** Returns Axios config headers carrying an `Idempotency-Key`. */
+export function withIdempotency(key = createIdempotencyKey()) {
+  return { headers: { "Idempotency-Key": key } };
+}
 
 // Held in memory (not localStorage) so short-lived access tokens are cleared on page reload.
 let accessToken = null;
@@ -51,13 +66,16 @@ export function getSocketUrl() {
     : "https://residentone.onrender.com";
 }
 
-// Request interceptor: attach auth credentials and active society scope to every request.
+// Request interceptor: attach auth credentials, trace ID, and active society scope.
 api.interceptors.request.use((config) => {
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
   if (activeSocietyId) {
     config.headers["x-society-id"] = activeSocietyId;
+  }
+  if (!config.headers["x-request-id"]) {
+    config.headers["x-request-id"] = createIdempotencyKey();
   }
   return config;
 });
@@ -75,23 +93,24 @@ api.interceptors.response.use(
       originalRequest._retry = true;
 
       const refreshToken = localStorage.getItem("refreshToken");
-      if (refreshToken) {
-        try {
-          const response = await axios.post(
-            `${process.env.REACT_APP_API_URL || "/api/v1"}/auth/refresh`,
-            { refreshToken }
-          );
-          const { accessToken: newAccess, refreshToken: newRefresh } = response.data.data;
-          setAccessToken(newAccess);
-          localStorage.setItem("refreshToken", newRefresh);
-          originalRequest.headers.Authorization = `Bearer ${newAccess}`;
-          return api(originalRequest);
-        } catch (refreshError) {
-          localStorage.removeItem("refreshToken");
-          setAccessToken(null);
+      try {
+        const response = await axios.post(
+          `${process.env.REACT_APP_API_URL || "/api/v1"}/auth/refresh`,
+          refreshToken ? { refreshToken } : {},
+          { withCredentials: true, timeout: 15000 }
+        );
+        const { accessToken: newAccess, refreshToken: newRefresh } = response.data.data;
+        setAccessToken(newAccess);
+        if (newRefresh) localStorage.setItem("refreshToken", newRefresh);
+        originalRequest.headers.Authorization = `Bearer ${newAccess}`;
+        return api(originalRequest);
+      } catch (refreshError) {
+        localStorage.removeItem("refreshToken");
+        setAccessToken(null);
+        if (window.location.pathname !== "/login") {
           window.location.href = "/login";
-          return Promise.reject(refreshError);
         }
+        return Promise.reject(refreshError);
       }
     }
 

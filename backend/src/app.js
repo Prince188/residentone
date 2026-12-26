@@ -1,10 +1,15 @@
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-const morgan = require("morgan");
-const compression = require("compression");
+const cookieParser = require("cookie-parser");
 const { config } = require("./config");
+const { corsOptions } = require("./config/cors");
 const { errorHandler } = require("./middlewares/error.middleware");
+const { requestTraceMiddleware } = require("./middlewares/request-trace.middleware");
+const { requestTimeoutMiddleware } = require("./middlewares/timeout.middleware");
+const { brotliOrGzipCompression } = require("./middlewares/compression.middleware");
+const { idempotencyMiddleware } = require("./middlewares/idempotency.middleware");
+const { csrfOriginMiddleware } = require("./middlewares/csrf.middleware");
 
 const authRoutes = require("./modules/auth/auth.routes");
 const userRoutes = require("./modules/user/user.routes");
@@ -100,48 +105,13 @@ app.use(
   })
 );
 
-// Strict CORS: allow official production domain, Vercel branch previews, and dev localhost
-const allowedOrigins = [
-  config.cors?.origin,
-  "http://localhost:3000",
-  "http://localhost:5173",
-  "http://localhost:5174",
-  "http://localhost:8081",
-  "http://localhost:19006",
-  "http://localhost:8082",
-  "https://residentone.vercel.app",
-  "https://residentone.in",
-  "https://www.residentone.in",
-].filter(Boolean);
-
-const corsOptions = {
-  origin: (origin, callback) => {
-    // Native mobile apps (iOS / Android) and server-to-server calls send no origin header
-    if (!origin) return callback(null, true);
-
-    const isAllowed =
-      allowedOrigins.includes(origin) ||
-      origin === "https://residentone.vercel.app" ||
-      /^https:\/\/([a-z0-9-]+\.)?residentone\.vercel\.app$/.test(origin) ||
-      origin.startsWith("http://localhost:") ||
-      origin.startsWith("http://127.0.0.1:") ||
-      origin === "http://localhost" ||
-      origin === "http://127.0.0.1";
-
-    if (isAllowed) {
-      return callback(null, true);
-    }
-    return callback(null, false);
-  },
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  exposedHeaders: ["Content-Disposition"],
-  maxAge: 86400, // Cache preflight OPTIONS responses for 24 hours (eliminates preflight delay)
-};
-
+// CORS config is centralized in ./config/cors.js and shared with Socket.IO & CSRF guards
+app.use(requestTraceMiddleware);
+app.use(requestTimeoutMiddleware(config.requestTimeoutMs));
 app.use(cors(corsOptions));
-app.use(compression({ threshold: 1024 }));
-app.use(morgan(config.isProduction ? "combined" : "dev"));
+app.use(brotliOrGzipCompression);
+app.use(cookieParser());
+app.use(csrfOriginMiddleware);
 app.use(
   express.json({
     limit: "1mb",
@@ -167,8 +137,8 @@ app.get("/", (_req, res) => {
   });
 });
 
-// Global rate limiter on all API endpoints (blocks scraping & DDoS)
-app.use("/api/v1", globalApiLimiter);
+// Global rate limiter and idempotency protection on all API endpoints
+app.use("/api/v1", globalApiLimiter, idempotencyMiddleware());
 
 app.use("/api/v1/health", healthRoutes);
 app.use("/api/v1/auth", authRoutes);

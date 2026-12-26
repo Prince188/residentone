@@ -22,6 +22,7 @@
  * `<CreateSocietyModal>`, `<NotificationToastContainer>`,
  * `<ForceChangePasswordModal>`, and `<ServerKeepAlive>`.
  */
+import { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import queryClient from "./lib/queryClient";
@@ -30,105 +31,119 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import PublicLayout from "./components/PublicLayout";
 import AppLayout from "./components/app/AppLayout";
 import LandingPage from "./features/landing/LandingPage";
-import AboutPage from "./features/landing/AboutPage";
-import PricingPage from "./features/landing/PricingPage";
-import ContactPage from "./features/landing/ContactPage";
-import FeaturesPage from "./features/landing/FeaturesPage";
-import PrivacyPolicyPage from "./features/legal/PrivacyPolicyPage";
-import TermsOfServicePage from "./features/legal/TermsOfServicePage";
 import LoginPage from "./features/auth/LoginPage";
 import RegisterPage from "./features/auth/RegisterPage";
-import ForgotPasswordPage from "./features/auth/ForgotPasswordPage";
-import ResetPasswordPage from "./features/auth/ResetPasswordPage";
-import CreateSocietyPage from "./features/society/CreateSocietyPage";
 import SuperAdminRoute from "./components/SuperAdminRoute";
-import AdminSocietiesPage from "./features/admin/AdminSocietiesPage";
-import PendingApprovalsPage from "./features/admin/PendingApprovalsPage";
-import AdminCreateSocietyPage from "./features/admin/AdminCreateSocietyPage";
-import AdminSocietyDetailPage from "./features/admin/AdminSocietyDetailPage";
-import AdminAnalyticsPage from "./features/admin/AdminAnalyticsPage";
-import AdminMaintenanceAnalyticsPage from "./features/admin/AdminMaintenanceAnalyticsPage";
-import AdminCollectionsAnalyticsPage from "./features/admin/AdminCollectionsAnalyticsPage";
-import AdminUsersPage from "./features/admin/AdminUsersPage";
-import AdminReferralsPage from "./features/admin/AdminReferralsPage";
-import AdminCouponsPage from "./features/admin/AdminCouponsPage";
-import AdminAppIconPage from "./features/admin/AdminAppIconPage";
-import AdminDailyThoughtPage from "./features/admin/AdminDailyThoughtPage";
-import AdminHomeAdsPage from "./features/admin/AdminHomeAdsPage";
-import DashboardPage from "./features/dashboard/DashboardPage";
-import MaintenancePage from "./features/maintenance/MaintenancePage";
-import MaintenanceDetailPage from "./features/maintenance/MaintenanceDetailPage";
-import PayMaintenancePage from "./features/maintenance/PayMaintenancePage";
-import SocietyDuesPage from "./features/maintenance/SocietyDuesPage";
-import SocietyDueDetailPage from "./features/maintenance/SocietyDueDetailPage";
-import MaintenanceHistoryPage from "./features/maintenance/MaintenanceHistoryPage";
-import MaintenanceCycleDetailPage from "./features/maintenance/MaintenanceCycleDetailPage";
-import ComplaintsPage from "./features/complaints/ComplaintsPage";
-import CreateComplaintPage from "./features/complaints/CreateComplaintPage";
-import ComplaintDetailPage from "./features/complaints/ComplaintDetailPage";
-import VisitorsPage from "./features/visitors/VisitorsPage";
-import GateTerminalPage from "./features/visitors/GateTerminalPage";
-import PublicVisitorPassPage from "./features/visitors/PublicVisitorPassPage";
-import NoticesPage from "./features/notices/NoticesPage";
-import CreateNoticePage from "./features/notices/CreateNoticePage";
-import AmenitiesPage from "./features/amenities/AmenitiesPage";
-import ManageAmenitiesPage from "./features/amenities/ManageAmenitiesPage";
-import AmenityHistoryPage from "./features/amenities/AmenityHistoryPage";
-import AmenityBookingsPage from "./features/amenities/AmenityBookingsPage";
-import ManageCommitteePage from "./features/committee/ManageCommitteePage";
-import ManageStaffPage from "./features/staff/ManageStaffPage";
-import FamilyMembersPage from "./features/family-members/FamilyMembersPage";
-import DocumentsPage from "./features/documents/DocumentsPage";
-import PollsPage from "./features/polls/PollsPage";
-import CreatePollPage from "./features/polls/CreatePollPage";
-import PollHistoryPage from "./features/polls/PollHistoryPage";
-import DirectoryPage from "./features/directory/DirectoryPage";
-import ChatPage from "./features/chat/ChatPage";
-import SurveysPage from "./features/surveys/SurveysPage";
-import CreateSurveyPage from "./features/surveys/CreateSurveyPage";
-import SurveyDetailPage from "./features/surveys/SurveyDetailPage";
-import ManageHousesPage from "./features/houses/ManageHousesPage";
-import HouseDetailPage from "./features/houses/HouseDetailPage";
-import HouseInvitePage from "./features/houses/HouseInvitePage";
-import MyUnitPage from "./features/my-unit/MyUnitPage";
-import VehiclesPage from "./features/vehicles/VehiclesPage";
-import EmergencyContactsPage from "./features/emergency/EmergencyContactsPage";
-import ProfilePage from "./features/profile/ProfilePage";
-import SettingsPage from "./features/settings/SettingsPage";
-import HelpPage from "./features/help/HelpPage";
-import CollectionsPage from "./features/collections/CollectionsPage";
-import CreateCollectionPage from "./features/collections/CreateCollectionPage";
-import CollectionDetailPage from "./features/collections/CollectionDetailPage";
-import CollectionUnitPayPage from "./features/collections/CollectionUnitPayPage";
-import ManageCollectionsPage from "./features/collections/ManageCollectionsPage";
-import CollectionsHistoryPage from "./features/collections/CollectionsHistoryPage";
-import PayCollectionsPage from "./features/collections/PayCollectionsPage";
-import ManageSocietyPage from "./features/society/ManageSocietyPage";
-import SocietyBankDetailsPage from "./features/society/SocietyBankDetailsPage";
-import ManageWingPage from "./features/wing/ManageWingPage";
-import NotificationsPage from "./features/notifications/NotificationsPage";
-import ManageExpensesPage from "./features/expenses/ManageExpensesPage";
-import EventExpenseDetailsPage from "./features/expenses/EventExpenseDetailsPage";
-import DonationsPage from "./features/donations/DonationsPage";
-import MyDonationsPage from "./features/donations/MyDonationsPage";
-import TransferFeesPage from "./features/transferFees/TransferFeesPage";
-import SocietyWalletPage from "./features/wallet/SocietyWalletPage";
-import VerifyReceiptPage from "./features/verify/VerifyReceiptPage";
-import CommunityPage from "./features/community/CommunityPage";
-import ReferralsPage from "./features/referrals/ReferralsPage";
 import CreateSocietyModal from "./features/society/CreateSocietyModal";
 import NotificationToastContainer from "./components/notifications/NotificationToastContainer";
 import ForceChangePasswordModal from "./components/ForceChangePasswordModal";
 import ServerKeepAlive from "./components/ServerKeepAlive";
 import ScrollToTop from "./components/ScrollToTop";
+import ErrorBoundary from "./components/ErrorBoundary";
+
+const AboutPage = lazy(() => import("./features/landing/AboutPage"));
+const PricingPage = lazy(() => import("./features/landing/PricingPage"));
+const ContactPage = lazy(() => import("./features/landing/ContactPage"));
+const FeaturesPage = lazy(() => import("./features/landing/FeaturesPage"));
+const PrivacyPolicyPage = lazy(() => import("./features/legal/PrivacyPolicyPage"));
+const TermsOfServicePage = lazy(() => import("./features/legal/TermsOfServicePage"));
+const ForgotPasswordPage = lazy(() => import("./features/auth/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./features/auth/ResetPasswordPage"));
+const CreateSocietyPage = lazy(() => import("./features/society/CreateSocietyPage"));
+const AdminSocietiesPage = lazy(() => import("./features/admin/AdminSocietiesPage"));
+const PendingApprovalsPage = lazy(() => import("./features/admin/PendingApprovalsPage"));
+const AdminCreateSocietyPage = lazy(() => import("./features/admin/AdminCreateSocietyPage"));
+const AdminSocietyDetailPage = lazy(() => import("./features/admin/AdminSocietyDetailPage"));
+const AdminAnalyticsPage = lazy(() => import("./features/admin/AdminAnalyticsPage"));
+const AdminMaintenanceAnalyticsPage = lazy(() => import("./features/admin/AdminMaintenanceAnalyticsPage"));
+const AdminCollectionsAnalyticsPage = lazy(() => import("./features/admin/AdminCollectionsAnalyticsPage"));
+const AdminUsersPage = lazy(() => import("./features/admin/AdminUsersPage"));
+const AdminReferralsPage = lazy(() => import("./features/admin/AdminReferralsPage"));
+const AdminCouponsPage = lazy(() => import("./features/admin/AdminCouponsPage"));
+const AdminAppIconPage = lazy(() => import("./features/admin/AdminAppIconPage"));
+const AdminDailyThoughtPage = lazy(() => import("./features/admin/AdminDailyThoughtPage"));
+const AdminHomeAdsPage = lazy(() => import("./features/admin/AdminHomeAdsPage"));
+const DashboardPage = lazy(() => import("./features/dashboard/DashboardPage"));
+const MaintenancePage = lazy(() => import("./features/maintenance/MaintenancePage"));
+const MaintenanceDetailPage = lazy(() => import("./features/maintenance/MaintenanceDetailPage"));
+const PayMaintenancePage = lazy(() => import("./features/maintenance/PayMaintenancePage"));
+const SocietyDuesPage = lazy(() => import("./features/maintenance/SocietyDuesPage"));
+const SocietyDueDetailPage = lazy(() => import("./features/maintenance/SocietyDueDetailPage"));
+const MaintenanceHistoryPage = lazy(() => import("./features/maintenance/MaintenanceHistoryPage"));
+const MaintenanceCycleDetailPage = lazy(() => import("./features/maintenance/MaintenanceCycleDetailPage"));
+const ComplaintsPage = lazy(() => import("./features/complaints/ComplaintsPage"));
+const CreateComplaintPage = lazy(() => import("./features/complaints/CreateComplaintPage"));
+const ComplaintDetailPage = lazy(() => import("./features/complaints/ComplaintDetailPage"));
+const VisitorsPage = lazy(() => import("./features/visitors/VisitorsPage"));
+const GateTerminalPage = lazy(() => import("./features/visitors/GateTerminalPage"));
+const PublicVisitorPassPage = lazy(() => import("./features/visitors/PublicVisitorPassPage"));
+const NoticesPage = lazy(() => import("./features/notices/NoticesPage"));
+const CreateNoticePage = lazy(() => import("./features/notices/CreateNoticePage"));
+const AmenitiesPage = lazy(() => import("./features/amenities/AmenitiesPage"));
+const ManageAmenitiesPage = lazy(() => import("./features/amenities/ManageAmenitiesPage"));
+const AmenityHistoryPage = lazy(() => import("./features/amenities/AmenityHistoryPage"));
+const AmenityBookingsPage = lazy(() => import("./features/amenities/AmenityBookingsPage"));
+const ManageCommitteePage = lazy(() => import("./features/committee/ManageCommitteePage"));
+const ManageStaffPage = lazy(() => import("./features/staff/ManageStaffPage"));
+const FamilyMembersPage = lazy(() => import("./features/family-members/FamilyMembersPage"));
+const DocumentsPage = lazy(() => import("./features/documents/DocumentsPage"));
+const PollsPage = lazy(() => import("./features/polls/PollsPage"));
+const CreatePollPage = lazy(() => import("./features/polls/CreatePollPage"));
+const PollHistoryPage = lazy(() => import("./features/polls/PollHistoryPage"));
+const DirectoryPage = lazy(() => import("./features/directory/DirectoryPage"));
+const ChatPage = lazy(() => import("./features/chat/ChatPage"));
+const SurveysPage = lazy(() => import("./features/surveys/SurveysPage"));
+const CreateSurveyPage = lazy(() => import("./features/surveys/CreateSurveyPage"));
+const SurveyDetailPage = lazy(() => import("./features/surveys/SurveyDetailPage"));
+const ManageHousesPage = lazy(() => import("./features/houses/ManageHousesPage"));
+const HouseDetailPage = lazy(() => import("./features/houses/HouseDetailPage"));
+const HouseInvitePage = lazy(() => import("./features/houses/HouseInvitePage"));
+const MyUnitPage = lazy(() => import("./features/my-unit/MyUnitPage"));
+const VehiclesPage = lazy(() => import("./features/vehicles/VehiclesPage"));
+const EmergencyContactsPage = lazy(() => import("./features/emergency/EmergencyContactsPage"));
+const ProfilePage = lazy(() => import("./features/profile/ProfilePage"));
+const SettingsPage = lazy(() => import("./features/settings/SettingsPage"));
+const HelpPage = lazy(() => import("./features/help/HelpPage"));
+const CollectionsPage = lazy(() => import("./features/collections/CollectionsPage"));
+const CreateCollectionPage = lazy(() => import("./features/collections/CreateCollectionPage"));
+const CollectionDetailPage = lazy(() => import("./features/collections/CollectionDetailPage"));
+const CollectionUnitPayPage = lazy(() => import("./features/collections/CollectionUnitPayPage"));
+const ManageCollectionsPage = lazy(() => import("./features/collections/ManageCollectionsPage"));
+const CollectionsHistoryPage = lazy(() => import("./features/collections/CollectionsHistoryPage"));
+const PayCollectionsPage = lazy(() => import("./features/collections/PayCollectionsPage"));
+const ManageSocietyPage = lazy(() => import("./features/society/ManageSocietyPage"));
+const SocietyBankDetailsPage = lazy(() => import("./features/society/SocietyBankDetailsPage"));
+const ManageWingPage = lazy(() => import("./features/wing/ManageWingPage"));
+const NotificationsPage = lazy(() => import("./features/notifications/NotificationsPage"));
+const ManageExpensesPage = lazy(() => import("./features/expenses/ManageExpensesPage"));
+const EventExpenseDetailsPage = lazy(() => import("./features/expenses/EventExpenseDetailsPage"));
+const DonationsPage = lazy(() => import("./features/donations/DonationsPage"));
+const MyDonationsPage = lazy(() => import("./features/donations/MyDonationsPage"));
+const TransferFeesPage = lazy(() => import("./features/transferFees/TransferFeesPage"));
+const SocietyWalletPage = lazy(() => import("./features/wallet/SocietyWalletPage"));
+const VerifyReceiptPage = lazy(() => import("./features/verify/VerifyReceiptPage"));
+const CommunityPage = lazy(() => import("./features/community/CommunityPage"));
+const ReferralsPage = lazy(() => import("./features/referrals/ReferralsPage"));
+
+function RouteLoaderFallback() {
+  return (
+    <div className="mx-auto max-w-5xl p-6 space-y-4">
+      <div className="h-8 w-56 animate-pulse rounded-xl bg-surface-container-high" />
+      <div className="h-32 animate-pulse rounded-2xl bg-surface-container-high" />
+      <div className="h-48 animate-pulse rounded-2xl bg-surface-container-high" />
+    </div>
+  );
+}
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
           <ScrollToTop />
-          <Routes>
+          <Suspense fallback={<RouteLoaderFallback />}>
+            <Routes>
             {/* ------------------------------------------------------------- */}
             {/* Public Marketing, Legal & Auth Routes                         */}
             {/* Accessible without authentication; framed by PublicLayout.    */}
@@ -319,7 +334,8 @@ function App() {
             </Route>
             {/* Fallback redirect for any unmatched URL path */}
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+            </Routes>
+          </Suspense>
 
           {/* Persistent global overlays and background keep-alive helper */}
           <CreateSocietyModal />
@@ -329,6 +345,7 @@ function App() {
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 

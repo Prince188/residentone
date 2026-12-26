@@ -6,6 +6,7 @@
  */
 
 import { QueryClient } from "@tanstack/react-query";
+import { attachOfflineQueryPersistence } from "./offlinePersister";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -16,5 +17,7 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+attachOfflineQueryPersistence(queryClient);
 
 export default queryClient;

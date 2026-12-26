@@ -757,6 +757,35 @@ class VisitorService {
       filter.$and.push({ $or: searchFields });
     }
 
+    const { parseCursorPagination, buildCursorMeta } = require("../../shared/utils/pagination");
+
+    if (query.cursor !== undefined) {
+      const { cursor, limit } = parseCursorPagination(query, 20);
+      const cursorFilter = cursor ? { ...filter, _id: { $lt: cursor } } : filter;
+      const docs = await Visitor.find(cursorFilter)
+        .populate("unitId", "label doorNo block floor")
+        .populate("hostUserId", "name phone")
+        .populate("checkedInBy", "name")
+        .populate("checkedOutBy", "name")
+        .populate("approvedBy", "name")
+        .sort({ _id: -1 })
+        .limit(limit + 1)
+        .lean();
+
+      const safeDocs = canManage
+        ? docs.map((item) => {
+            const itemUnitId = String(item.unitId?._id || item.unitId || "");
+            const itemHostId = String(item.hostUserId?._id || item.hostUserId || "");
+            const isOwn =
+              (itemUnitId && myUnitIds.includes(itemUnitId)) ||
+              (userId && itemHostId === String(userId));
+            return isOwn ? item : redactVisitorPasscode(item);
+          })
+        : docs;
+
+      return buildCursorMeta(safeDocs, limit);
+    }
+
     const page = Number(query.page) || 1;
     const limit = Number(query.limit) || 20;
     const skip = (page - 1) * limit;

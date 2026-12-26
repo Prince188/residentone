@@ -75,6 +75,10 @@ unitSchema.index({ tenantId: 1 });
 unitSchema.index({ societyId: 1, isActive: 1 });
 unitSchema.index({ societyId: 1, block: 1, unitNumber: 1 });
 unitSchema.index(
+  { label: "text", doorNo: "text", block: "text" },
+  { name: "unit_text_idx", weights: { label: 5, doorNo: 3, block: 1 } }
+);
+unitSchema.index(
   { inviteToken: 1 },
   {
     unique: true,

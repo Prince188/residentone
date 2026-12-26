@@ -33,10 +33,18 @@ class EventService {
     return event;
   }
 
-  async listEvents(societyId, status = undefined) {
+  async listEvents(societyId, status = undefined, queryParams = {}) {
     const query = { societyId, isActive: true };
     if (status) {
       query.status = status;
+    }
+    if (queryParams.page || queryParams.limit) {
+      const { parsePagination, buildPaginationMeta } = require("../../shared/utils/pagination");
+      const { page, limit, skip, isAll } = parsePagination(queryParams, 20);
+      const q = SocietyEvent.find(query).sort({ createdAt: -1 });
+      if (!isAll && limit) q.skip(skip).limit(limit);
+      const [items, totalCount] = await Promise.all([q.lean(), SocietyEvent.countDocuments(query)]);
+      return { items, pagination: buildPaginationMeta(totalCount, page, isAll ? totalCount : limit) };
     }
     return SocietyEvent.find(query).sort({ createdAt: -1 }).lean();
   }

@@ -490,6 +490,9 @@ export default function ProfilePage() {
                   <img
                     src={user.avatarUrl}
                     alt={user.name}
+                    width={96}
+                    height={96}
+                    loading="lazy"
                     className="h-full w-full object-cover rounded-3xl"
                   />
                 ) : (

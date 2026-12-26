@@ -18,6 +18,8 @@
  *   targetUrl?: string,
  * }
  */
+import { optimizeImageUrl } from "../../lib/imageUrl";
+
 export default function HomeAdSlot({ ads = [] }) {
   if (!Array.isArray(ads) || ads.length === 0) {
     return null;
@@ -44,10 +46,13 @@ export default function HomeAdSlot({ ads = [] }) {
             <div className="group relative w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-black/[0.06] bg-surface-container-low shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:w-full aspect-[16/9]">
               {ad.imageUrl && (
                 <img
-                  src={ad.imageUrl}
+                  src={optimizeImageUrl(ad.imageUrl, { width: 720 })}
                   alt={ad.title || "Advertisement"}
+                  width={720}
+                  height={405}
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                   loading="lazy"
+                  decoding="async"
                 />
               )}
               <span className="absolute left-2.5 top-2.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">

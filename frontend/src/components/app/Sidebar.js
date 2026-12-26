@@ -141,11 +141,15 @@ export default function Sidebar({ isCollapsed, onToggleCollapse, isDrawerOpen, o
             <img
               src="/logo-mark.png"
               alt="ResidentOne"
+              width={32}
+              height={32}
               className={`h-8 w-8 object-contain shrink-0 ${isCollapsed ? "mx-auto" : "hidden"}`}
             />
             <img
               src="/residentone-logo.png"
               alt="ResidentOne"
+              width={149}
+              height={20}
               className={`h-5 w-auto object-contain ${isCollapsed ? "hidden" : "block"}`}
             />
           </Link>

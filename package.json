@@ -7,9 +7,12 @@
     "dev": "concurrently \"npm run dev:api\" \"npm run dev:web\"",
     "build:web": "npm run build --prefix frontend",
     "build": "npm run build:web",
+    "test": "npm test --prefix backend",
+    "test:e2e": "playwright test",
     "lint": "echo 'no linter configured'"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "concurrently": "^9.1.2"
   }
 }

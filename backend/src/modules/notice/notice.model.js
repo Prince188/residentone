@@ -29,6 +29,10 @@ const noticeSchema = new mongoose.Schema(
 );
 
 noticeSchema.index({ societyId: 1, createdAt: -1 });
+noticeSchema.index(
+  { title: "text", body: "text" },
+  { name: "notice_text_idx", weights: { title: 5, body: 2 } }
+);
 
 tenantPlugin(noticeSchema);
 

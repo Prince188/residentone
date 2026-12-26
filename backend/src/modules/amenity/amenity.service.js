@@ -28,7 +28,16 @@ function isAfterDueDay(date, dueDate) {
 }
 
 class AmenityService {
-  async list(societyId) {
+  async list(societyId, query = {}) {
+    if (query.page || query.limit) {
+      const { parsePagination, buildPaginationMeta } = require("../../shared/utils/pagination");
+      const { page, limit, skip, isAll } = parsePagination(query, 20);
+      const filter = { societyId, isActive: true };
+      const q = Amenity.find(filter).sort({ createdAt: -1 });
+      if (!isAll && limit) q.skip(skip).limit(limit);
+      const [items, totalCount] = await Promise.all([q.lean(), Amenity.countDocuments(filter)]);
+      return { items, pagination: buildPaginationMeta(totalCount, page, isAll ? totalCount : limit) };
+    }
     return Amenity.find({ societyId, isActive: true }).sort({ createdAt: -1 }).lean();
   }
 
@@ -71,22 +80,26 @@ class AmenityService {
     return amenity;
   }
 
-  // Check defaulter: if user has any overdue/late maintenance (like MyGate defaulter block)
+  // Check defaulter: if user has any overdue/late maintenance (batched in a single query)
   async isDefaulter(societyId, membership) {
     if (!membership || !membership.units || membership.units.length === 0) return false;
     const latest = await MaintenanceCycle.findOne({ societyId, isActive: true }).sort({ year: -1, month: -1 }).lean();
     if (!latest) return false;
-    // For each unit of user, check payment
-    for (const unitId of membership.units) {
-      const payment = await MaintenancePayment.findOne({ societyId, cycleId: latest._id, unitId, isActive: true }).lean();
-      const isOverdue = !payment && isAfterDueDay(new Date(), latest.dueDate);
-      if (isOverdue) return true;
-      if (payment && new Date(payment.paidOn) > new Date(latest.dueDate)) {
-        // late_paid still considered defaulter? For MVP treat overdue only
-        continue;
-      }
-    }
-    return false;
+
+    const payments = await MaintenancePayment.find({
+      societyId,
+      cycleId: latest._id,
+      unitId: { $in: membership.units },
+      isActive: true,
+    })
+      .select("unitId paidOn")
+      .lean();
+
+    const paidUnitIds = new Set(payments.map((p) => String(p.unitId)));
+    const pastDue = isAfterDueDay(new Date(), latest.dueDate);
+    if (!pastDue) return false;
+
+    return membership.units.some((unitId) => !paidUnitIds.has(String(unitId)));
   }
 
   async getSlotsWithAvailability(societyId, amenityId, date) {

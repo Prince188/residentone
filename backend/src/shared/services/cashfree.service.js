@@ -1,6 +1,24 @@
 const crypto = require("crypto");
 const { config } = require("../../config");
 const logger = require("../../config/logger");
+const { CircuitBreaker } = require("../utils/circuit-breaker");
+
+const cashfreeBreaker = new CircuitBreaker("cashfree", {
+  failureThreshold: 5,
+  resetTimeoutMs: 30000,
+  timeoutMs: 12000,
+});
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (timer.unref) timer.unref();
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function calculateFee(amount) {
   const feePercent = config.cashfree.feePercent || 2;
@@ -79,11 +97,13 @@ async function createOrUpdateVendor(society) {
   };
 
   try {
-    const res = await fetch(`${config.cashfree.baseUrl}/easy-split/vendors`, {
-      method: "POST",
-      headers: getHeaders(),
-      body: JSON.stringify(payload),
-    });
+    const res = await cashfreeBreaker.execute(() =>
+      fetchWithTimeout(`${config.cashfree.baseUrl}/easy-split/vendors`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      })
+    );
 
     const data = await res.json();
 
@@ -103,11 +123,13 @@ async function createOrUpdateVendor(society) {
             },
             kyc_details: kycDetails,
           };
-          const patchRes = await fetch(`${config.cashfree.baseUrl}/easy-split/vendors/${vendorId}`, {
-            method: "PATCH",
-            headers: getHeaders(),
-            body: JSON.stringify(patchPayload),
-          });
+          const patchRes = await cashfreeBreaker.execute(() =>
+            fetchWithTimeout(`${config.cashfree.baseUrl}/easy-split/vendors/${vendorId}`, {
+              method: "PATCH",
+              headers: getHeaders(),
+              body: JSON.stringify(patchPayload),
+            })
+          );
           const patchData = await patchRes.json();
           if (patchRes.ok) {
             logger.info(`Cashfree vendor ${vendorId} updated successfully`);
@@ -207,11 +229,13 @@ async function createOrder({
   }
 
   try {
-    let res = await fetch(`${config.cashfree.baseUrl}/orders`, {
-      method: "POST",
-      headers: getHeaders(),
-      body: JSON.stringify(payload),
-    });
+    let res = await cashfreeBreaker.execute(() =>
+      fetchWithTimeout(`${config.cashfree.baseUrl}/orders`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      })
+    );
 
     let data = await res.json();
 
@@ -219,11 +243,13 @@ async function createOrder({
     if (!res.ok && payload.order_splits) {
       logger.warn(`Cashfree order split failed (${JSON.stringify(data)}), retrying without split...`);
       delete payload.order_splits;
-      res = await fetch(`${config.cashfree.baseUrl}/orders`, {
-        method: "POST",
-        headers: getHeaders(),
-        body: JSON.stringify(payload),
-      });
+      res = await cashfreeBreaker.execute(() =>
+        fetchWithTimeout(`${config.cashfree.baseUrl}/orders`, {
+          method: "POST",
+          headers: getHeaders(),
+          body: JSON.stringify(payload),
+        })
+      );
       data = await res.json();
     }
 
@@ -258,10 +284,12 @@ async function getOrder(orderId) {
   if (!isCashfreeConfigured()) return null;
 
   try {
-    const res = await fetch(`${config.cashfree.baseUrl}/orders/${orderId}`, {
-      method: "GET",
-      headers: getHeaders(),
-    });
+    const res = await cashfreeBreaker.execute(() =>
+      fetchWithTimeout(`${config.cashfree.baseUrl}/orders/${orderId}`, {
+        method: "GET",
+        headers: getHeaders(),
+      })
+    );
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       logger.warn(`Cashfree getOrder(${orderId}) HTTP ${res.status}: ${errText}`);
@@ -281,10 +309,12 @@ async function getOrderPayments(orderId) {
   if (!isCashfreeConfigured()) return [];
 
   try {
-    const res = await fetch(`${config.cashfree.baseUrl}/orders/${orderId}/payments`, {
-      method: "GET",
-      headers: getHeaders(),
-    });
+    const res = await cashfreeBreaker.execute(() =>
+      fetchWithTimeout(`${config.cashfree.baseUrl}/orders/${orderId}/payments`, {
+        method: "GET",
+        headers: getHeaders(),
+      })
+    );
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       logger.warn(`Cashfree getOrderPayments(${orderId}) HTTP ${res.status}: ${errText}`);

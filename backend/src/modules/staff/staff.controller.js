@@ -16,7 +16,7 @@ class StaffController {
 
   async list(req, res, next) {
     try {
-      const result = await staffService.listStaff(req.societyId);
+      const result = await staffService.listStaff(req.societyId, req.query);
       res.status(200).json({
         success: true,
         data: result,

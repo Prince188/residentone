@@ -122,6 +122,8 @@ export default function Navbar() {
             <img
               src="/residentone-logo.png"
               alt="ResidentOne"
+              width={164}
+              height={22}
               className="h-[22px] w-[164px] object-contain"
             />
             <span className="block text-[11px] font-normal leading-tight text-on-surface-variant">

@@ -1,0 +1,87 @@
+name: CI/CD, Integration Tests & Auto-Rollback
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Daily automated MongoDB backup at 02:30 IST (21:00 UTC)
+    - cron: "0 21 * * *"
+
+jobs:
+  test-and-build:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Run backend integration tests
+        env:
+          NODE_ENV: test
+          MONGODB_URI: mongodb://127.0.0.1:27017/residentone_test
+          JWT_ACCESS_SECRET: ci-test-access-secret-key-32-chars
+          JWT_REFRESH_SECRET: ci-test-refresh-secret-key-32-chars
+        run: npm test --prefix backend
+
+      - name: Install & build frontend
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+
+  deploy-and-verify:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy
+        if: env.RENDER_DEPLOY_HOOK_URL != ''
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+
+      - name: Verify live health & trigger auto-rollback on failure
+        if: env.API_HEALTH_URL != ''
+        env:
+          API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
+          ROLLBACK_WEBHOOK_URL: ${{ secrets.ROLLBACK_WEBHOOK_URL }}
+        run: |
+          sleep 20
+          if ! curl -fsS --max-time 15 "$API_HEALTH_URL"; then
+            echo "Health check failed! Triggering automatic rollback..."
+            if [ -n "$ROLLBACK_WEBHOOK_URL" ]; then
+              curl -fsS -X POST "$ROLLBACK_WEBHOOK_URL"
+            fi
+            exit 1
+          fi
+
+  automated-backup:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --prefix backend
+      - name: Run MongoDB Backup
+        if: env.MONGODB_URI != ''
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
+          JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
+        run: npm run backup --prefix backend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: residentone-db-backup-${{ github.run_id }}
+          path: backend/backups/
+          retention-days: 14
+          if-no-files-found: ignore

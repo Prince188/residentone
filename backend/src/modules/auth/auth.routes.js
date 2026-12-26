@@ -21,6 +21,8 @@ const router = express.Router();
 router.post("/register", authLimiter, validate(registerSchema), (req, res, next) => authController.register(req, res, next));
 router.post("/login", authLimiter, validate(loginSchema), (req, res, next) => authController.login(req, res, next));
 router.post("/refresh", (req, res, next) => authController.refresh(req, res, next));
+router.post("/logout", (req, res) => authController.logout(req, res));
+router.post("/logout-all", authenticate, (req, res, next) => authController.logoutAll(req, res, next));
 router.post("/set-initial-password", authenticate, (req, res, next) => authController.setInitialPassword(req, res, next));
 
 // Forgot Password via Email Reset Link (Resend)

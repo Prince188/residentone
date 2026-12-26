@@ -1,17 +1,17 @@
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const { AppError } = require("../shared/utils/errors");
+const { getRedisClient } = require("../config/redis");
 
 /**
  * Production-grade Sliding Window Log Store.
- * Replaces fixed-window buckets with continuous millisecond timestamp sliding windows.
- * Completely eliminates the "boundary burst" loophole where attackers send 2x requests
- * across window reset boundaries.
+ * Uses Redis sorted sets when Redis is connected (shared across all horizontally scaled nodes),
+ * and seamlessly falls back to an in-memory Map when running single-node without Redis.
  */
 class SlidingWindowStore {
-  constructor(windowMs) {
+  constructor(windowMs, prefix = "rl") {
     this.windowMs = windowMs;
+    this.prefix = prefix;
     this.hits = new Map();
-    // Periodic garbage collection every 60 seconds to prune expired keys from memory
     this.gcTimer = setInterval(() => this.cleanup(), 60000);
     if (this.gcTimer.unref) this.gcTimer.unref();
   }
@@ -31,6 +31,29 @@ class SlidingWindowStore {
   async increment(key) {
     const now = Date.now();
     const cutoff = now - this.windowMs;
+    const redis = getRedisClient();
+
+    if (redis) {
+      try {
+        const redisKey = `${this.prefix}:${key}`;
+        const member = `${now}:${Math.random().toString(36).slice(2, 10)}`;
+        const results = await redis
+          .multi()
+          .zremrangebyscore(redisKey, 0, cutoff)
+          .zadd(redisKey, now, member)
+          .zcard(redisKey)
+          .zrange(redisKey, 0, 0, "WITHSCORES")
+          .pexpire(redisKey, this.windowMs)
+          .exec();
+        const totalHits = Number(results?.[2]?.[1] || 1);
+        const oldestScore = Number(results?.[3]?.[1]?.[1] || now);
+        return {
+          totalHits,
+          resetTime: new Date(oldestScore + this.windowMs),
+        };
+      } catch (_) {}
+    }
+
     const existing = this.hits.get(key) || [];
     const valid = existing.filter((t) => t > cutoff);
     valid.push(now);
@@ -43,6 +66,13 @@ class SlidingWindowStore {
   }
 
   async decrement(key) {
+    const redis = getRedisClient();
+    if (redis) {
+      try {
+        await redis.zpopmax(`${this.prefix}:${key}`);
+        return;
+      } catch (_) {}
+    }
     const existing = this.hits.get(key);
     if (existing && existing.length > 0) {
       existing.pop();
@@ -50,6 +80,12 @@ class SlidingWindowStore {
   }
 
   async resetKey(key) {
+    const redis = getRedisClient();
+    if (redis) {
+      try {
+        await redis.del(`${this.prefix}:${key}`);
+      } catch (_) {}
+    }
     this.hits.delete(key);
   }
 
@@ -235,9 +271,18 @@ function sanitizeObject(obj) {
   return clean;
 }
 
+function setReqQuery(req, value) {
+  Object.defineProperty(req, "query", {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+}
+
 function sanitizeMongoInput(req, _res, next) {
   if (req.body) req.body = sanitizeObject(req.body);
-  if (req.query) req.query = sanitizeObject(req.query);
+  if (req.query) setReqQuery(req, sanitizeObject(req.query));
   if (req.params) req.params = sanitizeObject(req.params);
   next();
 }
@@ -252,11 +297,15 @@ function preventParameterPollution(
 ) {
   return (req, _res, next) => {
     if (req.query) {
+      const cleaned = { ...req.query };
+      let changed = false;
       for (const key of sensitiveKeys) {
-        if (Array.isArray(req.query[key])) {
-          req.query[key] = req.query[key][req.query[key].length - 1];
+        if (Array.isArray(cleaned[key])) {
+          cleaned[key] = cleaned[key][cleaned[key].length - 1];
+          changed = true;
         }
       }
+      if (changed) setReqQuery(req, cleaned);
     }
     next();
   };

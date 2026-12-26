@@ -105,6 +105,9 @@ export default function UserMenu() {
             <img
               src={user.avatarUrl}
               alt={user?.name || "User"}
+              width={32}
+              height={32}
+              loading="lazy"
               className="h-8 w-8 rounded-full object-cover ring-1 ring-outline-variant"
             />
           ) : (

@@ -16,8 +16,11 @@ class EventController {
     try {
       const societyId = req.societyId;
       const { status } = req.query;
-      const events = await eventService.listEvents(societyId, status);
-      res.status(200).json({ success: true, data: events });
+      const result = await eventService.listEvents(societyId, status, req.query);
+      if (result && !Array.isArray(result) && Array.isArray(result.items)) {
+        return res.status(200).json({ success: true, data: result.items, pagination: result.pagination });
+      }
+      res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
     }

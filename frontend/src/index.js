@@ -12,6 +12,15 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { initCrashReporter } from "./lib/crashReporter";
+
+initCrashReporter();
+
+if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
 
 // Attach React 18 concurrent root to the host container element.
 const root = ReactDOM.createRoot(document.getElementById("root"));

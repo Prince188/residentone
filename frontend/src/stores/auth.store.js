@@ -19,6 +19,7 @@
 import { create } from "zustand";
 import api, { setAccessToken } from "../lib/api";
 import useSocietyStore from "./society.store";
+import { clearOfflineQueryCache } from "../lib/offlinePersister";
 
 const useAuthStore = create((set) => ({
   user: null,
@@ -71,9 +72,13 @@ const useAuthStore = create((set) => ({
    * Clears client-side auth tokens, society selections, and React Query caches,
    * returning the app to an unauthenticated state.
    */
-  logout: () => {
+  logout: async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch (_) {}
     setAccessToken(null);
     localStorage.removeItem("refreshToken");
+    clearOfflineQueryCache().catch(() => {});
     useSocietyStore.getState().reset();
     set({ user: null, isAuthenticated: false });
   },
@@ -85,16 +90,12 @@ const useAuthStore = create((set) => ({
    */
   loadUser: async () => {
     const refreshToken = localStorage.getItem("refreshToken");
-    if (!refreshToken) {
-      set({ isLoading: false });
-      return;
-    }
 
     try {
-      const response = await api.post("/auth/refresh", { refreshToken });
+      const response = await api.post("/auth/refresh", refreshToken ? { refreshToken } : {});
       const { accessToken, refreshToken: newRefresh } = response.data.data;
       setAccessToken(accessToken);
-      localStorage.setItem("refreshToken", newRefresh);
+      if (newRefresh) localStorage.setItem("refreshToken", newRefresh);
 
       const userResponse = await api.get("/users/profile");
       set({ user: userResponse.data.data, isAuthenticated: true, isLoading: false });

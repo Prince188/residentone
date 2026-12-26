@@ -1,6 +1,6 @@
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
-const bcrypt = require("bcryptjs");
+const argon2 = require("argon2");
 const { config } = require("../../config");
 const userService = require("../user/user.service");
 const { Otp } = require("./otp.model");
@@ -39,10 +39,13 @@ class AuthService {
     });
   }
 
-  generateRefreshToken(payload) {
-    return jwt.sign(payload, config.jwt.refreshSecret, {
-      expiresIn: config.jwt.refreshExpiry,
-    });
+  generateRefreshToken(payload, jti = crypto.randomUUID()) {
+    return {
+      token: jwt.sign({ ...payload, jti }, config.jwt.refreshSecret, {
+        expiresIn: config.jwt.refreshExpiry,
+      }),
+      jti,
+    };
   }
 
   generateTokens(payload, tokenVersion = 0) {
@@ -50,9 +53,14 @@ class AuthService {
       ...payload,
       tokenVersion: typeof tokenVersion === "number" ? tokenVersion : 0,
     };
+    const { token: refreshToken, jti } = this.generateRefreshToken(tokenPayload);
+    const { cacheSet } = require("../../config/redis");
+    if (tokenPayload.userId) {
+      cacheSet(`rt:active:${tokenPayload.userId}:${jti}`, { valid: true }, 7 * 24 * 60 * 60).catch(() => {});
+    }
     return {
       accessToken: this.generateAccessToken(tokenPayload),
-      refreshToken: this.generateRefreshToken(tokenPayload),
+      refreshToken,
     };
   }
 
@@ -91,9 +99,14 @@ class AuthService {
       ? await userService.findByEmailWithPassword(value.toLowerCase())
       : await userService.findByPhoneWithPassword(value);
 
-    // If account does not exist, execute dummy password comparison to maintain consistent response timing and prevent user enumeration
+    // If account does not exist, execute dummy Argon2id verification to maintain consistent response timing
     if (!user) {
-      await bcrypt.compare(password || "", "$2a$12$e8h.7c7E4d9h9c5g6e1F3u.bJdKkLoPpQqRrSsTtUuVvWwXxYyZz");
+      await argon2
+        .verify(
+          "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHR2YWx1ZQ$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          password || ""
+        )
+        .catch(() => false);
       throw new AppError("Invalid credentials", 401);
     }
 
@@ -135,8 +148,13 @@ class AuthService {
       );
     }
 
-    // Reset lockout counters upon successful login
-    if (user.failedLoginAttempts > 0 || user.lockUntil) {
+    // Transparently upgrade legacy bcrypt hashes to Argon2id on successful login
+    if (typeof user.needsPasswordRehash === "function" && user.needsPasswordRehash()) {
+      user.passwordHash = password;
+      user.failedLoginAttempts = 0;
+      user.lockUntil = null;
+      await user.save();
+    } else if (user.failedLoginAttempts > 0 || user.lockUntil) {
       user.failedLoginAttempts = 0;
       user.lockUntil = null;
       await user.save();
@@ -168,6 +186,26 @@ class AuthService {
   async refreshTokens(refreshToken) {
     try {
       const decoded = jwt.verify(refreshToken, config.jwt.refreshSecret);
+      const { cacheGet, cacheSet, cacheDel, cacheDelByPrefix } = require("../../config/redis");
+
+      // Refresh-token reuse detection: if a rotated token jti is replayed, revoke all user sessions
+      if (decoded.jti && decoded.userId) {
+        const usedKey = `rt:used:${decoded.jti}`;
+        const activeKey = `rt:active:${decoded.userId}:${decoded.jti}`;
+        const alreadyUsed = await cacheGet(usedKey);
+        if (alreadyUsed) {
+          logger.warn({ userId: decoded.userId, jti: decoded.jti }, "Refresh token reuse detected; revoking all sessions");
+          const { User } = require("../user/user.model");
+          await User.updateOne({ _id: decoded.userId }, { $inc: { tokenVersion: 1 } }).catch(() => {});
+          await cacheDelByPrefix(`rt:active:${decoded.userId}:`);
+          const { invalidateUserSecurityCache } = require("../../middlewares/auth.middleware");
+          invalidateUserSecurityCache(decoded.userId);
+          throw new AppError("Security alert: session reuse detected. Please log in again.", 401);
+        }
+        await cacheSet(usedKey, { rotatedAt: Date.now() }, 7 * 24 * 60 * 60);
+        await cacheDel(activeKey);
+      }
+
       const user = await userService.findById(decoded.userId);
       if (!user || !user.isActive) throw new AppError("Invalid refresh token", 401);
 
@@ -188,6 +226,28 @@ class AuthService {
       if (error instanceof AppError) throw error;
       throw new AppError("Invalid refresh token", 401);
     }
+  }
+
+  async revokeRefreshToken(refreshToken) {
+    if (!refreshToken) return;
+    try {
+      const decoded = jwt.verify(refreshToken, config.jwt.refreshSecret);
+      if (decoded?.jti && decoded?.userId) {
+        const { cacheDel, cacheSet } = require("../../config/redis");
+        await cacheDel(`rt:active:${decoded.userId}:${decoded.jti}`);
+        await cacheSet(`rt:used:${decoded.jti}`, { revokedAt: Date.now() }, 7 * 24 * 60 * 60);
+      }
+    } catch (_) {}
+  }
+
+  async revokeAllSessions(userId) {
+    if (!userId) return;
+    const { User } = require("../user/user.model");
+    const { cacheDelByPrefix } = require("../../config/redis");
+    const { invalidateUserSecurityCache } = require("../../middlewares/auth.middleware");
+    await User.updateOne({ _id: userId }, { $inc: { tokenVersion: 1 } });
+    await cacheDelByPrefix(`rt:active:${String(userId)}:`);
+    invalidateUserSecurityCache(userId);
   }
 
   /**

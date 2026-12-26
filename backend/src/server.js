@@ -32,6 +32,8 @@ const http = require("http");
 const app = require("./app");
 const { config } = require("./config");
 const { connectDatabase } = require("./config/database");
+const { initRedis, closeRedis } = require("./config/redis");
+const { closeAllQueues } = require("./shared/queues/job-queue");
 const { initSocket } = require("./socket");
 const logger = require("./config/logger");
 const { initKeepAlive } = require("./shared/utils/keepAlive");
@@ -117,6 +119,7 @@ async function ensureSparseEmailIndex() {
 
 async function startServer() {
   await connectDatabase();
+  await initRedis();
   await ensureSparseEmailIndex();
   await cleanupOrphanedUnitReferences();
 
@@ -129,6 +132,20 @@ async function startServer() {
     initBirthdayScheduler();
     initRecurringExpenseScheduler();
   });
+
+  const gracefulShutdown = async (signal) => {
+    logger.info({ signal }, "Shutting down ResidentOne API gracefully");
+    server.close(async () => {
+      await closeAllQueues().catch(() => {});
+      await closeRedis().catch(() => {});
+      await mongoose.connection.close().catch(() => {});
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
+
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 }
 
 startServer().catch((error) => {
