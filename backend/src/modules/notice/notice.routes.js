@@ -10,8 +10,9 @@ const router = express.Router();
 
 router.use(authenticate, resolveSocietyContext, requireSociety);
 
-// All society members can read notices
+// All society members can read and acknowledge notices
 router.get("/", (req, res, next) => noticeController.list(req, res, next));
+router.post("/:id/acknowledge", (req, res, next) => noticeController.acknowledge(req, res, next));
 
 // Permission-based: society_admin always allowed, others per rolePermissions
 router.post(

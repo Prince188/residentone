@@ -324,7 +324,7 @@ const landingSchema = {
   "@type": "WebPage",
   name: "ResidentOne — Modern Residential Society & Apartment Management Platform",
   description: "Streamline society maintenance, enhance gate security with digital visitor passes, and simplify community communication.",
-  url: "https://residentone.app/",
+  url: "https://www.residentone.in/",
   mainEntity: {
     "@type": "SoftwareApplication",
     name: "ResidentOne",

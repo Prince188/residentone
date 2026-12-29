@@ -24,6 +24,12 @@ const noticeSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    acknowledgedBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
   },
   { timestamps: true }
 );

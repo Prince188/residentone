@@ -1,7 +1,7 @@
 import { useLocation } from "react-router-dom";
 
 // Canonical origin and fallback social metadata used when a page does not supply explicit overrides.
-const BASE_URL = "https://residentone.app";
+const BASE_URL = "https://www.residentone.in";
 const DEFAULT_IMAGE = `${BASE_URL}/logo512.png`;
 const SITE_NAME = "ResidentOne";
 

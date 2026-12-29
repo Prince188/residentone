@@ -8,7 +8,7 @@ class NoticeController {
       const notices = await noticeService.listForSociety(req.societyId, limit);
       res.json({
         success: true,
-        data: notices.map((n) => noticeService.mapNotice(n)),
+        data: notices.map((n) => noticeService.mapNotice(n, req.userId)),
       });
     } catch (error) {
       next(error);
@@ -22,7 +22,7 @@ class NoticeController {
         req.userId,
         req.body
       );
-      const mapped = noticeService.mapNotice(notice.toObject ? notice.toObject() : notice);
+      const mapped = noticeService.mapNotice(notice.toObject ? notice.toObject() : notice, req.userId);
       try {
         const { pushNotificationService } = require("../../shared/services/pushNotification.service");
         pushNotificationService.sendPushToSociety({
@@ -59,7 +59,7 @@ class NoticeController {
         req.params.id,
         req.body
       );
-      res.json({ success: true, data: noticeService.mapNotice(notice.toObject ? notice.toObject() : notice) });
+      res.json({ success: true, data: noticeService.mapNotice(notice.toObject ? notice.toObject() : notice, req.userId) });
     } catch (error) {
       next(error);
     }
@@ -82,6 +82,19 @@ class NoticeController {
       });
 
       res.json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async acknowledge(req, res, next) {
+    try {
+      const mapped = await noticeService.acknowledge(
+        req.societyId,
+        req.params.id,
+        req.userId
+      );
+      res.json({ success: true, data: mapped });
     } catch (error) {
       next(error);
     }

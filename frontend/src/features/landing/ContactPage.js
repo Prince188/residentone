@@ -40,7 +40,7 @@ const contactSchema = {
   name: "Contact ResidentOne",
   description:
     "Reach out to the ResidentOne team for sales, support, inquiries, or custom society quotes.",
-  url: "https://residentone.app/contact",
+  url: "https://www.residentone.in/contact",
   mainEntity: {
     "@type": "Organization",
     name: "ResidentOne",

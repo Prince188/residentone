@@ -65,7 +65,7 @@ const aboutSchema = {
   "@type": "AboutPage",
   name: "About ResidentOne",
   description: "Building modern software to simplify residential society management, accounting, security, and community living.",
-  url: "https://residentone.app/about",
+  url: "https://www.residentone.in/about",
   parentOrganization: {
     "@type": "Organization",
     name: "Inoverse Technologies",
@@ -202,30 +202,18 @@ export default function AboutPage() {
         </div>
 
         {/* Our company: the parent behind ResidentOne */}
-        <div className="mx-auto mt-16 grid max-w-container items-center gap-8 border-t border-black/[0.08] px-4 pt-12 sm:px-6 md:grid-cols-12 md:px-8">
-          <div className="md:col-span-7">
-            <p className="flex items-center gap-3 text-sm font-semibold text-primary">
-              <span aria-hidden="true" className="h-px w-7 bg-primary" />
-              Our company
-            </p>
-            <h2 className="mt-4 font-display text-[28px] font-bold tracking-[-0.02em] text-on-surface md:text-[34px]">
-              Inoverse Technologies
-            </h2>
-            <p className="mt-4 max-w-xl text-body-md leading-relaxed text-on-surface-variant">
-              ResidentOne is a product of Inoverse Technologies, designed to simplify society
-              management for residential communities across India.
-            </p>
-          </div>
-          <div className="flex items-center justify-center rounded-md border border-black/[0.10] bg-white px-8 py-8 md:col-span-5">
-            <img
-              src="/inoverse-logo.png"
-              alt="Inoverse Technologies"
-              width={220}
-              height={64}
-              loading="lazy"
-              className="h-14 w-auto max-w-full object-contain md:h-16"
-            />
-          </div>
+        <div className="mx-auto mt-16 max-w-container border-t border-black/[0.08] px-4 pt-12 sm:px-6 md:px-8">
+          <p className="flex items-center gap-3 text-sm font-semibold text-primary">
+            <span aria-hidden="true" className="h-px w-7 bg-primary" />
+            Our company
+          </p>
+          <h2 className="mt-4 font-display text-[28px] font-bold tracking-[-0.02em] text-on-surface md:text-[34px]">
+            Inoverse Technologies
+          </h2>
+          <p className="mt-4 max-w-2xl text-body-md leading-relaxed text-on-surface-variant">
+            ResidentOne is a product of Inoverse Technologies, designed to simplify society
+            management for residential communities across India.
+          </p>
         </div>
       </section>
 

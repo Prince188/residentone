@@ -33,14 +33,51 @@ class NoticeService {
     return query.lean();
   }
 
-  mapNotice(notice) {
+  mapNotice(notice, userId = null) {
+    const ackList = Array.isArray(notice.acknowledgedBy) ? notice.acknowledgedBy : [];
+    const uidStr = userId ? String(userId) : "";
     return {
       id: notice._id,
       title: notice.title,
       body: notice.body,
       createdAt: notice.createdAt,
       authorName: notice.createdBy?.name || "Society Admin",
+      ackCount: ackList.length,
+      isAcknowledged: Boolean(uidStr && ackList.some((u) => String(u) === uidStr)),
     };
+  }
+
+  async acknowledge(societyId, id, userId) {
+    const existing = await Notice.findOne({ _id: id, societyId, isActive: true })
+      .select("acknowledgedBy")
+      .lean();
+    if (!existing) throw new AppError("Notice not found", 404);
+
+    const uidStr = String(userId);
+    const already =
+      Array.isArray(existing.acknowledgedBy) &&
+      existing.acknowledgedBy.some((u) => String(u) === uidStr);
+
+    const updateOp = already
+      ? { $pull: { acknowledgedBy: userId } }
+      : { $addToSet: { acknowledgedBy: userId } };
+
+    const updated = await Notice.findOneAndUpdate(
+      { _id: id, societyId, isActive: true },
+      updateOp,
+      { new: true }
+    )
+      .populate("createdBy", "name")
+      .lean();
+
+    if (!updated) throw new AppError("Notice not found", 404);
+
+    try {
+      const s = require("../../socket");
+      if (s.emitToSociety) s.emitToSociety(String(societyId), "notice:change", { action: "acknowledge", id: updated._id });
+    } catch (_) {}
+
+    return this.mapNotice(updated, userId);
   }
 
   async getById(societyId, id) {

@@ -1,10 +1,12 @@
-# Robots.txt for ResidentOne (https://residentone.app)
+# Robots.txt for ResidentOne (https://www.residentone.in)
 User-agent: *
 Allow: /
 Allow: /features
 Allow: /pricing
 Allow: /about
 Allow: /contact
+Allow: /privacy
+Allow: /terms
 Allow: /login
 Allow: /register
 
@@ -38,4 +40,4 @@ Disallow: /admin/
 Disallow: /api/
 
 # Sitemap location
-Sitemap: https://residentone.app/sitemap.xml
+Sitemap: https://www.residentone.in/sitemap.xml
