@@ -11,8 +11,9 @@
  * bordered plan summary.
  *
  * SEO & Schema:
- * - Renders `<SEO>` with canonical path `/pricing` and a `Product` JSON-LD
- *   schema (`pricingSchema`) enumerating the four subscription duration offers.
+ * - Renders `<SEO>` with canonical path `/pricing` and a `WebPage`/`Service`
+ *   JSON-LD schema (`pricingSchema`) so search engines index the custom-quote
+ *   plans without triggering e-commerce Product/Merchant snippet errors.
  *
  * State & User Flows:
  * - `billing`: active duration key (`"semi_annual" | "yearly" | "24months" | "36months"`),
@@ -68,39 +69,28 @@ const quoteSteps = [
   },
 ];
 
-// JSON-LD Product schema advertising ResidentOne's four billing duration offers.
+// JSON-LD WebPage + Service schema describing ResidentOne's custom-quote subscription plans
+// without triggering e-commerce Product/Merchant listing validation errors for missing fixed prices.
 const pricingSchema = {
   "@context": "https://schema.org",
-  "@type": "Product",
-  name: "ResidentOne Society Management Plans",
+  "@type": "WebPage",
+  name: "ResidentOne Society Management Plans & Custom Quote",
+  url: "https://www.residentone.in/pricing",
   description:
     "Tailored per-unit society management plans with all platform features included, zero setup fees, and dedicated onboarding support.",
-  offers: [
-    {
-      "@type": "Offer",
-      name: "6 Months Plan",
-      availability: "https://schema.org/InStock",
-      description: "Semi-annual society management access tailored to your society size.",
+  mainEntity: {
+    "@type": "Service",
+    name: "ResidentOne Society Management Software",
+    serviceType: "Residential Society & Apartment Management Platform",
+    provider: {
+      "@type": "Organization",
+      name: "ResidentOne",
+      url: "https://www.residentone.in/",
     },
-    {
-      "@type": "Offer",
-      name: "12 Months (Annual) Plan",
-      availability: "https://schema.org/InStock",
-      description: "Annual uninterrupted society management access.",
-    },
-    {
-      "@type": "Offer",
-      name: "24 Months (2 Years) Plan",
-      availability: "https://schema.org/InStock",
-      description: "2-year uninterrupted society management access.",
-    },
-    {
-      "@type": "Offer",
-      name: "36 Months (+4 Months Extra Offer) Plan",
-      availability: "https://schema.org/InStock",
-      description: "3-year society management access with 4 extra months free (40 months total validity).",
-    },
-  ],
+    areaServed: "IN",
+    description:
+      "Custom per-unit subscription plans (6, 12, 24, and 36+4 months) with full access to billing, gate security, helpdesk, and community tools.",
+  },
 };
 
 // Baseline empty quote-popup payload, reused to reset the form after sending.

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
 // Canonical origin and fallback social metadata used when a page does not supply explicit overrides.
@@ -41,6 +42,14 @@ export default function SEO({
   const location = useLocation();
   const currentPath = canonicalPath || location.pathname;
   const canonicalUrl = `${BASE_URL}${currentPath === "/" ? "" : currentPath}`;
+
+  // Remove static fallback tags from public/index.html once React 19 hoists route-specific tags
+  // so search crawlers never see conflicting duplicate canonical or robots directives.
+  useEffect(() => {
+    document.head
+      .querySelectorAll('[data-default-seo="true"]')
+      .forEach((node) => node.remove());
+  }, []);
 
   // Build normalized document title, description fallback, keyword list, and crawler directive
   // before syncing them into hoisted `<head>` elements below.
