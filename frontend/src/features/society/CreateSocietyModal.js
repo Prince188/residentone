@@ -21,6 +21,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { registerSociety, extractApiError, extractFieldErrors } from "../../lib/societies";
+import { getSavedReferralCode } from "../../lib/referralAttribution";
+import { trackFreelancerEvent } from "../../lib/freelancers";
 import SocietyFormFields, { validateSocietyForm, toApiPayload, EMPTY_SOCIETY_FORM } from "./SocietyFormFields";
 import StructureBuilder, { computeStructureTotal } from "./StructureBuilder";
 import useSocietyModalStore from "../../stores/societyModal.store";
@@ -73,11 +75,16 @@ export default function CreateSocietyModal() {
   // Apartment and mixed societies both advance to Step 2 to configure wings and floors.
   const isApartmentLike = societyType === "apartment" || societyType === "mixed";
 
-  // Lock background page scrolling while the modal overlay is open, and always
-  // restore scroll on close or unmount so the document cannot get stuck.
+  // Lock background page scrolling while the modal overlay is open, and auto-fill
+  // any saved referral/freelancer link attribution code into the form.
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
+      const savedCode = getSavedReferralCode();
+      if (savedCode) {
+        setValues((prev) => (prev.referralCode ? prev : { ...prev, referralCode: savedCode }));
+        trackFreelancerEvent(savedCode, "FORM_OPENED");
+      }
     } else {
       document.body.style.overflow = "";
     }

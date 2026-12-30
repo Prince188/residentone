@@ -257,6 +257,10 @@ class MaintenanceService {
     }
 
     try {
+      const socketHelper = require("../../socket");
+      if (socketHelper.emitToSociety) {
+        socketHelper.emitToSociety(String(societyId), "maintenancecycle:change", { id: created._id, action: "create" });
+      }
       const { notificationService } = require("../notification/notification.service");
       const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       const mName = monthNames[(created.month - 1) % 12] || `Month ${created.month}`;
@@ -1722,6 +1726,12 @@ class MaintenanceService {
     }
 
     await MaintenanceCycle.deleteOne({ _id: cycleId, societyId });
+    try {
+      const socketHelper = require("../../socket");
+      if (socketHelper.emitToSociety) {
+        socketHelper.emitToSociety(String(societyId), "maintenancecycle:change", { id: cycleId, action: "delete" });
+      }
+    } catch (_) {}
     return { id: cycleId, deleted: true };
   }
 }

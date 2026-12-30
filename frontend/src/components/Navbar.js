@@ -42,6 +42,7 @@ const navItems = [
   { label: "Pricing", to: "/pricing" },
   { label: "About", to: "/about" },
   { label: "Contact", to: "/contact" },
+  { label: "Become a Freelancer", to: "/become-freelancer" },
 ];
 
 /** Shared desktop link styling: plain text with a 2px emerald underline when active. */
@@ -251,8 +252,8 @@ export default function Navbar() {
             })}
           </div>
 
-          {/* Desktop actions: Sign In text link + solid Create Society button */}
-          <div className="ml-auto hidden shrink-0 items-center gap-5 lg:flex">
+          {/* Desktop actions: Become a Freelancer pill + Sign In text link + solid Create Society button */}
+          <div className="ml-auto hidden shrink-0 items-center gap-4 lg:flex">
             {isAuthenticated ? (
               <Link
                 to="/dashboard"
@@ -271,6 +272,15 @@ export default function Navbar() {
                 Sign In
               </Link>
             )}
+            <Link
+              to="/become-freelancer"
+              className="hidden xl:inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-primary/25 bg-primary/5 px-3 py-2 text-body-sm font-semibold text-primary no-underline transition-colors hover:bg-primary/10"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[17px]">
+                handshake
+              </span>
+              Become a Freelancer
+            </Link>
             <button
               type="button"
               onClick={(e) => {

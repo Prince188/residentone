@@ -26,6 +26,8 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 import { BILLING_DURATIONS } from "../../lib/societies";
+import { getSavedReferralCode } from "../../lib/referralAttribution";
+import { trackFreelancerEvent } from "../../lib/freelancers";
 import { BillingIllustration } from "./Illustrations";
 import {
   CrossedWord,
@@ -208,6 +210,11 @@ export default function PricingPage() {
     ];
     if (quoteForm.contactName.trim()) lines.push(`Contact Person: ${quoteForm.contactName.trim()}`);
     if (quoteForm.phone.trim()) lines.push(`Phone / WhatsApp: ${quoteForm.phone.trim()}`);
+    const savedRef = getSavedReferralCode();
+    if (savedRef) {
+      lines.push(`Referral Code: ${savedRef}`);
+      trackFreelancerEvent(savedRef, "WHATSAPP_QUOTE");
+    }
 
     const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
     window.open(url, "_blank", "noopener,noreferrer");

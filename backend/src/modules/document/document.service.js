@@ -50,6 +50,10 @@ class DocumentService {
       publicId,
       isActive: true,
     });
+    try {
+      const s = require("../../socket");
+      if (s.emitToSociety) s.emitToSociety(String(societyId), "document:change", { id: doc._id, action: "create" });
+    } catch (_) {}
     return doc;
   }
 
@@ -118,6 +122,10 @@ class DocumentService {
     }
     doc.isActive = false;
     await doc.save();
+    try {
+      const s = require("../../socket");
+      if (s.emitToSociety) s.emitToSociety(String(societyId), "document:change", { id: docId, action: "delete" });
+    } catch (_) {}
     return doc;
   }
 }

@@ -41,14 +41,24 @@ class DashboardController {
       else if (req.query.features) list = String(req.query.features).split(",");
       else throw new AppError("feature is required", 400);
 
-      // Normalize: map route paths to feature keys (only polls, survey, complaint)
+      // Normalize: map route paths to feature keys
       const PATH_TO_FEATURE = {
+        "/maintenance": "maintenance",
+        "/pay-maintenance": "maintenance",
+        "/collections": "collections",
+        "/pay-collections": "collections",
+        "/donations": "donations",
+        "/my-donations": "donations",
+        "/notices": "notices",
+        "/notices/new": "notices",
         "/complaints": "complaints",
         "/complaints/new": "complaints",
+        "/amenities": "amenities",
         "/polls": "polls",
         "/polls/new": "polls",
         "/surveys": "surveys",
         "/surveys/new": "surveys",
+        "/documents": "documents",
       };
 
       const normalized = list
@@ -93,8 +103,7 @@ class DashboardController {
     try {
       const societyId = req.societyId || req.headers["x-society-id"] || null;
       const userId = req.userId;
-      const allSociety = ["complaints", "polls", "surveys"];
-      await dashboardService.setSeen(userId, societyId || null, allSociety);
+      await dashboardService.setSeen(userId, societyId || null, dashboardService.FEATURES);
       res.json({ success: true, data: { message: "All badges cleared" } });
     } catch (error) {
       next(error);

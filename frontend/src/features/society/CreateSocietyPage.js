@@ -8,8 +8,9 @@
  * - Renders a minimal backdrop hint with buttons to re-open the modal or return home.
  */
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import useSocietyModalStore from "../../stores/societyModal.store";
+import { captureReferralFromSearch } from "../../lib/referralAttribution";
 
 // This route now just triggers the popup overlay (per request: no separate page).
 // Direct visit to /create-society auto-opens modal and shows backdrop hint.
@@ -18,11 +19,15 @@ export default function CreateSocietyPage() {
   const open = useSocietyModalStore((s) => s.open);
   const isOpen = useSocietyModalStore((s) => s.isOpen);
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // Ensure the society creation modal opens automatically whenever this route is visited.
+  // Capture any ?ref= query parameter before opening the modal so it pre-fills.
   useEffect(() => {
+    if (location.search) {
+      captureReferralFromSearch(location.search);
+    }
     if (!isOpen) open();
-  }, [open, isOpen]);
+  }, [open, isOpen, location.search]);
 
   return (
     <div className="flex-grow flex flex-col items-center justify-center bg-surface-container-lowest pt-16 md:pt-24 p-8 text-center">

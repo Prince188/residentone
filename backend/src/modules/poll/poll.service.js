@@ -69,6 +69,10 @@ class PollService {
     });
 
     try {
+      const socketHelper = require("../../socket");
+      if (socketHelper.emitToSociety) {
+        socketHelper.emitToSociety(String(societyId), "poll:change", { id: poll._id, action: "create" });
+      }
       const { notificationService } = require("../notification/notification.service");
       notificationService.broadcastNotification({
         societyId,
@@ -322,6 +326,12 @@ class PollService {
     if (!poll) throw new AppError("Poll not found", 404);
     poll.isActive = false;
     await poll.save();
+    try {
+      const socketHelper = require("../../socket");
+      if (socketHelper.emitToSociety) {
+        socketHelper.emitToSociety(String(societyId), "poll:change", { id: pollId, action: "delete" });
+      }
+    } catch (_) {}
     return poll;
   }
 

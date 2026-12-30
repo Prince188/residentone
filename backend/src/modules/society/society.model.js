@@ -147,6 +147,28 @@ const societySchema = new mongoose.Schema(
       uppercase: true,
       trim: true,
     },
+    referredByFreelancer: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Freelancer",
+      default: null,
+      index: true,
+    },
+    referredByFreelancerCode: {
+      type: String,
+      default: null,
+      uppercase: true,
+      trim: true,
+    },
+    referredByFreelancerName: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+    referralType: {
+      type: String,
+      enum: ["none", "resident", "freelancer"],
+      default: "none",
+    },
     appliedCouponCode: {
       type: String,
       default: null,

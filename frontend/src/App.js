@@ -22,8 +22,10 @@
  * `<CreateSocietyModal>`, `<NotificationToastContainer>`,
  * `<ForceChangePasswordModal>`, and `<ServerKeepAlive>`.
  */
-import { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Suspense, lazy, useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { captureReferralFromSearch } from "./lib/referralAttribution";
+import { trackFreelancerEvent } from "./lib/freelancers";
 import { QueryClientProvider } from "@tanstack/react-query";
 import queryClient from "./lib/queryClient";
 import AuthProvider from "./providers/AuthProvider";
@@ -59,7 +61,11 @@ const AdminMaintenanceAnalyticsPage = lazy(() => import("./features/admin/AdminM
 const AdminCollectionsAnalyticsPage = lazy(() => import("./features/admin/AdminCollectionsAnalyticsPage"));
 const AdminUsersPage = lazy(() => import("./features/admin/AdminUsersPage"));
 const AdminReferralsPage = lazy(() => import("./features/admin/AdminReferralsPage"));
+const AdminFreelancersPage = lazy(() => import("./features/admin/AdminFreelancersPage"));
 const AdminCouponsPage = lazy(() => import("./features/admin/AdminCouponsPage"));
+const BecomeFreelancerPage = lazy(() => import("./features/freelancer/BecomeFreelancerPage"));
+const FreelancerLoginPage = lazy(() => import("./features/freelancer/FreelancerLoginPage"));
+const FreelancerDashboardPage = lazy(() => import("./features/freelancer/FreelancerDashboardPage"));
 const AdminAppIconPage = lazy(() => import("./features/admin/AdminAppIconPage"));
 const AdminDailyThoughtPage = lazy(() => import("./features/admin/AdminDailyThoughtPage"));
 const AdminHomeAdsPage = lazy(() => import("./features/admin/AdminHomeAdsPage"));
@@ -125,6 +131,19 @@ const VerifyReceiptPage = lazy(() => import("./features/verify/VerifyReceiptPage
 const CommunityPage = lazy(() => import("./features/community/CommunityPage"));
 const ReferralsPage = lazy(() => import("./features/referrals/ReferralsPage"));
 
+function ReferralTracker() {
+  const location = useLocation();
+  useEffect(() => {
+    if (location.search) {
+      const code = captureReferralFromSearch(location.search);
+      if (code) {
+        trackFreelancerEvent(code, "LINK_CLICK");
+      }
+    }
+  }, [location.search]);
+  return null;
+}
+
 function RouteLoaderFallback() {
   return (
     <div className="mx-auto max-w-5xl p-6 space-y-4">
@@ -141,6 +160,7 @@ function App() {
       <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
+          <ReferralTracker />
           <ScrollToTop />
           <Suspense fallback={<RouteLoaderFallback />}>
             <Routes>
@@ -159,17 +179,16 @@ function App() {
             <Route path="/register" element={<PublicLayout><RegisterPage /></PublicLayout>} />
             <Route path="/forgot-password" element={<PublicLayout><ForgotPasswordPage /></PublicLayout>} />
             <Route path="/reset-password" element={<PublicLayout><ResetPasswordPage /></PublicLayout>} />
-            {/* Authenticated Society Onboarding                              */}
-            {/* Requires sign-in, but stays on PublicLayout since the user    */}
-            {/* may not yet belong to a society for AppLayout's sidebar.      */}
+            <Route path="/become-freelancer" element={<PublicLayout><BecomeFreelancerPage /></PublicLayout>} />
+            <Route path="/freelancer/login" element={<PublicLayout><FreelancerLoginPage /></PublicLayout>} />
+            <Route path="/freelancer/dashboard" element={<PublicLayout><FreelancerDashboardPage /></PublicLayout>} />
+            {/* Society Onboarding (Publicly accessible so referral links work directly) */}
             <Route
               path="/create-society"
               element={
-                <ProtectedRoute>
-                  <PublicLayout>
-                    <CreateSocietyPage />
-                  </PublicLayout>
-                </ProtectedRoute>
+                <PublicLayout>
+                  <CreateSocietyPage />
+                </PublicLayout>
               }
             />
             {/* Public Shareable & Verification Routes                        */}
@@ -314,6 +333,10 @@ function App() {
               <Route
                 path="/admin/referrals"
                 element={<SuperAdminRoute><AdminReferralsPage /></SuperAdminRoute>}
+              />
+              <Route
+                path="/admin/freelancers"
+                element={<SuperAdminRoute><AdminFreelancersPage /></SuperAdminRoute>}
               />
               <Route
                 path="/admin/coupons"

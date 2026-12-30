@@ -418,6 +418,40 @@ export default function AdminSocietyDetailPage() {
           )}
         </DetailRow>
         <DetailRow label="Contact Phone">{society.contactPhone || "-"}</DetailRow>
+        {(society.referredByFreelancerName ||
+          society.referredByFreelancerCode ||
+          society.appliedReferralCode ||
+          society.appliedCouponCode) && (
+          <DetailRow label="Referral / Promo Attribution">
+            {society.referralType === "freelancer" || society.referredByFreelancerCode ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                  Freelancer Partner
+                </span>
+                <span className="font-semibold text-on-surface">
+                  {society.referredByFreelancerName || "Partner"}
+                </span>
+                <span className="rounded bg-surface-container px-2 py-0.5 font-mono text-xs font-bold">
+                  {society.referredByFreelancerCode || society.appliedReferralCode}
+                </span>
+                {society.discountAppliedAmount > 0 && (
+                  <span className="text-xs text-emerald-700">
+                    (₹{society.discountAppliedAmount} onboarding discount)
+                  </span>
+                )}
+              </div>
+            ) : society.appliedReferralCode ? (
+              <span>
+                Resident Referral Code:{" "}
+                <strong className="font-mono">{society.appliedReferralCode}</strong>
+              </span>
+            ) : (
+              <span>
+                Coupon Code: <strong className="font-mono">{society.appliedCouponCode}</strong>
+              </span>
+            )}
+          </DetailRow>
+        )}
         {society.rejectionReason && (
           <DetailRow label="Rejection Reason">{society.rejectionReason}</DetailRow>
         )}

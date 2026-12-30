@@ -65,6 +65,11 @@ class AmenityService {
       closeTime: data.closeTime || "22:00",
       createdBy: userId,
     });
+    try {
+      if (socketHelper.emitToSociety) {
+        socketHelper.emitToSociety(String(societyId), "amenity:change", { id: amenity._id, action: "create" });
+      }
+    } catch (_) {}
     return amenity;
   }
 
@@ -77,6 +82,11 @@ class AmenityService {
   async remove(societyId, id) {
     const amenity = await Amenity.findOneAndUpdate({ _id: id, societyId }, { isActive: false }, { new: true });
     if (!amenity) throw new AppError("Amenity not found", 404);
+    try {
+      if (socketHelper.emitToSociety) {
+        socketHelper.emitToSociety(String(societyId), "amenity:change", { id, action: "delete" });
+      }
+    } catch (_) {}
     return amenity;
   }
 

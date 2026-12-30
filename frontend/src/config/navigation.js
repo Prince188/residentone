@@ -106,6 +106,11 @@ export const ADMIN_NAV_SECTIONS = [
         icon: "card_giftcard",
       },
       {
+        label: "Freelancers & Payouts",
+        to: "/admin/freelancers",
+        icon: "handshake",
+      },
+      {
         label: "Coupon Codes",
         to: "/admin/coupons",
         icon: "confirmation_number",

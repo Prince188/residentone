@@ -79,6 +79,8 @@ class ComplaintService {
     ]);
 
     try {
+      const s = require("../../socket");
+      if (s.emitToSociety) s.emitToSociety(String(societyId), "complaint:change", { id: complaint._id, action: "create" });
       const { notificationService } = require("../notification/notification.service");
       notificationService.broadcastNotification({
         societyId,
@@ -249,6 +251,8 @@ class ComplaintService {
     ]);
 
     try {
+      const s = require("../../socket");
+      if (s.emitToSociety) s.emitToSociety(String(societyId), "complaint:change", { id: complaint._id, action: "status" });
       const { notificationService } = require("../notification/notification.service");
       if (complaint.raisedBy?._id && String(complaint.raisedBy._id) !== String(userId)) {
         notificationService.createNotification({
@@ -291,6 +295,8 @@ class ComplaintService {
     ]);
 
     try {
+      const s = require("../../socket");
+      if (s.emitToSociety) s.emitToSociety(String(societyId), "complaint:change", { id: complaint._id, action: "assign" });
       const { notificationService } = require("../notification/notification.service");
       if (assignedTo) {
         notificationService.createNotification({

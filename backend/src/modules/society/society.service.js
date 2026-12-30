@@ -911,7 +911,7 @@ class SocietyService {
     if (!effectiveMapped.totalUnits || effectiveMapped.totalUnits <= 0) {
       effectiveMapped.totalUnits = 1;
     }
-    // Resolve Promo Code (Coupon or Referral)
+    // Resolve Promo Code (Coupon, Freelancer, or Resident Referral)
     const promo = await this.resolvePromoCode(restData, effectiveMapped.totalUnits);
 
     const society = await Society.create({
@@ -919,11 +919,26 @@ class SocietyService {
       status: "pending",
       source: "public_registration",
       appliedReferralCode: promo.appliedReferralCode,
+      referredByFreelancer: promo.freelancerInfo?._id || null,
+      referredByFreelancerCode: promo.freelancerInfo?.freelancerCode || null,
+      referredByFreelancerName: promo.freelancerInfo?.name || null,
+      referralType: promo.referralType || "none",
       appliedCouponCode: promo.appliedCouponCode,
       discountAppliedAmount: promo.discountAppliedAmount,
     });
 
-    if (promo.referrerUserId && promo.appliedReferralCode) {
+    if (promo.freelancerInfo && promo.appliedReferralCode) {
+      try {
+        const freelancerService = require("../freelancer/freelancer.service");
+        await freelancerService.recordReferredSociety(
+          promo.freelancerInfo,
+          society,
+          promo.discountAppliedAmount
+        );
+      } catch (e) {
+        console.error("Failed to create freelancer referral log:", e.message);
+      }
+    } else if (promo.referrerUserId && promo.appliedReferralCode) {
       try {
         const { Referral } = require("../referral/referral.model");
         await Referral.create({
@@ -958,6 +973,8 @@ class SocietyService {
     let appliedCouponCode = null;
     let discountAppliedAmount = 0;
     let referrerUserId = null;
+    let freelancerInfo = null;
+    let referralType = "none";
 
     const promoCode = (data.promoCode || data.referralCode || data.couponCode || "").trim().toUpperCase();
 
@@ -976,17 +993,43 @@ class SocietyService {
         }
       } catch (couponErr) {
         console.warn(`Coupon validation failed for code '${promoCode}':`, couponErr.message);
-        // 2. If not a coupon code, try validating as a Referral Code
+        // 2. Try validating as a Freelancer Affiliate Code
+        let matchedFreelancer = false;
         try {
-          const referralService = require("../referral/referral.service");
-          const refRes = await referralService.validateReferralCode(promoCode);
-          if (refRes.valid) {
-            appliedReferralCode = refRes.code;
-            referrerUserId = refRes.referrer._id;
-            discountAppliedAmount = refRes.discountValue || 0;
+          const freelancerService = require("../freelancer/freelancer.service");
+          const flRes = await freelancerService.validateFreelancerCode(promoCode, {
+            orderAmount: estimatedOrderAmount,
+            contactEmail: data.contactEmail,
+            contactPhone: data.contactMobile || data.contactPhone,
+          });
+          if (flRes.valid) {
+            appliedReferralCode = flRes.code;
+            freelancerInfo = flRes.freelancer;
+            discountAppliedAmount = flRes.discountValue || 0;
+            referralType = "freelancer";
+            matchedFreelancer = true;
           }
-        } catch (refErr) {
-          console.warn(`Referral validation failed for code '${promoCode}':`, refErr.message);
+        } catch (flErr) {
+          if (flErr.message && flErr.message.includes("Self-referral")) {
+            throw flErr;
+          }
+          console.warn(`Freelancer validation failed for code '${promoCode}':`, flErr.message);
+        }
+
+        // 3. Otherwise try validating as a Resident Referral Code
+        if (!matchedFreelancer) {
+          try {
+            const referralService = require("../referral/referral.service");
+            const refRes = await referralService.validateReferralCode(promoCode);
+            if (refRes.valid) {
+              appliedReferralCode = refRes.code;
+              referrerUserId = refRes.referrer._id;
+              discountAppliedAmount = refRes.discountValue || 0;
+              referralType = "resident";
+            }
+          } catch (refErr) {
+            console.warn(`Referral validation failed for code '${promoCode}':`, refErr.message);
+          }
         }
       }
     }
@@ -996,6 +1039,8 @@ class SocietyService {
       appliedCouponCode,
       discountAppliedAmount,
       referrerUserId,
+      freelancerInfo,
+      referralType,
     };
   }
 
@@ -1009,6 +1054,10 @@ class SocietyService {
       isActive: true,
       source: "manual",
       appliedReferralCode: promo.appliedReferralCode,
+      referredByFreelancer: promo.freelancerInfo?._id || null,
+      referredByFreelancerCode: promo.freelancerInfo?.freelancerCode || null,
+      referredByFreelancerName: promo.freelancerInfo?.name || null,
+      referralType: promo.referralType || "none",
       appliedCouponCode: promo.appliedCouponCode,
       discountAppliedAmount: promo.discountAppliedAmount,
       approvedAt: new Date(),
@@ -1016,7 +1065,18 @@ class SocietyService {
       updatedBy: adminId,
     });
 
-    if (promo.referrerUserId && promo.appliedReferralCode) {
+    if (promo.freelancerInfo && promo.appliedReferralCode) {
+      try {
+        const freelancerService = require("../freelancer/freelancer.service");
+        await freelancerService.recordReferredSociety(
+          promo.freelancerInfo,
+          society,
+          promo.discountAppliedAmount
+        );
+      } catch (e) {
+        console.error("Failed to create freelancer referral log:", e.message);
+      }
+    } else if (promo.referrerUserId && promo.appliedReferralCode) {
       try {
         const { Referral } = require("../referral/referral.model");
         await Referral.create({
@@ -1749,7 +1809,13 @@ class SocietyService {
         }
       }
 
-      if (paymentType === "initial" && society.appliedReferralCode) {
+      if (
+        (paymentType === "initial" || paymentType === "renewal") &&
+        (society.referredByFreelancer || society.referralType === "freelancer")
+      ) {
+        const freelancerService = require("../freelancer/freelancer.service");
+        await freelancerService.markSocietyPaid(society._id, amount, nowPay, paymentType);
+      } else if (paymentType === "initial" && society.appliedReferralCode) {
         const { Referral } = require("../referral/referral.model");
         const referral = await Referral.findOne({ referredSociety: society._id });
         if (referral && referral.status === "REGISTERED") {
@@ -1822,6 +1888,15 @@ class SocietyService {
         notes: notes || `Super Admin grant: ${days ? `+${days}d ` : ""}${months ? `+${months}m ` : ""}${customDate ? `Until ${new Date(customDate).toLocaleDateString()}` : ""}`,
       });
     } catch (_) {}
+
+    if (Boolean(isSubscriptionPaid) && Number(data.recordedAmount) > 0 && society.referredByFreelancer) {
+      try {
+        const freelancerService = require("../freelancer/freelancer.service");
+        await freelancerService.markSocietyPaid(society._id, Number(data.recordedAmount), new Date());
+      } catch (e) {
+        console.error("Failed to mark freelancer commission paid on grant:", e.message);
+      }
+    }
 
     try {
       const s = require("../../socket");

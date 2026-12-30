@@ -311,6 +311,10 @@ class SurveyService {
     if (!survey) throw new AppError("Survey not found", 404);
     survey.isActive = false;
     await survey.save();
+    try {
+      const s = require("../../socket");
+      if (s.emitToSociety) s.emitToSociety(String(societyId), "survey:change", { id: surveyId, action: "delete" });
+    } catch (_) {}
     return survey;
   }
 

@@ -154,6 +154,31 @@ class PaymentService {
       });
 
       logger.info(`Society subscription marked paid via Cashfree webhook for society ${subPayment.societyId}`);
+
+      // Sync freelancer/referral status on initial subscription payment
+      try {
+        const paidSociety = await Society.findById(subPayment.societyId).lean();
+        if (paidSociety?.referredByFreelancer || paidSociety?.referralType === "freelancer") {
+          const freelancerService = require("../freelancer/freelancer.service");
+          await freelancerService.markSocietyPaid(
+            subPayment.societyId,
+            subPayment.amount,
+            subPayment.paidAt || new Date()
+          );
+        } else if (paidSociety?.appliedReferralCode) {
+          const { Referral } = require("../referral/referral.model");
+          const referral = await Referral.findOne({ referredSociety: subPayment.societyId });
+          if (referral && referral.status === "REGISTERED") {
+            referral.status = "PAID";
+            referral.paidAt = subPayment.paidAt || new Date();
+            referral.giftStatus = "PENDING_GIFT";
+            await referral.save();
+          }
+        }
+      } catch (refErr) {
+        logger.error("Failed to sync referral/freelancer on subscription webhook:", refErr.message);
+      }
+
       return { handled: true, type: "subscription", paymentId: subPayment._id };
     }
 

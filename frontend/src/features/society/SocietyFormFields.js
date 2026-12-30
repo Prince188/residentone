@@ -9,6 +9,7 @@ import {
 } from "../../lib/societies";
 import { validateCouponCode } from "../../lib/coupons";
 import { validateReferralCode } from "../../lib/referrals";
+import { validateFreelancerCode } from "../../lib/freelancers";
 
 export const SOCIETY_TYPE_OPTIONS = [
   { value: "apartment", label: "Apartment" },
@@ -67,25 +68,51 @@ function SocietyFormFields({ values, errors, onChange, disabled = false }) {
           return;
         }
       } catch (couponErr) {
-        // 2. Check referral code
+        // 2. Check freelancer partner code
         try {
-          const refRes = await validateReferralCode(code);
-          if (refRes.data?.data?.valid) {
-            const discount = refRes.data.data.discountValue;
+          const flRes = await validateFreelancerCode({
+            code,
+            orderAmount,
+            contactEmail: values.contactEmail,
+            contactPhone: values.contactMobile,
+          });
+          if (flRes.data?.data?.valid) {
+            const discount = flRes.data.data.discountValue;
+            const partnerName = flRes.data.data.freelancer?.name;
             setPromoFeedback({
               success: true,
-              message: `Referral code "${code}" applied! ₹${discount} Discount will be deducted at checkout.`,
+              message: `Freelancer code "${code}"${partnerName ? ` (${partnerName})` : ""} applied!${discount > 0 ? ` ₹${discount} discount will be deducted at checkout.` : ""}`,
             });
             return;
           }
-        } catch (refErr) {
-          setPromoFeedback({
-            success: false,
-            message:
-              couponErr.response?.data?.error?.message ||
-              refErr.response?.data?.error?.message ||
-              "Invalid or expired promo code.",
-          });
+        } catch (flErr) {
+          if (flErr.response?.data?.error?.message?.includes("Self-referral")) {
+            setPromoFeedback({
+              success: false,
+              message: flErr.response.data.error.message,
+            });
+            return;
+          }
+          // 3. Check resident referral code
+          try {
+            const refRes = await validateReferralCode(code);
+            if (refRes.data?.data?.valid) {
+              const discount = refRes.data.data.discountValue;
+              setPromoFeedback({
+                success: true,
+                message: `Referral code "${code}" applied! ₹${discount} Discount will be deducted at checkout.`,
+              });
+              return;
+            }
+          } catch (refErr) {
+            setPromoFeedback({
+              success: false,
+              message:
+                couponErr.response?.data?.error?.message ||
+                refErr.response?.data?.error?.message ||
+                "Invalid or expired promo code.",
+            });
+          }
         }
       }
     } finally {

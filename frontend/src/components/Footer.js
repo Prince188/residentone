@@ -8,6 +8,8 @@ import PlayStoreButton from "./PlayStoreButton";
 const platformLinks = [
   { label: "Features & Modules", to: "/features" },
   { label: "Pricing & Plans", to: "/pricing" },
+  { label: "Become a Freelancer", to: "/become-freelancer" },
+  { label: "Freelancer Login", to: "/freelancer/login" },
   { label: "About ResidentOne", to: "/about" },
   { label: "Contact Sales & Support", to: "/contact" },
 ];
