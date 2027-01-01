@@ -11,6 +11,7 @@ const {
   buildUnitHistoryIndex,
   resolveRecordDisplayResident,
 } = require("../../shared/utils/resident-snapshot");
+const { sanitizeExcelValue, sanitizeRowValues } = require("../../shared/utils/excel-unassigned");
 function getCalendarDayStr(d, timeZone = "Asia/Kolkata") {
   if (!d) return "";
   try {
@@ -709,7 +710,7 @@ class AmenityService {
     // Title row
     sheet.mergeCells(1, 1, 1, totalCols);
     const titleCell = sheet.getCell("A1");
-    titleCell.value = `${society?.name || "Society"} - Amenities Booking Report`;
+    titleCell.value = sanitizeExcelValue(`${society?.name || "Society"} - Amenities Booking Report`);
     titleCell.font = { size: 16, bold: true, color: { argb: "FF002116" } };
     titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6F5EE" } };
     titleCell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
@@ -794,20 +795,22 @@ class AmenityService {
         ? new Date(b.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
         : "—";
 
-      const row = sheet.addRow([
-        idx + 1,
-        b.receiptNo || "—",
-        b.amenityId?.name || "Amenity",
-        b.date || "—",
-        slotStr,
-        unitStr,
-        residentStr,
-        phoneStr,
-        amountNum,
-        b.method || (amountNum > 0 ? "Cash" : "Free"),
-        statusStr,
-        bookedOnStr,
-      ]);
+      const row = sheet.addRow(
+        sanitizeRowValues([
+          idx + 1,
+          b.receiptNo || "—",
+          b.amenityId?.name || "Amenity",
+          b.date || "—",
+          slotStr,
+          unitStr,
+          residentStr,
+          phoneStr,
+          amountNum,
+          b.method || (amountNum > 0 ? "Cash" : "Free"),
+          statusStr,
+          bookedOnStr,
+        ])
+      );
       row.height = 20;
       row.alignment = { vertical: "middle" };
       row.getCell(1).alignment = { horizontal: "center", vertical: "middle" };

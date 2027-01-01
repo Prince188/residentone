@@ -13,6 +13,8 @@ const {
   UNASSIGNED_LABEL,
   UNASSIGNED_MASK,
   applyUnassignedRowStyle,
+  sanitizeExcelValue,
+  sanitizeRowValues,
 } = require("../../shared/utils/excel-unassigned");
 
 const INVITE_EXPIRY_DAYS = 7;
@@ -1244,6 +1246,8 @@ class UnitService {
 
     const grandTotalSocietyResidents = totalSocietyPrimaryCount + totalSocietyFamilyCount;
     const unassignedCount = houseProcessedData.filter((item) => item.isVacant).length;
+    const rentedCount = houseProcessedData.filter((item) => item.isRented).length;
+    const ownerCount = houseProcessedData.filter((item) => !item.isVacant && !item.isRented).length;
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "ResidentOne";
@@ -1256,7 +1260,7 @@ class UnitService {
     // Page Title (Row 1)
     sheet.mergeCells(1, 1, 1, 17);
     const titleCell = sheet.getCell("A1");
-    titleCell.value = `${societyName}  —  Houses & Residents Directory`;
+    titleCell.value = sanitizeExcelValue(`${societyName}  —  Houses & Residents Directory`);
     titleCell.font = { size: 14, bold: true, color: { argb: "FF006948" } };
     titleCell.alignment = { horizontal: "center", vertical: "middle" };
     sheet.getRow(1).height = 28;
@@ -1315,10 +1319,14 @@ class UnitService {
     sheet.autoFilter = { from: "A4", to: "Q4" };
 
     let currentExcelRow = 5;
+    let assignedHouseIdx = 0;
     const unassignedRows = new Set();
+    const lightGreenRows = new Set();
 
     houseProcessedData.forEach((item, idx) => {
       const { unit, isVacant, status, resident, owner, tenant, famList, famCount, totalHouseResidents } = item;
+      const useLightGreen = !isVacant && assignedHouseIdx % 2 === 1;
+      if (!isVacant) assignedHouseIdx++;
 
       const vehicles = isVacant
         ? UNASSIGNED_MASK
@@ -1352,9 +1360,10 @@ class UnitService {
           isVacant ? UNASSIGNED_MASK : "—",
           isVacant ? UNASSIGNED_MASK : "—",
         ];
-        const row = sheet.addRow(rowData);
+        const row = sheet.addRow(sanitizeRowValues(rowData));
         row.height = 20;
         if (isVacant) unassignedRows.add(currentExcelRow);
+        else if (useLightGreen) lightGreenRows.add(currentExcelRow);
         currentExcelRow++;
       } else {
         famList.forEach((m) => {
@@ -1377,8 +1386,9 @@ class UnitService {
             m.name || "-",
             m.relation || "Member",
           ];
-          const row = sheet.addRow(rowData);
+          const row = sheet.addRow(sanitizeRowValues(rowData));
           row.height = 20;
+          if (useLightGreen) lightGreenRows.add(currentExcelRow);
           currentExcelRow++;
         });
 
@@ -1396,6 +1406,7 @@ class UnitService {
     // Formatting cell styles & borders
     for (let r = 5; r < currentExcelRow; r++) {
       const row = sheet.getRow(r);
+      const rowBgColor = lightGreenRows.has(r) ? "FFF0FDF4" : "FFFFFFFF";
       row.font = { size: 10, color: { argb: "FF1D1B20" } };
       row.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
       row.getCell(6).alignment = { vertical: "middle", horizontal: "left" };
@@ -1403,10 +1414,12 @@ class UnitService {
       row.getCell(9).alignment = { vertical: "middle", horizontal: "left" };
       row.getCell(11).alignment = { vertical: "middle", horizontal: "left" };
       row.getCell(15).font = { size: 10, bold: true, color: { argb: "FF006948" } };
-      row.getCell(16).alignment = { vertical: "middle", horizontal: "left", bold: true };
+      row.getCell(16).alignment = { vertical: "middle", horizontal: "left" };
+      row.getCell(16).font = { size: 10, bold: true, color: { argb: "FF1D1B20" } };
       row.getCell(17).alignment = { vertical: "middle", horizontal: "center" };
 
       row.eachCell((cell) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: rowBgColor } };
         cell.border = {
           top: { style: "thin", color: { argb: "FFE2E8F0" } },
           left: { style: "thin", color: { argb: "FFE2E8F0" } },
@@ -1424,11 +1437,106 @@ class UnitService {
       }
     }
 
+    if (houseProcessedData.length > 0) {
+      sheet.addRow([]);
+      const summaryRowNum = sheet.lastRow.number + 1;
+      sheet.mergeCells(summaryRowNum, 1, summaryRowNum, 17);
+      const summaryCell = sheet.getCell(`A${summaryRowNum}`);
+      summaryCell.value = `Total Houses: ${filteredUnits.length}   •   Owner: ${ownerCount}   •   Rented: ${rentedCount}   •   Unassigned: ${unassignedCount}   •   Total Residents: ${grandTotalSocietyResidents} (${totalSocietyPrimaryCount} Primary + ${totalSocietyFamilyCount} Family)`;
+      summaryCell.font = { size: 10, bold: true, color: { argb: "FF006948" } };
+      summaryCell.alignment = { horizontal: "center", vertical: "middle" };
+      summaryCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF0FDF4" } };
+      summaryCell.border = {
+        top: { style: "thin", color: { argb: "FF86EFAC" } },
+        left: { style: "thin", color: { argb: "FF86EFAC" } },
+        bottom: { style: "thin", color: { argb: "FF86EFAC" } },
+        right: { style: "thin", color: { argb: "FF86EFAC" } },
+      };
+      sheet.getRow(summaryRowNum).height = 22;
+    }
+
     // Set Column Widths
     const widths = [8, 14, 14, 10, 16, 22, 16, 24, 22, 16, 22, 16, 22, 18, 20, 22, 16];
     widths.forEach((w, colIdx) => {
       sheet.getColumn(colIdx + 1).width = w;
     });
+
+    if (filter === "all" && unassignedCount > 0) {
+      const unassignedSheet = workbook.addWorksheet("Unassigned Houses", {
+        properties: { tabColor: { argb: "FF991B1B" } },
+        views: [{ state: "frozen", ySplit: 4 }],
+      });
+
+      unassignedSheet.mergeCells(1, 1, 1, 5);
+      const uTitleCell = unassignedSheet.getCell("A1");
+      uTitleCell.value = sanitizeExcelValue(`${societyName}  —  Unassigned Houses`);
+      uTitleCell.font = { size: 14, bold: true, color: { argb: "FF991B1B" } };
+      uTitleCell.alignment = { horizontal: "center", vertical: "middle" };
+      unassignedSheet.getRow(1).height = 28;
+
+      unassignedSheet.mergeCells(2, 1, 2, 5);
+      const uSubCell = unassignedSheet.getCell("A2");
+      uSubCell.value = `Total Unassigned: ${unassignedCount}  •  Exported on ${dateStr}`;
+      uSubCell.font = { size: 10, italic: true, color: { argb: "FF49454F" } };
+      uSubCell.alignment = { horizontal: "center", vertical: "middle" };
+      unassignedSheet.getRow(2).height = 20;
+
+      unassignedSheet.mergeCells(3, 1, 3, 5);
+      unassignedSheet.getRow(3).height = 8;
+
+      const uHeaderRow = unassignedSheet.getRow(4);
+      uHeaderRow.values = ["Sr No", "Flat Number", "Block / Wing", "Floor", "Occupancy Status"];
+      uHeaderRow.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+      uHeaderRow.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+      uHeaderRow.height = 24;
+      uHeaderRow.eachCell((cell) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF991B1B" } };
+        cell.border = {
+          top: { style: "thin", color: { argb: "FFFCA5A5" } },
+          left: { style: "thin", color: { argb: "FFFCA5A5" } },
+          bottom: { style: "thin", color: { argb: "FFFCA5A5" } },
+          right: { style: "thin", color: { argb: "FFFCA5A5" } },
+        };
+      });
+      unassignedSheet.autoFilter = { from: "A4", to: "E4" };
+
+      const unassignedItems = houseProcessedData.filter((item) => item.isVacant);
+      unassignedItems.forEach((item, uIdx) => {
+        const { unit } = item;
+        const row = unassignedSheet.addRow(
+          sanitizeRowValues([
+            uIdx + 1,
+            unit.label || "-",
+            unit.block || unit.wing || "-",
+            unit.floor !== undefined && unit.floor !== null ? unit.floor : "-",
+            UNASSIGNED_LABEL,
+          ])
+        );
+        row.height = 20;
+        row.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+        const bg = uIdx % 2 === 0 ? "FFFEE2E2" : "FFFFF5F5";
+        row.eachCell((cell, colNumber) => {
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bg } };
+          cell.border = {
+            top: { style: "thin", color: { argb: "FFFCA5A5" } },
+            left: { style: "thin", color: { argb: "FFFCA5A5" } },
+            bottom: { style: "thin", color: { argb: "FFFCA5A5" } },
+            right: { style: "thin", color: { argb: "FFFCA5A5" } },
+          };
+          if (colNumber === 2) {
+            cell.font = { size: 10, bold: true, color: { argb: "FF1D1B20" } };
+          } else if (colNumber === 5) {
+            cell.font = { size: 10, bold: true, color: { argb: "FF991B1B" } };
+          } else {
+            cell.font = { size: 10, color: { argb: "FF1D1B20" } };
+          }
+        });
+      });
+
+      [8, 18, 18, 12, 18].forEach((w, colIdx) => {
+        unassignedSheet.getColumn(colIdx + 1).width = w;
+      });
+    }
 
     return workbook.xlsx.writeBuffer();
   }

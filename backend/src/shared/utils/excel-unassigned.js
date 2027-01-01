@@ -16,6 +16,19 @@ const UNASSIGNED_ROW_FILL = {
 const UNASSIGNED_BORDER_COLOR = { argb: "FFFCA5A5" }; // Soft red border (red-300)
 const UNASSIGNED_STATUS_FONT_COLOR = { argb: "FF991B1B" }; // Dark red (red-800)
 const UNASSIGNED_MASK_FONT_COLOR = { argb: "FFB91C1C" }; // Muted red (red-700)
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
+function sanitizeExcelValue(value) {
+  if (value === null || value === undefined) return value;
+  if (typeof value !== "string") return value;
+  if (value === "-" || value === "—" || value === UNASSIGNED_MASK) return value;
+  return FORMULA_PREFIX_RE.test(value) ? `'${value}` : value;
+}
+
+function sanitizeRowValues(values) {
+  if (!Array.isArray(values)) return values;
+  return values.map(sanitizeExcelValue);
+}
 
 function isUnitUnassigned(unit) {
   if (!unit) return true;
@@ -50,4 +63,6 @@ module.exports = {
   UNASSIGNED_MASK,
   isUnitUnassigned,
   applyUnassignedRowStyle,
+  sanitizeExcelValue,
+  sanitizeRowValues,
 };

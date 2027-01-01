@@ -7,6 +7,8 @@ const {
   UNASSIGNED_MASK,
   isUnitUnassigned,
   applyUnassignedRowStyle,
+  sanitizeExcelValue,
+  sanitizeRowValues,
 } = require("../src/shared/utils/excel-unassigned");
 
 const collectionService = require("../src/modules/collections/collection.service");
@@ -98,10 +100,19 @@ test("3. Collection Excel marks unassigned houses with Unassigned, *****, and so
     assert.equal(vacantRow.getCell(2).value, "A-102");
     assert.equal(vacantRow.getCell(3).value, UNASSIGNED_LABEL);
     assert.equal(vacantRow.getCell(4).value, UNASSIGNED_MASK);
-    assert.equal(vacantRow.getCell(5).value, "₹1,000");
+    assert.equal(vacantRow.getCell(5).value, 1000);
+    assert.equal(vacantRow.getCell(5).numFmt, "₹#,##0");
     assert.equal(vacantRow.getCell(6).value, "Pending");
     assert.equal(vacantRow.getCell(2).fill.fgColor.argb, "FFFEE2E2");
     assert.equal(vacantRow.getCell(4).fill.fgColor.argb, "FFFEE2E2");
+
+    const totalRow = sheet.getRow(7);
+    assert.equal(totalRow.getCell(5).value, 1000);
+    assert.equal(totalRow.getCell(5).numFmt, "₹#,##0");
+
+    const summaryText = String(sheet.getCell("A9").value);
+    assert.match(summaryText, /Pending \(Occupied\): 0/);
+    assert.match(summaryText, /Pending \(Unassigned\): 1/);
   } finally {
     collectionService.getCollectionUnits = origGetUnits;
   }
@@ -146,9 +157,17 @@ test("4. Maintenance Excel marks unassigned houses with Unassigned, *****, and s
     assert.equal(vacantRow.getCell(2).value, "B-201");
     assert.equal(vacantRow.getCell(3).value, UNASSIGNED_LABEL);
     assert.equal(vacantRow.getCell(4).value, UNASSIGNED_MASK);
-    assert.equal(vacantRow.getCell(7).value, "₹1,500");
+    assert.equal(vacantRow.getCell(5).value, 1500);
+    assert.equal(vacantRow.getCell(5).numFmt, "₹#,##0");
+    assert.equal(vacantRow.getCell(6).value, 0);
+    assert.equal(vacantRow.getCell(7).value, 1500);
+    assert.equal(vacantRow.getCell(7).numFmt, "₹#,##0");
     assert.equal(vacantRow.getCell(8).value, "Pending");
     assert.equal(vacantRow.getCell(3).fill.fgColor.argb, "FFFEE2E2");
+
+    const summaryText = String(sheet.getCell("A8").value);
+    assert.match(summaryText, /Pending \(Occupied\): 0/);
+    assert.match(summaryText, /Pending \(Unassigned\): 1/);
   } finally {
     maintenanceService.getCycleUnits = origGetUnits;
   }
@@ -174,6 +193,14 @@ test("5. Houses Directory Excel marks unassigned houses with Unassigned, ***** i
               block: "C",
               floor: 1,
               ownerId: { _id: "usr1", name: "Meera Patel", phone: "9999999999", email: "m@x.com", vehicles: ["GJ01AB1234"] },
+              tenantId: null,
+            },
+            {
+              _id: "u3",
+              label: "C-103",
+              block: "C",
+              floor: 1,
+              ownerId: { _id: "usr2", name: "Rohan Verma", phone: "8888888888", email: "r@x.com", vehicles: [] },
               tenantId: null,
             },
           ],
@@ -208,14 +235,41 @@ test("5. Houses Directory Excel marks unassigned houses with Unassigned, ***** i
     assert.equal(vacantRow.getCell(2).fill.fgColor.argb, "FFFEE2E2");
     assert.equal(vacantRow.getCell(6).fill.fgColor.argb, "FFFEE2E2");
 
-    const ownerRow = sheet.getRow(6);
-    assert.equal(ownerRow.getCell(2).value, "C-102");
-    assert.equal(ownerRow.getCell(5).value, "Owner");
-    assert.equal(ownerRow.getCell(6).value, "Meera Patel");
-    assert.notEqual(ownerRow.getCell(2).fill?.fgColor?.argb, "FFFEE2E2");
+    const ownerRow1 = sheet.getRow(6);
+    assert.equal(ownerRow1.getCell(2).value, "C-102");
+    assert.equal(ownerRow1.getCell(5).value, "Owner");
+    assert.equal(ownerRow1.getCell(6).value, "Meera Patel");
+    assert.equal(ownerRow1.getCell(2).fill.fgColor.argb, "FFFFFFFF");
+    assert.equal(ownerRow1.getCell(16).font.bold, true);
+
+    const ownerRow2 = sheet.getRow(7);
+    assert.equal(ownerRow2.getCell(2).value, "C-103");
+    assert.equal(ownerRow2.getCell(2).fill.fgColor.argb, "FFF0FDF4");
+
+    const summaryText = String(sheet.getCell("A9").value);
+    assert.match(summaryText, /Total Houses: 3/);
+    assert.match(summaryText, /Owner: 2/);
+    assert.match(summaryText, /Unassigned: 1/);
+
+    const unassignedSheet = wb.getWorksheet("Unassigned Houses");
+    assert.ok(unassignedSheet, "Expected Unassigned Houses worksheet");
+    assert.equal(unassignedSheet.getRow(5).getCell(2).value, "C-101");
+    assert.equal(unassignedSheet.getRow(5).getCell(5).value, UNASSIGNED_LABEL);
   } finally {
     Society.findById = origSocFindById;
     Unit.find = origUnitFind;
     FamilyMember.find = origFamFind;
   }
+});
+
+test("6. sanitizeExcelValue and sanitizeRowValues neutralize formula prefixes without altering numbers or placeholders", () => {
+  assert.equal(sanitizeExcelValue("=SUM(A1:A5)"), "'=SUM(A1:A5)");
+  assert.equal(sanitizeExcelValue("+cmd|'/C calc'!A0"), "'+cmd|'/C calc'!A0");
+  assert.equal(sanitizeExcelValue("-1+1"), "'-1+1");
+  assert.equal(sanitizeExcelValue("@SUM(1,2)"), "'@SUM(1,2)");
+  assert.equal(sanitizeExcelValue("-"), "-");
+  assert.equal(sanitizeExcelValue("—"), "—");
+  assert.equal(sanitizeExcelValue(UNASSIGNED_MASK), UNASSIGNED_MASK);
+  assert.equal(sanitizeExcelValue(1500), 1500);
+  assert.deepEqual(sanitizeRowValues([1, "=EVIL()", "Normal", -2]), [1, "'=EVIL()", "Normal", -2]);
 });

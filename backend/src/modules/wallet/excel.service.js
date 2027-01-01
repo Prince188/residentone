@@ -9,6 +9,7 @@ const Expense = require("../expenses/expense.model");
 const { SocietyEvent } = require("../events/event.model");
 const { Society } = require("../society/society.model");
 const { buildUnitHistoryIndex, resolveRecordDisplayResident } = require("../../shared/utils/resident-snapshot");
+const { sanitizeExcelValue, sanitizeRowValues } = require("../../shared/utils/excel-unassigned");
 
 class ExcelReportService {
   async generateTreasuryReport(societyId, options = {}) {
@@ -84,7 +85,7 @@ class ExcelReportService {
     const applyHeader = (sheet, title, subtitle) => {
       sheet.mergeCells("A1:G1");
       const titleCell = sheet.getCell("A1");
-      titleCell.value = societyName.toUpperCase();
+      titleCell.value = sanitizeExcelValue(societyName.toUpperCase());
       titleCell.font = { name: "Arial", size: 16, bold: true, color: { argb: "FFFFFF" } };
       titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "006948" } };
       titleCell.alignment = { horizontal: "center", vertical: "middle" };
@@ -224,15 +225,17 @@ class ExcelReportService {
 
     stream.forEach((row) => {
       const isExpense = row.amount < 0;
-      const r = masterSheet.addRow([
-        new Date(row.date).toLocaleDateString("en-IN"),
-        row.type,
-        row.source,
-        row.desc,
-        row.mode,
-        row.ref,
-        Math.abs(row.amount),
-      ]);
+      const r = masterSheet.addRow(
+        sanitizeRowValues([
+          new Date(row.date).toLocaleDateString("en-IN"),
+          row.type,
+          row.source,
+          row.desc,
+          row.mode,
+          row.ref,
+          Math.abs(row.amount),
+        ])
+      );
       r.getCell(2).font = { color: { argb: isExpense ? "DC2626" : "15803D" }, bold: true };
       r.getCell(7).font = { color: { argb: isExpense ? "DC2626" : "15803D" }, bold: true };
       r.getCell(7).numFmt = "₹#,##0.00";
@@ -316,15 +319,17 @@ class ExcelReportService {
         const amt = cp.amount || 0;
         colSubtotal += amt;
         const uLabel = cp.unitId ? `Flat ${cp.unitId.label || cp.unitId.unitNumber}` : "Resident";
-        const row = sheet.addRow([
-          new Date(cp.paidOn || cp.createdAt).toLocaleDateString("en-IN"),
-          uLabel,
-          cp.residentName || cp.tenantName || cp.ownerName || cp.unitId?.label || "Resident",
-          cp.collectionId?.title || "Special Drive",
-          cp.method || "Cash",
-          cp.receiptNo || "COL-REC",
-          amt,
-        ]);
+        const row = sheet.addRow(
+          sanitizeRowValues([
+            new Date(cp.paidOn || cp.createdAt).toLocaleDateString("en-IN"),
+            uLabel,
+            cp.residentName || cp.tenantName || cp.ownerName || cp.unitId?.label || "Resident",
+            cp.collectionId?.title || "Special Drive",
+            cp.method || "Cash",
+            cp.receiptNo || "COL-REC",
+            amt,
+          ])
+        );
         row.getCell(7).numFmt = "₹#,##0.00";
       });
 
@@ -352,15 +357,17 @@ class ExcelReportService {
         const amt = d.amount || 0;
         donSubtotal += amt;
         const uLabel = d.unitLabel || (d.unitId ? `Flat ${d.unitId.label || d.unitId.unitNumber}` : "Resident");
-        const row = sheet.addRow([
-          new Date(d.collectedAt || d.createdAt).toLocaleDateString("en-IN"),
-          uLabel,
-          d.residentName || d.tenantName || d.ownerName || d.unitLabel || "Donor",
-          d.purpose || d.event || "Voluntary Donation",
-          d.method || "Cash",
-          d.receiptNo || "DON-REC",
-          amt,
-        ]);
+        const row = sheet.addRow(
+          sanitizeRowValues([
+            new Date(d.collectedAt || d.createdAt).toLocaleDateString("en-IN"),
+            uLabel,
+            d.residentName || d.tenantName || d.ownerName || d.unitLabel || "Donor",
+            d.purpose || d.event || "Voluntary Donation",
+            d.method || "Cash",
+            d.receiptNo || "DON-REC",
+            amt,
+          ])
+        );
         row.getCell(7).numFmt = "₹#,##0.00";
       });
 
@@ -387,15 +394,17 @@ class ExcelReportService {
       evExpenses.forEach((e) => {
         const amt = e.amount || 0;
         expSubtotal += amt;
-        const row = sheet.addRow([
-          new Date(e.expenseDate || e.createdAt).toLocaleDateString("en-IN"),
-          e.title,
-          e.category ? e.category.replace("_", " ").toUpperCase() : "EVENT",
-          e.vendorName || "Vendor",
-          (e.paymentMode || "cash").toUpperCase(),
-          e.billUrl ? "BILL ATTACHED" : "EXP-BILL",
-          amt,
-        ]);
+        const row = sheet.addRow(
+          sanitizeRowValues([
+            new Date(e.expenseDate || e.createdAt).toLocaleDateString("en-IN"),
+            e.title,
+            e.category ? e.category.replace("_", " ").toUpperCase() : "EVENT",
+            e.vendorName || "Vendor",
+            (e.paymentMode || "cash").toUpperCase(),
+            e.billUrl ? "BILL ATTACHED" : "EXP-BILL",
+            amt,
+          ])
+        );
         row.getCell(7).font = { color: { argb: "DC2626" } };
         row.getCell(7).numFmt = "₹#,##0.00";
       });

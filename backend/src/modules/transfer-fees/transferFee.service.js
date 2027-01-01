@@ -4,6 +4,7 @@ const { Society } = require("../society/society.model");
 const { AppError } = require("../../shared/utils/errors");
 const { hasPermission } = require("../../shared/permissions");
 const ExcelJS = require("exceljs");
+const { sanitizeExcelValue, sanitizeRowValues } = require("../../shared/utils/excel-unassigned");
 
 function getInitials(societyName) {
   if (!societyName || typeof societyName !== "string") return "TF";
@@ -546,7 +547,7 @@ class TransferFeeService {
     // Title row
     sheet.mergeCells(1, 1, 1, totalCols);
     const titleCell = sheet.getCell("A1");
-    titleCell.value = `${society?.name || "Society"} - Transfer Fees Report`;
+    titleCell.value = sanitizeExcelValue(`${society?.name || "Society"} - Transfer Fees Report`);
     titleCell.font = { size: 16, bold: true, color: { argb: "FF002116" } };
     titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6F5EE" } };
     titleCell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
@@ -580,17 +581,19 @@ class TransferFeeService {
       const typeStr = FEE_TYPE_LABELS[r.feeType] || "Transfer Fee";
       const dateStr = r.collectedAt ? new Date(r.collectedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-";
 
-      const row = sheet.addRow([
-        idx + 1,
-        r.receiptNo || "—",
-        houseLabel,
-        r.payerName,
-        amountStr,
-        typeStr,
-        dateStr,
-        r.collectedBy?.name || "Society Office",
-        r.method || "Cash",
-      ]);
+      const row = sheet.addRow(
+        sanitizeRowValues([
+          idx + 1,
+          r.receiptNo || "—",
+          houseLabel,
+          r.payerName,
+          amountStr,
+          typeStr,
+          dateStr,
+          r.collectedBy?.name || "Society Office",
+          r.method || "Cash",
+        ])
+      );
       row.height = 18;
       row.alignment = { vertical: "middle" };
     });

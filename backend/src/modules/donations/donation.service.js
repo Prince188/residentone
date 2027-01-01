@@ -11,6 +11,7 @@ const {
   canAccessUnitPayment,
 } = require("../../shared/utils/resident-snapshot");
 const ExcelJS = require("exceljs");
+const { sanitizeExcelValue, sanitizeRowValues } = require("../../shared/utils/excel-unassigned");
 
 function getInitials(societyName) {
   if (!societyName || typeof societyName !== "string") return "DN";
@@ -638,7 +639,7 @@ class DonationService {
     // Title row
     sheet.mergeCells(1, 1, 1, totalCols);
     const titleCell = sheet.getCell("A1");
-    titleCell.value = `${society?.name || "Society"} - Donations Report`;
+    titleCell.value = sanitizeExcelValue(`${society?.name || "Society"} - Donations Report`);
     titleCell.font = { size: 16, bold: true, color: { argb: "FF002116" } };
     titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6F5EE" } };
     titleCell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
@@ -724,17 +725,19 @@ class DonationService {
         receivedBy = houseStr;
       }
 
-      const row = sheet.addRow([
-        idx + 1,
-        d.receiptNo || "—",
-        houseLabel,
-        resName,
-        amountStr,
-        purposeStr,
-        dateStr,
-        receivedBy,
-        d.method || "Cash",
-      ]);
+      const row = sheet.addRow(
+        sanitizeRowValues([
+          idx + 1,
+          d.receiptNo || "—",
+          houseLabel,
+          resName,
+          amountStr,
+          purposeStr,
+          dateStr,
+          receivedBy,
+          d.method || "Cash",
+        ])
+      );
       row.height = 18;
       row.font = { size: 10, color: { argb: "FF1D1B20" } };
       row.alignment = { vertical: "middle", wrapText: true };

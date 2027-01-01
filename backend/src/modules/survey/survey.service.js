@@ -3,6 +3,7 @@ const { Membership } = require("../membership/membership.model");
 const { Unit } = require("../unit/unit.model");
 const { AppError } = require("../../shared/utils/errors");
 const ExcelJS = require("exceljs");
+const { sanitizeExcelValue, sanitizeRowValues } = require("../../shared/utils/excel-unassigned");
 
 class SurveyService {
   async getPrimaryUnit(societyId, userId) {
@@ -395,7 +396,7 @@ class SurveyService {
     // Title Row
     sheet.mergeCells(1, 1, 1, totalCols);
     const titleCell = sheet.getCell("A1");
-    titleCell.value = survey.title;
+    titleCell.value = sanitizeExcelValue(survey.title);
     titleCell.font = { size: 16, bold: true, color: { argb: "FFFFFFFF" } };
     titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF006948" } };
     titleCell.alignment = { horizontal: "center", vertical: "middle" };
@@ -477,7 +478,7 @@ class SurveyService {
         return "-";
       });
 
-      row.values = [timestamp, flat, name, phone, ...qAnswers];
+      row.values = sanitizeRowValues([timestamp, flat, name, phone, ...qAnswers]);
       row.height = 22;
       row.font = { size: 10 };
 

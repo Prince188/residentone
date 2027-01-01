@@ -1,4 +1,5 @@
 const Expense = require("./expense.model");
+const { sanitizeExcelValue, sanitizeRowValues } = require("../../shared/utils/excel-unassigned");
 
 class ExpenseService {
   async create(societyId, userId, data) {
@@ -202,7 +203,7 @@ class ExpenseService {
     // Header styling
     sheet.mergeCells("A1:H1");
     const titleCell = sheet.getCell("A1");
-    titleCell.value = societyName.toUpperCase();
+    titleCell.value = sanitizeExcelValue(societyName.toUpperCase());
     titleCell.font = { name: "Arial", size: 14, bold: true, color: { argb: "FFFFFF" } };
     titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "006948" } };
     titleCell.alignment = { horizontal: "center", vertical: "middle" };
@@ -265,16 +266,18 @@ class ExpenseService {
       const catLabel = (exp.category || "others").replace(/_/g, " ").toUpperCase();
       const modeLabel = (exp.paymentMode || "cash").replace(/_/g, " ").toUpperCase();
 
-      const r = sheet.addRow([
-        idx + 1,
-        dateStr,
-        exp.title || "—",
-        catLabel,
-        exp.vendorName || "—",
-        modeLabel,
-        Number(exp.amount) || 0,
-        exp.notes || "",
-      ]);
+      const r = sheet.addRow(
+        sanitizeRowValues([
+          idx + 1,
+          dateStr,
+          exp.title || "—",
+          catLabel,
+          exp.vendorName || "—",
+          modeLabel,
+          Number(exp.amount) || 0,
+          exp.notes || "",
+        ])
+      );
 
       if (idx % 2 === 1) {
         r.eachCell((c) => {
