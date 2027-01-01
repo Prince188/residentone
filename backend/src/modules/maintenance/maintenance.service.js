@@ -13,6 +13,12 @@ const {
 const { hasPermission, hasPermissionForMembership, getMembershipRoles } = require("../../shared/permissions");
 const { parsePagination, buildPaginationMeta } = require("../../shared/utils/pagination");
 const ExcelJS = require("exceljs");
+const {
+  UNASSIGNED_LABEL,
+  UNASSIGNED_MASK,
+  isUnitUnassigned,
+  applyUnassignedRowStyle,
+} = require("../../shared/utils/excel-unassigned");
 
 async function hasMaintenancePermission(societyId, membershipOrRole) {
   if (!membershipOrRole) return false;
@@ -1532,7 +1538,8 @@ class MaintenanceService {
     const dueStr = cycle.dueDate ? new Date(cycle.dueDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-";
     const ownerStr = `Owner ₹${Number(cycle.ownerAmount || cycle.amount || 0).toLocaleString("en-IN")}`;
     const renterStr = `Renter ₹${Number(cycle.renterAmount || cycle.amount || 0).toLocaleString("en-IN")}`;
-    subCell.value = `${period}  •  ${ownerStr} / ${renterStr}  •  Due ${dueStr}`;
+    const unassignedCount = units.filter((u) => isUnitUnassigned(u)).length;
+    subCell.value = `${period}  •  ${ownerStr} / ${renterStr}  •  Due ${dueStr}  •  Unassigned: ${unassignedCount}`;
     subCell.font = { size: 10, italic: true, color: { argb: "FF49454F" } };
     subCell.alignment = { horizontal: "center", vertical: "middle" };
     sheet.getRow(2).height = 20;
@@ -1568,8 +1575,13 @@ class MaintenanceService {
     };
 
     units.forEach((unit, idx) => {
-      const residentType = unit.isRenterOccupied || unit.tenantId ? "Renter" : (unit.ownerId || unit.ownerName) ? "Owner" : "Vacant";
-      const name = unit.ownerName || "-";
+      const unassigned = isUnitUnassigned(unit);
+      const residentType = unassigned
+        ? UNASSIGNED_LABEL
+        : unit.isRenterOccupied || unit.tenantId
+        ? "Renter"
+        : "Owner";
+      const name = unassigned ? UNASSIGNED_MASK : unit.ownerName || "-";
       const paidDate = unit.paidOn ? new Date(unit.paidOn).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-";
       const receiptNo = unit.receiptNo || "-";
       const maintStr = `₹${Number(unit.baseAmount || unit.amount || 0).toLocaleString("en-IN")}`;
@@ -1605,6 +1617,15 @@ class MaintenanceService {
         if (isEven) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFBFE" } };
         else cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F0FF" } };
       });
+
+      if (unassigned) {
+        applyUnassignedRowStyle(row, {
+          statusCol: 3,
+          maskCols: [4],
+          boldCols: [2],
+          preserveFontCols: [7, 8],
+        });
+      }
     });
 
     let paidMaintSum = 0;
@@ -1655,7 +1676,7 @@ class MaintenanceService {
       const lastRowNum = sheet.lastRow ? sheet.lastRow.number + 1 : 6;
       sheet.mergeCells(lastRowNum, 1, lastRowNum, totalCols);
       const summaryCell = sheet.getCell(`A${lastRowNum}`);
-      summaryCell.value = `Total Houses: ${units.length}   •   Paid: ${paidCount}   •   Pending/Overdue: ${pendingCount}   •   Total Collected (Paid): ₹${paidTotalSum.toLocaleString("en-IN")}   •   Generated on ${new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`;
+      summaryCell.value = `Total Houses: ${units.length}   •   Unassigned: ${unassignedCount}   •   Paid: ${paidCount}   •   Pending/Overdue: ${pendingCount}   •   Total Collected (Paid): ₹${paidTotalSum.toLocaleString("en-IN")}   •   Generated on ${new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`;
       summaryCell.font = { size: 9, italic: true, color: { argb: "FF49454F" } };
       summaryCell.alignment = { horizontal: "center", vertical: "middle" };
       summaryCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFBFE" } };

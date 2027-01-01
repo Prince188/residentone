@@ -9,6 +9,11 @@ const { AppError } = require("../../shared/utils/errors");
 const { isPlaceholderEmail, sanitizeDisplayEmail } = require("../../shared/utils/email");
 const { ROLE_HIERARCHY, DEFAULT_ACCOUNT_ROLE } = require("../../shared/types");
 const ExcelJS = require("exceljs");
+const {
+  UNASSIGNED_LABEL,
+  UNASSIGNED_MASK,
+  applyUnassignedRowStyle,
+} = require("../../shared/utils/excel-unassigned");
 
 const INVITE_EXPIRY_DAYS = 7;
 
@@ -1226,7 +1231,7 @@ class UnitService {
         unit,
         isRented,
         isVacant,
-        status: isRented ? "Rented" : isOwner ? "Owner" : "Vacant",
+        status: isRented ? "Rented" : isOwner ? "Owner" : UNASSIGNED_LABEL,
         resident: activeResident || {},
         owner: unit.ownerId || {},
         tenant: unit.tenantId || {},
@@ -1238,6 +1243,7 @@ class UnitService {
     });
 
     const grandTotalSocietyResidents = totalSocietyPrimaryCount + totalSocietyFamilyCount;
+    const unassignedCount = houseProcessedData.filter((item) => item.isVacant).length;
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "ResidentOne";
@@ -1260,7 +1266,7 @@ class UnitService {
     const subCell = sheet.getCell("A2");
     const dateStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
     const filterLabel = filter === "owner" ? "Owned Houses" : filter === "renter" ? "Rented Houses" : filter === "vacant" ? "Vacant Houses" : "All Houses";
-    subCell.value = `Filter: ${filterLabel}  •  Total Units: ${filteredUnits.length}  •  Total Residents: ${grandTotalSocietyResidents} (${totalSocietyPrimaryCount} Primary + ${totalSocietyFamilyCount} Family)  •  Exported on ${dateStr}`;
+    subCell.value = `Filter: ${filterLabel}  •  Total Units: ${filteredUnits.length}  •  Unassigned: ${unassignedCount}  •  Total Residents: ${grandTotalSocietyResidents} (${totalSocietyPrimaryCount} Primary + ${totalSocietyFamilyCount} Family)  •  Exported on ${dateStr}`;
     subCell.font = { size: 10, italic: true, color: { argb: "FF49454F" } };
     subCell.alignment = { horizontal: "center", vertical: "middle" };
     sheet.getRow(2).height = 20;
@@ -1309,41 +1315,46 @@ class UnitService {
     sheet.autoFilter = { from: "A4", to: "Q4" };
 
     let currentExcelRow = 5;
+    const unassignedRows = new Set();
 
     houseProcessedData.forEach((item, idx) => {
-      const { unit, status, resident, owner, tenant, famList, famCount, totalHouseResidents } = item;
+      const { unit, isVacant, status, resident, owner, tenant, famList, famCount, totalHouseResidents } = item;
 
-      const vehicles = [
-        ...(owner.vehicles || []),
-        ...(tenant.vehicles || []),
-      ]
-        .filter(Boolean)
-        .join(", ") || "—";
+      const vehicles = isVacant
+        ? UNASSIGNED_MASK
+        : [
+            ...(owner.vehicles || []),
+            ...(tenant.vehicles || []),
+          ]
+            .filter(Boolean)
+            .join(", ") || "—";
 
       const startRow = currentExcelRow;
 
       if (famCount === 0) {
+        const maskOr = (val) => (isVacant ? UNASSIGNED_MASK : val || "-");
         const rowData = [
           idx + 1,
           unit.label || "-",
           unit.block || unit.wing || "-",
           unit.floor !== undefined && unit.floor !== null ? unit.floor : "-",
           status,
-          resident.name || "-",
-          resident.phone || "-",
-          resident.email || "-",
-          owner.name || "-",
-          owner.phone || "-",
-          tenant.name || "-",
-          tenant.phone || "-",
+          maskOr(resident.name),
+          maskOr(resident.phone),
+          maskOr(resident.email),
+          maskOr(owner.name),
+          maskOr(owner.phone),
+          maskOr(tenant.name),
+          maskOr(tenant.phone),
           vehicles,
           0,
           totalHouseResidents,
-          "—",
-          "—",
+          isVacant ? UNASSIGNED_MASK : "—",
+          isVacant ? UNASSIGNED_MASK : "—",
         ];
         const row = sheet.addRow(rowData);
         row.height = 20;
+        if (isVacant) unassignedRows.add(currentExcelRow);
         currentExcelRow++;
       } else {
         famList.forEach((m) => {
@@ -1403,6 +1414,14 @@ class UnitService {
           right: { style: "thin", color: { argb: "FFE2E8F0" } },
         };
       });
+
+      if (unassignedRows.has(r)) {
+        applyUnassignedRowStyle(row, {
+          statusCol: 5,
+          maskCols: [6, 7, 8, 9, 10, 11, 12, 13, 16, 17],
+          boldCols: [2],
+        });
+      }
     }
 
     // Set Column Widths
