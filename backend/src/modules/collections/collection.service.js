@@ -936,38 +936,6 @@ class CollectionService {
     return col;
   }
 
-  async update(societyId, collectionId, data) {
-    const col = await Collection.findOne({ _id: collectionId, societyId, isActive: true });
-    if (!col) throw new AppError("Collection not found", 404);
-
-    const paymentsCount = await CollectionPayment.countDocuments({ collectionId, societyId, isActive: true });
-
-    if (data.amount !== undefined) {
-      if (paymentsCount > 0) {
-        throw new AppError(
-          "Cannot modify amount because payments have already been collected for this fund. You can still update title, category, description, and due date.",
-          400
-        );
-      }
-      col.amount = Number(data.amount);
-    }
-
-    if (data.title !== undefined) col.title = data.title.trim();
-    if (data.description !== undefined) col.description = data.description ? data.description.trim() : "";
-    if (data.category !== undefined) col.category = data.category;
-    if (data.dueDate !== undefined) col.dueDate = new Date(data.dueDate);
-    if (data.targetAmount !== undefined && data.targetAmount !== null && Number(data.targetAmount) > 0) {
-      col.targetAmount = Number(data.targetAmount);
-    }
-
-    await col.save();
-    try {
-      const s = require("../../socket");
-      s.emitToSociety(String(societyId), "collection:change", { id: collectionId, action: "update" });
-    } catch (_) {}
-    return this.mapCollection({ ...col.toObject(), createdBy: col.createdBy });
-  }
-
   async deleteCollection(societyId, collectionId) {
     const col = await Collection.findOne({ _id: collectionId, societyId, isActive: true });
     if (!col) throw new AppError("Collection not found", 404);
@@ -1222,6 +1190,9 @@ class CollectionService {
     if (data.description !== undefined) col.description = (data.description || "").trim();
     if (data.category !== undefined) col.category = data.category;
     if (data.dueDate !== undefined) col.dueDate = new Date(data.dueDate);
+    if (data.targetAmount !== undefined && data.targetAmount !== null && Number(data.targetAmount) > 0) {
+      col.targetAmount = Number(data.targetAmount);
+    }
     if (data.status !== undefined) col.status = data.status;
 
     await col.save();

@@ -59,9 +59,10 @@ export async function pingServerHealth() {
       }
     }, 3500);
 
-    // Call /health endpoint via axios without custom headers to avoid extra CORS preflight
+    // Call /health endpoint without credentials so permissive health probes never clash with CORS
     const response = await api.get("/health", {
       timeout: 60000, // allow up to 60s for Render cold start
+      withCredentials: false,
     });
 
     if (slowWarningTimer) clearTimeout(slowWarningTimer);

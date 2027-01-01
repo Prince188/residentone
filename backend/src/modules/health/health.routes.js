@@ -10,10 +10,13 @@ const { getRecentAlerts } = require("../../shared/utils/alerts");
 const router = express.Router();
 
 // Permissive CORS & cache prevention specifically for health probes
+// Preserve specific origin + credentials headers when already set by global cors()
 router.use((_req, res, next) => {
-  res.set("Access-Control-Allow-Origin", "*");
-  res.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-  res.set("Access-Control-Allow-Headers", "Content-Type, Authorization, x-requested-with, x-keep-alive");
+  if (!res.getHeader("Access-Control-Allow-Origin")) {
+    res.set("Access-Control-Allow-Origin", "*");
+    res.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+    res.set("Access-Control-Allow-Headers", "Content-Type, Authorization, x-requested-with, x-keep-alive");
+  }
   res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   next();
 });
