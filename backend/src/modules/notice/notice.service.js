@@ -1,5 +1,6 @@
 const { Notice } = require("./notice.model");
 const { AppError } = require("../../shared/utils/errors");
+const { parsePagination, buildPaginationMeta } = require("../../shared/utils/pagination");
 
 class NoticeService {
   async create(societyId, userId, data) {
@@ -31,6 +32,32 @@ class NoticeService {
       .sort({ createdAt: -1 });
     if (limit) query.limit(limit);
     return query.lean();
+  }
+
+  async listPaginated(societyId, query = {}, userId = null) {
+    const filter = { societyId, isActive: true };
+    const q = (query.q || query.search || "").toString().trim();
+    if (q) {
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(escaped, "i");
+      filter.$or = [{ title: regex }, { body: regex }];
+    }
+
+    const { page, limit, skip, isAll } = parsePagination(query, 20);
+    let dbQuery = Notice.find(filter).populate("createdBy", "name").sort({ createdAt: -1 });
+    if (!isAll && limit) {
+      dbQuery = dbQuery.skip(skip).limit(limit);
+    }
+
+    const [docs, totalCount] = await Promise.all([
+      dbQuery.lean(),
+      Notice.countDocuments(filter),
+    ]);
+
+    return {
+      items: docs.map((n) => this.mapNotice(n, userId)),
+      pagination: buildPaginationMeta(totalCount, page, isAll ? totalCount : limit),
+    };
   }
 
   mapNotice(notice, userId = null) {

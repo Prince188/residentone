@@ -4,6 +4,10 @@ const auditLogService = require("../audit-log/audit-log.service");
 class NoticeController {
   async list(req, res, next) {
     try {
+      if (req.query.page !== undefined || req.query.paginated === "true") {
+        const result = await noticeService.listPaginated(req.societyId, req.query, req.userId);
+        return res.json({ success: true, data: result });
+      }
       const limit = req.query.limit ? Number(req.query.limit) : null;
       const notices = await noticeService.listForSociety(req.societyId, limit);
       res.json({

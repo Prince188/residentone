@@ -3,6 +3,7 @@ const fs = require("fs");
 const { Document } = require("./document.model");
 const { AppError } = require("../../shared/utils/errors");
 const { uploadBuffer } = require("../../shared/utils/cloudinary");
+const { parsePagination, buildPaginationMeta } = require("../../shared/utils/pagination");
 
 class DocumentService {
   async create(societyId, userId, data = {}, file) {
@@ -60,9 +61,74 @@ class DocumentService {
   async list(societyId, query = {}) {
     const filter = { societyId, isActive: true };
     if (query.category && query.category !== "all") filter.category = query.category;
-    if (query.search) {
-      filter.title = { $regex: query.search, $options: "i" };
+    const search = (query.search || query.q || "").toString().trim();
+    if (search) {
+      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filter.$or = [
+        { title: { $regex: escaped, $options: "i" } },
+        { description: { $regex: escaped, $options: "i" } },
+        { fileName: { $regex: escaped, $options: "i" } },
+      ];
     }
+    if (query.type === "pdf") {
+      filter.$and = filter.$and || [];
+      filter.$and.push({
+        $or: [
+          { fileType: "application/pdf" },
+          { fileName: { $regex: "\\.pdf$", $options: "i" } },
+          { fileUrl: { $regex: "\\.pdf", $options: "i" } },
+        ],
+      });
+    } else if (query.type === "image") {
+      filter.$and = filter.$and || [];
+      filter.$and.push({
+        $or: [
+          { fileType: { $regex: "^image/", $options: "i" } },
+          { fileName: { $regex: "\\.(png|jpg|jpeg|webp)$", $options: "i" } },
+        ],
+      });
+    }
+
+    if (query.page !== undefined || query.paginated === "true") {
+      const { page, limit, skip, isAll } = parsePagination(query, 20);
+      let dbQuery = Document.find(filter).populate("uploadedBy", "name").sort({ createdAt: -1 });
+      if (!isAll && limit) {
+        dbQuery = dbQuery.skip(skip).limit(limit);
+      }
+
+      const pdfCondition = {
+        $or: [
+          { fileType: "application/pdf" },
+          { fileName: { $regex: "\\.pdf$", $options: "i" } },
+          { fileUrl: { $regex: "\\.pdf", $options: "i" } },
+        ],
+      };
+      const imageCondition = {
+        $or: [
+          { fileType: { $regex: "^image/", $options: "i" } },
+          { fileName: { $regex: "\\.(png|jpg|jpeg|webp)$", $options: "i" } },
+        ],
+      };
+
+      const [docs, totalCount, allActiveCount, pdfCount, imageCount] = await Promise.all([
+        dbQuery.lean(),
+        Document.countDocuments(filter),
+        Document.countDocuments({ societyId, isActive: true }),
+        Document.countDocuments({ societyId, isActive: true, ...pdfCondition }),
+        Document.countDocuments({ societyId, isActive: true, ...imageCondition }),
+      ]);
+
+      return {
+        items: docs.map((d) => this.mapDocument(d)),
+        pagination: buildPaginationMeta(totalCount, page, isAll ? totalCount : limit),
+        counts: {
+          total: allActiveCount,
+          pdf: pdfCount,
+          image: imageCount,
+        },
+      };
+    }
+
     const docs = await Document.find(filter)
       .populate("uploadedBy", "name")
       .sort({ createdAt: -1 })

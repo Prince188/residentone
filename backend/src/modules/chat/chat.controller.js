@@ -113,7 +113,8 @@ class ChatController {
   async getDirectMessages(req, res, next) {
     try {
       const otherId = req.params.userId;
-      const msgs = await chatService.getDirectMessages(req.societyId, req.userId, otherId);
+      const limit = req.query.limit ? Number(req.query.limit) : 50;
+      const msgs = await chatService.getDirectMessages(req.societyId, req.userId, otherId, limit);
       res.json({ success: true, data: msgs });
     } catch (error) {
       next(error);

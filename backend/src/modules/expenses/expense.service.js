@@ -1,5 +1,6 @@
 const Expense = require("./expense.model");
 const { sanitizeExcelValue, sanitizeRowValues } = require("../../shared/utils/excel-unassigned");
+const { parsePagination, buildPaginationMeta } = require("../../shared/utils/pagination");
 
 class ExpenseService {
   async create(societyId, userId, data) {
@@ -58,6 +59,41 @@ class ExpenseService {
         toDate.setHours(23, 59, 59, 999);
         filter.expenseDate.$lte = toDate;
       }
+    }
+
+    if (query.page !== undefined || query.paginated === "true") {
+      const mongoose = require("mongoose");
+      const { page, limit, skip, isAll } = parsePagination(query, 20);
+      let dbQuery = Expense.find(filter)
+        .populate("createdById", "name email phone")
+        .populate("eventId", "name category status")
+        .sort({ expenseDate: -1, createdAt: -1 });
+      if (!isAll && limit) {
+        dbQuery = dbQuery.skip(skip).limit(limit);
+      }
+
+      const aggMatch = {
+        ...filter,
+        societyId: mongoose.Types.ObjectId.isValid(societyId) ? new mongoose.Types.ObjectId(societyId) : societyId,
+        isCancelled: { $ne: true },
+        isActive: { $ne: false },
+      };
+
+      const [expenses, totalCount, sumAgg] = await Promise.all([
+        dbQuery.lean(),
+        Expense.countDocuments(filter),
+        Expense.aggregate([
+          { $match: aggMatch },
+          { $group: { _id: null, total: { $sum: { $ifNull: ["$amount", 0] } } } },
+        ]),
+      ]);
+
+      return {
+        expenses,
+        totalExpense: sumAgg[0]?.total || 0,
+        count: totalCount,
+        pagination: buildPaginationMeta(totalCount, page, isAll ? totalCount : limit),
+      };
     }
 
     const expenses = await Expense.find(filter)

@@ -206,12 +206,14 @@ class ChatService {
       );
     } catch (_) {}
     const group = await ChatGroup.findOne({ _id: groupId, societyId }).select("pinnedMessageId").lean();
-    const messages = await ChatMessage.find({ societyId, groupId, isActive: true })
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+    const latestDesc = await ChatMessage.find({ societyId, groupId, isActive: true })
       .populate("senderId", "name")
       .populate("replyTo", "text senderId")
-      .sort({ createdAt: 1 })
-      .limit(limit)
+      .sort({ createdAt: -1 })
+      .limit(safeLimit)
       .lean();
+    const messages = latestDesc.reverse();
 
     // Populate reply sender names
     const replyIds = messages.filter((m) => m.replyTo).map((m) => m.replyTo.senderId).filter(Boolean);
@@ -453,7 +455,8 @@ class ChatService {
     if (!otherMem) throw new AppError("User not found in society", 404);
     const userMem = await Membership.findOne({ societyId, userId, isActive: true }).lean();
     if (!userMem) throw new AppError("You are not a society member", 403);
-    const msgs = await DirectMessage.find({
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+    const latestDesc = await DirectMessage.find({
       societyId,
       isActive: true,
       $or: [
@@ -462,9 +465,10 @@ class ChatService {
       ],
     })
       .populate("replyTo", "text senderId")
-      .sort({ createdAt: 1 })
-      .limit(limit)
+      .sort({ createdAt: -1 })
+      .limit(safeLimit)
       .lean();
+    const msgs = latestDesc.reverse();
     await DirectMessage.updateMany({ societyId, senderId: otherUserId, receiverId: userId, isRead: false }, { isRead: true });
     // Populate reply names
     const replyIds = msgs.filter((m) => m.replyTo).map((m) => m.replyTo.senderId).filter(Boolean);
