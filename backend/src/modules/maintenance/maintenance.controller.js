@@ -89,7 +89,8 @@ class MaintenanceController {
   async listCycles(req, res, next) {
     try {
       const wing = req.query.wing !== undefined ? (req.query.wing ? String(req.query.wing).trim().toUpperCase() : null) : undefined;
-      const cycles = await maintenanceService.listCycles(req.societyId, wing);
+      const all = req.query.all === "true" || req.query.all === "1";
+      const cycles = await maintenanceService.listCycles(req.societyId, wing, { all });
 
       let userUnitsMap = new Map();
       if (req.membership?.units?.length) {

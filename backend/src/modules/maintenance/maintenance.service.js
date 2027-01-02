@@ -284,15 +284,16 @@ class MaintenanceService {
     return created;
   }
 
-  async listCycles(societyId, wing = undefined) {
+  async listCycles(societyId, wing = undefined, options = {}) {
     const query = { societyId, isActive: true };
     if (wing !== undefined) {
       query.wing = wing || null;
     }
-    return MaintenanceCycle.find(query)
-      .sort({ year: -1, month: -1 })
-      .limit(36)
-      .lean();
+    const q = MaintenanceCycle.find(query).sort({ year: -1, month: -1 });
+    if (!options?.all) {
+      q.limit(36);
+    }
+    return q.lean();
   }
 
   async getLatestCycle(societyId, wing = undefined) {
